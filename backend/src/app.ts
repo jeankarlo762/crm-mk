@@ -21,8 +21,8 @@ export function buildApp(): FastifyInstance {
     // trustProxy: 1 — confia só no primeiro proxy (borda do Railway) para obter o IP real
     // do cliente, sem aceitar X-Forwarded-For forjado (evita burlar o rate limit por IP).
     trustProxy: 1,
-    // Payloads de API são pequenos; 256 KB já é folga.
-    bodyLimit: 256 * 1024,
+    // JSON normal é pequeno; a importação de prospects (até 5000 linhas) é a exceção.
+    bodyLimit: 4 * 1024 * 1024,
   })
 
   app.register(helmet, { contentSecurityPolicy: false })

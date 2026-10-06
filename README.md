@@ -139,6 +139,42 @@ frontend/
 2. **Frontend**: crie as páginas em `src/pages/<Modulo>/`, adicione as rotas em `App.tsx` (dentro do `AppLayout`) e um novo grupo em `src/config/modules.ts` — o item já respeita `roles`.
 3. Para restringir um módulo a certos perfis, use `roles` no item do menu e `<RequireAuth roles={[...]}>` na rota (no backend, `requireRole(...)`).
 
+## Prospecção e Campanhas (portado do Super Admin do ArenaHub)
+
+Menu **Prospecção** e **Campanhas**, só para `ADMIN` e `MANAGER`. Código vindo do ArenaHub quase sem alteração;
+as rotas ficam em `/api/commercial/nichos`, `/api/commercial/prospects` e `/api/commercial/campaigns`.
+
+- **Prospecção**: abas por nicho; busca no Google Places (nicho + cidades) ou importação CSV/XLSX com prévia;
+  telefone em E.164 com celular/fixo e "mesmo dono"; score; filtros; ações em massa; exportação CSV/XLSX.
+- **Investigação de site**: worker em fila no Postgres que decide se o negócio tem site próprio (Google Place Details,
+  Tavily, Instagram/Meta e HTTP), com orçamento rígido por API, cache e tela "Consumo". Alimenta o público
+  "só quem não tem site" das campanhas.
+- **Campanhas**: disparo em massa por WhatsApp via Baileys (QR code na própria tela, sessão guardada no banco),
+  variações de mensagem, intervalo entre envios, pausa/retomada; cada envio avança o status de contato do prospect.
+- **Diferenças em relação ao ArenaHub**: o responsável do prospect é um usuário do CRM (não mais "Max"/"Jean");
+  o painel do prospect tem **Converter em lead do funil**, que cria o lead no Comercial com origem "Prospecção" e
+  guarda o vínculo (`convertedLeadId`); repetir devolve o mesmo lead.
+
+**Variáveis** (todas no `.env.example`): `GOOGLE_PLACES_API_KEY`, `TAVILY_API_KEY` (opcional), `META_IG_BUSINESS_ID` +
+`META_ACCESS_TOKEN` (opcional), os orçamentos `*_BUDGET` e os ciclos `*_QUOTA_RESET`. Sem orçamento e ciclo o provedor
+fica **bloqueado** (nunca opera sem teto); sem a chave do Google a busca falha com mensagem clara. Campanhas não
+precisam de variável.
+
+**Migrar os dados do ArenaHub** (prospects, campanhas, evidências, sessão do WhatsApp):
+
+```bash
+cd backend
+# edite RESPONSAVEL_MAP em prisma/import-from-arenahub.ts (nome no ArenaHub → e-mail do usuário no CRM)
+SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-arenahub            # simulação
+SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-arenahub -- --apply  # grava (faça backup antes)
+```
+
+Ids são preservados e o script usa upsert, então pode ser repetido. Campanhas que estavam rodando chegam pausadas.
+Scripts operacionais também portados: `db:reconcile-quota`, `db:reprocess-scores`, `db:reclassify-websites`.
+
+**Atenção com o Baileys**: é WhatsApp Web não oficial; o número pode ser bloqueado pelo WhatsApp. Só uma instância do
+backend pode rodar (a sessão e o loop de envio ficam em memória).
+
 ## Regras de negócio que o backend garante
 
 - Vendedor só cria leads e tarefas para si; não reatribui nem exclui leads.

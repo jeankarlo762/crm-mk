@@ -6,6 +6,8 @@ import { leadRoutes } from './leads.routes'
 import { taskRoutes } from './tasks.routes'
 import { customerRoutes } from './customers.routes'
 import { dashboardRoutes } from './dashboard.routes'
+import { leadRoutes as prospectRoutes, nichoRoutes } from './lead.routes'
+import { campaignRoutes } from './campaign.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -19,4 +21,8 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(taskRoutes, { prefix: '/api/commercial/tasks' })
   app.register(customerRoutes, { prefix: '/api/commercial/customers' })
   app.register(dashboardRoutes, { prefix: '/api/commercial/dashboard' })
+  // Prospecção e campanhas de WhatsApp (portado do Super Admin do ArenaHub)
+  app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
+  app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
+  app.register(campaignRoutes, { prefix: '/api/commercial/campaigns' })
 }

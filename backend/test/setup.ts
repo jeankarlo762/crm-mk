@@ -14,6 +14,10 @@ process.env.JWT_REFRESH_EXPIRES_IN = '7d'
 process.env.CORS_ORIGINS = 'http://localhost:5173'
 process.env.SEED_ADMIN_EMAIL = ''
 process.env.SEED_ADMIN_PASSWORD = ''
+// Prospecção: ciclo de reset é obrigatório (api-quota); nos testes o padrão é FIXED.
+process.env.GOOGLE_PLACES_QUOTA_RESET ||= 'FIXED'
+process.env.TAVILY_QUOTA_RESET ||= 'FIXED'
+process.env.META_QUOTA_RESET ||= 'FIXED'
 
 export const HAS_DB = !!process.env.TEST_DATABASE_URL
 

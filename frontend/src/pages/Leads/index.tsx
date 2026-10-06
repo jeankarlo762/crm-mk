@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, Archive } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
@@ -28,6 +29,15 @@ export default function LeadsPage() {
 
   const [openId, setOpenId] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+
+  // /leads?open=<id> abre o painel do lead direto (usado pela Prospecção após converter um prospect).
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const id = searchParams.get('open')
+    if (!id) return
+    setOpenId(id)
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300)
