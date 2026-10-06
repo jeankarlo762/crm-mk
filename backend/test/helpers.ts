@@ -9,6 +9,8 @@ export const PASSWORD = 'Teste#2026ok'
 /** Limpa todas as tabelas (ordem respeita as FKs) e recria o funil padrão. */
 export async function resetDb() {
   await prisma.contract.deleteMany()
+  await prisma.contractSettings.deleteMany()
+  await prisma.serviceCatalogItem.deleteMany()
   await prisma.customerPaymentAccount.deleteMany()
   await prisma.zapSignConfig.deleteMany()
   await prisma.asaasConfig.deleteMany()

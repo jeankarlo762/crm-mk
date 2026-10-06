@@ -6,8 +6,10 @@ import * as contractService from '../services/contract.service'
 import * as financialService from '../services/financial.service'
 import * as zapsignService from '../services/zapsign.service'
 import * as asaasService from '../services/asaas.service'
+import * as settingsService from '../services/contract-settings.service'
 import {
-  asaasConfigSchema, contractSchema, contractUpdateSchema, listContractsQuerySchema, overviewQuerySchema, subaccountSchema, zapsignConfigSchema,
+  asaasConfigSchema, catalogItemSchema, catalogItemUpdateSchema, contractSchema, contractSettingsSchema, contractUpdateSchema,
+  listContractsQuerySchema, overviewQuerySchema, subaccountSchema, zapsignConfigSchema,
 } from '../schemas/financial.schema'
 
 const requireFinance = requireRole('ADMIN', 'MANAGER')
@@ -21,6 +23,10 @@ export async function financialRoutes(app: FastifyInstance) {
     const q = overviewQuerySchema.parse(request.query)
     return reply.send(await financialService.getOverview(q))
   })
+
+  // Dados da CONTRATADA/condições (leitura) e catálogo de serviços ativos: quem monta contrato precisa ver.
+  app.get('/contract-settings', async (_request, reply) => reply.send(await settingsService.getSettings()))
+  app.get('/services', async (_request, reply) => reply.send(await settingsService.listCatalog(false)))
 
   // ── Contratos ──
   app.get('/contracts', async (request, reply) => {
@@ -81,6 +87,30 @@ export async function financialRoutes(app: FastifyInstance) {
 export async function financialAdminRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
   app.addHook('preHandler', requireAdmin)
+
+  app.put('/contract-settings', async (request, reply) => {
+    const input = contractSettingsSchema.parse(request.body)
+    const saved = await settingsService.updateSettings(input)
+    audit('contract.settings.updated', { userId: request.user.id })
+    return reply.send(saved)
+  })
+
+  // Catálogo de serviços (inclui inativos para gestão)
+  app.get('/services/all', async (_request, reply) => reply.send(await settingsService.listCatalog(true)))
+  app.post('/services', async (request, reply) => {
+    const input = catalogItemSchema.parse(request.body)
+    return reply.status(201).send(await settingsService.createCatalogItem(input))
+  })
+  app.patch('/services/:id', async (request, reply) => {
+    const { id } = idParam.parse(request.params)
+    const input = catalogItemUpdateSchema.parse(request.body)
+    return reply.send(await settingsService.updateCatalogItem(id, input))
+  })
+  app.delete('/services/:id', async (request, reply) => {
+    const { id } = idParam.parse(request.params)
+    await settingsService.deleteCatalogItem(id)
+    return reply.status(204).send()
+  })
 
   app.get('/integrations/zapsign', async (_request, reply) => reply.send(await zapsignService.getConfig()))
   app.put('/integrations/zapsign', async (request, reply) => {

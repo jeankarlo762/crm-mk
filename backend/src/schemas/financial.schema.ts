@@ -6,6 +6,18 @@ export type ContractStatus = (typeof CONTRACT_STATUS)[number]
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (use AAAA-MM-DD)')
 
+export const ITEM_RECURRENCE = ['MONTHLY', 'ONE_TIME'] as const
+export const SERVICE_GROUPS = ['MK_ARENA', 'MK_CORE', 'MK_GROWTH', 'OUTROS'] as const
+
+/** Item/serviço contratado: vira uma linha da tabela de serviços do PDF. */
+export const contractItemSchema = z.object({
+  name: requiredText(LIMITS.short, 'Nome do serviço'),
+  description: optionalText(LIMITS.medium),
+  recurrence: z.enum(ITEM_RECURRENCE),
+  value: moneyField,
+})
+export type ContractItem = z.infer<typeof contractItemSchema>
+
 export const contractSchema = z.object({
   customerId: z.string().trim().max(64).optional().nullable(),
   leadId: z.string().trim().max(64).optional().nullable(),
@@ -18,6 +30,8 @@ export const contractSchema = z.object({
   serviceObject: optionalText(2000),
   monthlyValue: moneyField.optional(),
   setupFee: moneyField.optional(),
+  setupFeeInstallments: z.coerce.number().int().min(1).max(10).optional(),
+  items: z.array(contractItemSchema).max(50).optional().nullable(),
   paymentDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
   startDate: dateOnly.optional().nullable().or(z.literal('')),
   durationMonths: z.coerce.number().int().min(0).max(240).optional().nullable(),
@@ -66,3 +80,37 @@ export const subaccountSchema = z.object({
   companyType: z.enum(['MEI', 'LIMITED', 'INDIVIDUAL', 'ASSOCIATION']).optional(),
 })
 export type SubaccountInput = z.infer<typeof subaccountSchema>
+
+const percent = z.coerce.number().finite().min(0).max(100)
+
+export const contractSettingsSchema = z.object({
+  companyName: requiredText(LIMITS.short, 'Razão social').optional(),
+  companyDocument: requiredText(40, 'CNPJ').optional(),
+  companyAddress: requiredText(LIMITS.medium, 'Endereço').optional(),
+  companyEmail: emailField,
+  signatoryName: optionalText(LIMITS.short),
+  forumCity: requiredText(LIMITS.short, 'Cidade do foro').optional(),
+  forumState: z.string().trim().length(2, 'UF com 2 letras').toUpperCase().optional(),
+  lateFeePercent: percent.optional(),
+  monthlyInterestPercent: percent.optional(),
+  suspensionAfterDays: z.coerce.number().int().min(1).max(365).optional(),
+  adjustmentIndex: requiredText(40, 'Índice de reajuste').optional(),
+  slaPercent: percent.optional(),
+  supportHours: requiredText(LIMITS.medium, 'Horário de suporte').optional(),
+  supportResponseHours: z.coerce.number().int().min(1).max(720).optional(),
+  noticeDays: z.coerce.number().int().min(0).max(365).optional(),
+  earlyTerminationPercent: percent.optional(),
+  dataRetentionDays: z.coerce.number().int().min(0).max(3650).optional(),
+})
+export type ContractSettingsInput = z.infer<typeof contractSettingsSchema>
+
+export const catalogItemSchema = z.object({
+  group: z.enum(SERVICE_GROUPS),
+  name: requiredText(LIMITS.short, 'Nome do serviço'),
+  description: optionalText(LIMITS.medium),
+  recurrence: z.enum(ITEM_RECURRENCE).default('MONTHLY'),
+  defaultValue: moneyField.default(0),
+  active: z.boolean().optional(),
+  position: z.coerce.number().int().min(0).max(9999).optional(),
+})
+export const catalogItemUpdateSchema = catalogItemSchema.partial()

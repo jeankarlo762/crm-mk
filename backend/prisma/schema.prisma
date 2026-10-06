@@ -30,6 +30,7 @@ model User {
   ticketsCreated  SupportTicket[]        @relation("TicketCreator")
   ticketMessages  SupportTicketMessage[]
   contractsCreated Contract[]
+  campaigns       Campaign[]
 }
 
 // Refresh tokens guardados (hash SHA-256) para sobreviver a deploys e permitir revogação no logout.
@@ -303,6 +304,7 @@ model Prospect {
   courtsInfo    String?
   currentSystem String?
   status        String   @default("nao_contatado")
+  area          String?  // área do Grupo MK (MK_ARENA | MK_CORE | MK_GROWTH), herdada da campanha que contatou
   notes         String?
   responsavel   String?  // id do User responsável (ADMIN/MANAGER/SELLER); null = sem responsável
   createdAt     DateTime @default(now())
@@ -352,6 +354,11 @@ model Campaign {
   limite        Int?
   // todos | sem_site | legacy_unverified. 'sem_site' reavalia a elegibilidade de cada lead NO MOMENTO do envio.
   publico       String              @default("legacy_unverified")
+  // Área do Grupo MK que está fazendo a campanha (MK_ARENA | MK_CORE | MK_GROWTH) e usuário responsável:
+  // os prospects contatados herdam os dois (quando ainda não tinham) e o lead do funil nasce com eles.
+  area          String?
+  responsavelId String?
+  responsavel   User?               @relation(fields: [responsavelId], references: [id], onDelete: SetNull)
   delayMinSec   Int                 @default(5)
   delayMaxSec   Int                 @default(15)
   status        String              @default("DRAFT")
@@ -485,6 +492,9 @@ model Contract {
   serviceObject  String? // objeto do contrato
   monthlyValue   Decimal   @default(0)
   setupFee       Decimal   @default(0)
+  setupFeeInstallments Int @default(1) // parcelas da implantação (1 a 10)
+  // Itens/serviços contratados (tabela do PDF): [{ name, description, recurrence: MONTHLY|ONE_TIME, value }]
+  items          Json?
   paymentDay     Int? // dia do mês de vencimento (1-31)
   startDate      DateTime?
   durationMonths Int? // vigência em meses
@@ -539,4 +549,44 @@ model CustomerPaymentAccount {
   lastError      String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Dados da CONTRATADA e condições padrão que entram nas cláusulas do contrato. Uma linha só (id "default").
+model ContractSettings {
+  id                       String   @id @default("default")
+  companyName              String   @default("Grupo MK Sistemas")
+  companyDocument          String   @default("00.000.000/0001-00")
+  companyAddress           String   @default("Santa Catarina, Brasil")
+  companyEmail             String?
+  signatoryName            String? // quem assina pela CONTRATADA
+  forumCity                String   @default("Florianópolis")
+  forumState               String   @default("SC")
+  lateFeePercent           Decimal  @default(2) // multa por atraso (%)
+  monthlyInterestPercent   Decimal  @default(1) // juros de mora (% ao mês)
+  suspensionAfterDays      Int      @default(15) // dias de atraso até suspender o acesso
+  adjustmentIndex          String   @default("IPCA") // índice de reajuste anual
+  slaPercent               Decimal  @default(99) // disponibilidade mensal (%)
+  supportHours             String   @default("segunda a sexta, das 8h às 18h, exceto feriados")
+  supportResponseHours     Int      @default(24) // prazo de primeira resposta (horas úteis)
+  noticeDays               Int      @default(30) // aviso prévio para rescisão
+  earlyTerminationPercent  Decimal  @default(20) // multa sobre as mensalidades restantes do período mínimo
+  dataRetentionDays        Int      @default(30) // dias para exportar os dados após o encerramento
+  updatedAt                DateTime @updatedAt
+}
+
+// Catálogo de serviços que podem entrar num contrato (ArenaHub, MK Core, MK Growth...).
+// recurrence: MONTHLY | ONE_TIME
+model ServiceCatalogItem {
+  id           String   @id @default(cuid())
+  group        String // ARENAHUB | MK_CORE | MK_GROWTH | OUTROS
+  name         String
+  description  String?
+  recurrence   String   @default("MONTHLY")
+  defaultValue Decimal  @default(0)
+  active       Boolean  @default(true)
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([group, position])
 }

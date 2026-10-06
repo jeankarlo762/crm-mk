@@ -1,3 +1,4 @@
+import { assertActiveUser } from '../utils/validation'
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { authenticate, requireRole } from '../middlewares/auth'
 
@@ -31,6 +32,7 @@ export async function campaignRoutes(app: FastifyInstance) {
 
   app.post('/', async (req: FastifyRequest, reply: FastifyReply) => {
     const input = createCampaignSchema.parse(req.body)
+    await assertActiveUser(input.responsavelId)
     return reply.status(201).send(await campaignService.createCampaign(input))
   })
 
@@ -40,6 +42,7 @@ export async function campaignRoutes(app: FastifyInstance) {
 
   app.put<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
     const input = updateCampaignSchema.parse(req.body)
+    await assertActiveUser(input.responsavelId)
     return reply.send(await campaignService.updateCampaign(req.params.id, input))
   })
 

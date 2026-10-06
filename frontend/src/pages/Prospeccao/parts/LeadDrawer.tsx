@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, MapPin, Globe, ExternalLink } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Lead, StatusContato } from '../../../api/lead.api'
+import { AREA_LABEL, AREA_OPTIONS, type Area } from '../../../config/areas'
 import { sourceEvidence } from './classification'
 import { ClassificationPill, SitePill, SiteExtras, OwnerGroupBadge, ProgressBadge, PROGRESS_LABEL, progressOf, reasonLabel, actionLabel, CONTATO_LABEL, CONTATO_OPTIONS, leadLinks, selectClass, instagramStats } from './shared'
 
@@ -78,8 +79,9 @@ function ClassificationSection({ lead }: { lead: Lead }) {
   )
 }
 
-export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onContato, onSaveLinks, onConvert }: {
+export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onContato, onArea, onSaveLinks, onConvert }: {
   onConvert?: (lead: Lead) => void
+  onArea?: (lead: Lead, area: Area | null) => void
   lead: Lead | null
   focusNotes: boolean
   saving: boolean
@@ -189,8 +191,16 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
             </label>
+            {onArea && (
+              <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Área do Grupo MK
+                <select value={lead.area ?? ''} onChange={(e) => onArea(lead, (e.target.value || null) as Area | null)} className={selectClass}>
+                  <option value="">Sem área definida</option>
+                  {AREA_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                </select>
+              </label>
+            )}
             <p className="text-xs text-fg-muted">
-              Responsável: {lead.responsavelNome ?? 'ninguém'} · No sistema desde {fmt(lead.createdAt)}. O histórico completo de contatos ainda não é registrado.
+              Responsável: {lead.responsavelNome ?? 'ninguém'}{lead.area ? ` · Área: ${AREA_LABEL[lead.area]}` : ''} · No sistema desde {fmt(lead.createdAt)}. Ao marcar "Negociando" ou "Fechado", o prospect entra no funil de vendas automaticamente.
             </p>
             {onConvert && (
               <div className="flex items-center gap-3 pt-1">

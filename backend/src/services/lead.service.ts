@@ -13,6 +13,7 @@ import { checkSiteHealth, parseSiteUrl } from './site-health.service'
 import { extractInstagramHandle } from './site-kind.service'
 import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
+import { AREAS, AREA_LABEL, type Area } from '../utils/validation'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
 export { phoneFields } // movido para phone.service (a fila também usa)
@@ -183,7 +184,7 @@ export async function convertToLead(prospectId: string, requestUserId: string) {
         city: p.city,
         state: p.state,
         source: 'Prospecção',
-        segment: p.nicho?.nome ?? null,
+        segment: p.area && (AREAS as readonly string[]).includes(p.area) ? AREA_LABEL[p.area as Area] : (p.nicho?.nome ?? null),
         notes: [p.notes, p.instagramHandle ? `Instagram: @${p.instagramHandle}` : p.instagram ? `Instagram: ${p.instagram}` : null, p.foundWebsite ?? p.website ? `Site: ${p.foundWebsite ?? p.website}` : null, p.googleMapsUrl ? `Google Maps: ${p.googleMapsUrl}` : null]
           .filter(Boolean)
           .join('\n') || null,
@@ -202,7 +203,23 @@ export async function convertToLead(prospectId: string, requestUserId: string) {
   return { created: true, leadId: lead.id, name: lead.name }
 }
 
-export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null; foundWebsite?: string | null; instagramHandle?: string | null }) {
+// Status que significam "entrou em negociação": o prospect precisa existir no funil de vendas.
+const FUNNEL_STATUSES = new Set(['negociando', 'fechado'])
+
+/** Garante o lead do funil para prospects que chegaram a 'negociando'/'fechado' (idempotente, best-effort). */
+async function ensureFunnelLead(ids: string[], status: string, requestUserId: string) {
+  if (!FUNNEL_STATUSES.has(status)) return
+  const pending = await prisma.prospect.findMany({ where: { id: { in: ids }, convertedLeadId: null }, select: { id: true } })
+  for (const p of pending) {
+    try {
+      await convertToLead(p.id, requestUserId)
+    } catch (err) {
+      console.error(`[prospeccao] não foi possível criar o lead do funil para o prospect ${p.id}:`, err)
+    }
+  }
+}
+
+export async function updateLead(id: string, data: { status?: string; notes?: string | null; responsavel?: string | null; area?: string | null; foundWebsite?: string | null; instagramHandle?: string | null }, requestUserId?: string) {
   const lead = await prisma.prospect.findUnique({ where: { id } })
   if (!lead) throw httpError(404, 'Lead não encontrado')
   const { foundWebsite, instagramHandle, ...rest } = data
@@ -231,14 +248,16 @@ export async function updateLead(id: string, data: { status?: string; notes?: st
   }
 
   const updated = await prisma.prospect.update({ where: { id }, data: { ...rest, notes, ...manual } })
+  if (rest.status && requestUserId) await ensureFunnelLead([id], rest.status, requestUserId)
   if (Object.keys(manual).length === 0) return updated
   const scored = await prisma.prospect.update({ where: { id }, data: { leadScore: computeLeadScore({ ...updated, ownerGroupSize: await ownerGroupSize(updated) }) } })
   await enqueueSiteClassify(id) // decisão recalculada com a informação manual (sem gastar API que a evidência já cobre)
   return scored
 }
 
-export async function bulkUpdateStatus(ids: string[], status: string) {
+export async function bulkUpdateStatus(ids: string[], status: string, requestUserId?: string) {
   const r = await prisma.$transaction(async (tx) => tx.prospect.updateMany({ where: { id: { in: ids } }, data: { status } }))
+  if (requestUserId) await ensureFunnelLead(ids, status, requestUserId)
   return { updated: r.count }
 }
 

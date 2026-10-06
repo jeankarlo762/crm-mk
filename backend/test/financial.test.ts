@@ -4,6 +4,24 @@ import { buildApp } from '../src/app'
 import { prisma } from '../src/config/database'
 import { HAS_DB, bearer, createUser, login, resetDb, stageByKind } from './helpers'
 import { encryptSecret } from '../src/utils/crypto'
+import { installmentValues, numWords } from '../src/services/contract-pdf.service'
+
+describe('contrato: cálculo de parcelas e números por extenso', () => {
+  it('divide a implantação em parcelas com arredondamento na última', () => {
+    expect(installmentValues(550, 3)).toEqual([183.33, 183.33, 183.34])
+    expect(installmentValues(1000, 10)).toEqual(Array(10).fill(100))
+    expect(installmentValues(1000, 1)).toEqual([1000])
+    expect(installmentValues(1000, 15)).toHaveLength(10)
+  })
+  it('escreve números por extenso', () => {
+    expect(numWords(15)).toBe('quinze')
+    expect(numWords(30)).toBe('trinta')
+    expect(numWords(24)).toBe('vinte e quatro')
+    expect(numWords(100)).toBe('cem')
+    expect(numWords(365)).toBe('trezentos e sessenta e cinco')
+    expect(numWords(1000)).toBe('1000')
+  })
+})
 
 describe.skipIf(!HAS_DB)('financeiro', () => {
   let app: FastifyInstance
@@ -93,6 +111,48 @@ describe.skipIf(!HAS_DB)('financeiro', () => {
     const overview = await app.inject({ method: 'GET', url: '/api/financial/overview', headers: bearer(managerTok) })
     expect(overview.json().contractsByStatus.SIGNED).toBe(1)
     expect(overview.json().customers[0].signedContracts).toBe(1)
+  })
+
+  it('contrato com itens e parcelas: serializa itens, PDF inclui tabela; configurações e catálogo', async () => {
+    const items = [
+      { name: 'ArenaHub — plataforma', description: 'Gestão de quadras', recurrence: 'MONTHLY', value: 250 },
+      { name: 'Implantação', recurrence: 'ONE_TIME', value: 550 },
+    ]
+    const { status, body } = await createContract(managerTok, { items, setupFee: 550, setupFeeInstallments: 3 })
+    expect(status).toBe(201)
+    const c = body as unknown as { items: unknown[]; setupFeeInstallments: number }
+    expect(c.items).toHaveLength(2)
+    expect(c.setupFeeInstallments).toBe(3)
+    expect((await createContract(managerTok, { setupFeeInstallments: 11 })).status).toBe(400)
+
+    const pdf = await app.inject({ method: 'GET', url: `/api/financial/contracts/${body.id}/pdf`, headers: bearer(managerTok) })
+    expect(pdf.statusCode).toBe(200)
+    expect(pdf.rawPayload.length).toBeGreaterThan(5000)
+
+    // Configurações da CONTRATADA: gerente lê, só admin grava; CNPJ placeholder bloqueia o envio
+    expect((await app.inject({ method: 'GET', url: '/api/financial/contract-settings', headers: bearer(managerTok) })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'PUT', url: '/api/financial/contract-settings', headers: bearer(managerTok), payload: { companyName: 'X' } })).statusCode).toBe(403)
+    await prisma.zapSignConfig.create({ data: { id: 'default', apiTokenEnc: encryptSecret('tok') } })
+    const blocked = await app.inject({ method: 'POST', url: `/api/financial/contracts/${body.id}/send`, headers: bearer(managerTok) })
+    expect(blocked.statusCode).toBe(400)
+    expect(blocked.json().message).toContain('CNPJ')
+    const saved = await app.inject({ method: 'PUT', url: '/api/financial/contract-settings', headers: bearer(adminTok), payload: { companyDocument: '11.222.333/0001-44', forumState: 'sc', lateFeePercent: 2.5 } })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json().forumState).toBe('SC')
+    expect(saved.json().lateFeePercent).toBe(2.5)
+
+    // Catálogo: semeado na primeira leitura, editável só por admin
+    const cat = await app.inject({ method: 'GET', url: '/api/financial/services', headers: bearer(managerTok) })
+    expect(cat.statusCode).toBe(200)
+    expect(cat.json().length).toBeGreaterThan(5)
+    expect(cat.json().some((i: { group: string }) => i.group === 'MK_GROWTH')).toBe(true)
+    expect((await app.inject({ method: 'POST', url: '/api/financial/services', headers: bearer(managerTok), payload: { group: 'MK_CORE', name: 'Novo' } })).statusCode).toBe(403)
+    const created = await app.inject({ method: 'POST', url: '/api/financial/services', headers: bearer(adminTok), payload: { group: 'MK_CORE', name: 'Novo serviço', recurrence: 'ONE_TIME', defaultValue: 1500 } })
+    expect(created.statusCode).toBe(201)
+    const off = await app.inject({ method: 'PATCH', url: `/api/financial/services/${created.json().id}`, headers: bearer(adminTok), payload: { active: false } })
+    expect(off.json().active).toBe(false)
+    const visible = await app.inject({ method: 'GET', url: '/api/financial/services', headers: bearer(managerTok) })
+    expect(visible.json().some((i: { id: string }) => i.id === created.json().id)).toBe(false)
   })
 
   it('enviar para assinatura sem ZapSign configurado devolve 400; cliente inexistente devolve 400', async () => {

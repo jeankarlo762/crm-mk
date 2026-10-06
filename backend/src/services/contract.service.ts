@@ -4,7 +4,8 @@ import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
 import { generateContractPdf, type ContractPdfInput } from './contract-pdf.service'
 import { createDocument, parseWebhook } from './zapsign.service'
-import type { ContractInput } from '../schemas/financial.schema'
+import { getSettings, isPlaceholderDocument } from './contract-settings.service'
+import { contractItemSchema, type ContractInput, type ContractItem } from '../schemas/financial.schema'
 
 const contractInclude = {
   customer: { select: { id: true, name: true } },
@@ -14,8 +15,18 @@ const contractInclude = {
 
 type ContractRow = Prisma.ContractGetPayload<{ include: typeof contractInclude }>
 
+function parseItems(raw: Prisma.JsonValue | null): ContractItem[] {
+  if (!Array.isArray(raw)) return []
+  const out: ContractItem[] = []
+  for (const r of raw) {
+    const p = contractItemSchema.safeParse(r)
+    if (p.success) out.push(p.data)
+  }
+  return out
+}
+
 export function serialize(c: ContractRow) {
-  return { ...c, monthlyValue: Number(c.monthlyValue), setupFee: Number(c.setupFee) }
+  return { ...c, monthlyValue: Number(c.monthlyValue), setupFee: Number(c.setupFee), items: parseItems(c.items) }
 }
 
 function toDate(s: string | null | undefined): Date | null {
@@ -69,6 +80,8 @@ function dataFrom(input: Partial<ContractInput>): Prisma.ContractUncheckedUpdate
   if (input.serviceObject !== undefined) d.serviceObject = input.serviceObject
   if (input.monthlyValue !== undefined) d.monthlyValue = input.monthlyValue
   if (input.setupFee !== undefined) d.setupFee = input.setupFee
+  if (input.setupFeeInstallments !== undefined) d.setupFeeInstallments = input.setupFeeInstallments
+  if (input.items !== undefined) d.items = input.items === null ? Prisma.DbNull : (input.items as Prisma.InputJsonValue)
   if (input.paymentDay !== undefined) d.paymentDay = input.paymentDay
   if (input.startDate !== undefined) d.startDate = toDate(input.startDate)
   if (input.durationMonths !== undefined) d.durationMonths = input.durationMonths
@@ -111,8 +124,12 @@ export async function cancelContract(id: string, userId: string) {
   return serialize(c)
 }
 
-function toPdfInput(c: ContractRow): ContractPdfInput {
+async function toPdfInput(c: ContractRow): Promise<ContractPdfInput> {
   return {
+    settings: await getSettings(),
+    items: parseItems(c.items),
+    setupFeeInstallments: c.setupFeeInstallments,
+    clientPhone: c.clientPhone,
     id: c.id,
     title: c.title,
     clientName: c.clientName,
@@ -131,7 +148,7 @@ function toPdfInput(c: ContractRow): ContractPdfInput {
 
 export async function generatePdf(id: string): Promise<{ buffer: Buffer; filename: string }> {
   const c = await getContract(id)
-  const buffer = await generateContractPdf(toPdfInput(c))
+  const buffer = await generateContractPdf(await toPdfInput(c))
   const safeName = c.clientName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()
   return { buffer, filename: `contrato-${safeName}-${c.id.slice(-6)}.pdf` }
 }
@@ -142,8 +159,12 @@ export async function sendForSignature(id: string, userId: string) {
   if (c.status === 'SIGNED') throw httpError(409, 'Contrato já assinado')
   if (c.status === 'CANCELLED') throw httpError(409, 'Contrato cancelado')
   if (!c.clientEmail && !c.clientPhone) throw httpError(400, 'Informe e-mail ou telefone do cliente para enviar a assinatura')
+  const pdfInput = await toPdfInput(c)
+  if (isPlaceholderDocument(pdfInput.settings.companyDocument)) {
+    throw httpError(400, 'Preencha o CNPJ da CONTRATADA em Financeiro → Configurações antes de enviar contratos')
+  }
 
-  const buffer = await generateContractPdf(toPdfInput(c))
+  const buffer = await generateContractPdf(pdfInput)
   const { token, signUrl } = await createDocument({
     name: `${c.title} — ${c.clientName}`,
     base64Pdf: buffer.toString('base64'),

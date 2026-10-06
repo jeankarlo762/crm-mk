@@ -18,6 +18,8 @@ import * as campaignApi from '../../api/campaign.api'
 import * as leadApi from '../../api/lead.api'
 import type { Campaign, CampaignDetail, CampaignStatus, RecipientStatus, WhatsAppInfo } from '../../api/campaign.api'
 import type { Nicho, StatusContato } from '../../api/lead.api'
+import { AREA_LABEL, AREA_OPTIONS, AREA_PILL, isArea, type Area } from '../../config/areas'
+import { useResponsaveis } from '../Prospeccao/parts/shared'
 
 const PROSPECT_STATUS_LABEL: Record<StatusContato, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -162,7 +164,10 @@ function NewCampaignModal({
 }: { open: boolean; duplicateFrom: Campaign | null; editing: Campaign | null; prefill?: CampaignPrefill | null; onClose: () => void; onCreated: () => void }) {
   // Depois do primeiro envio o alvo e os destinatários ficam congelados (só nome, mensagens e delay mudam).
   const targetLocked = !!editing && editing.counts.SENT + editing.counts.FAILED > 0
+  const responsaveis = useResponsaveis()
   const [name, setName] = useState('')
+  const [area, setArea] = useState<Area | ''>('')
+  const [responsavelId, setResponsavelId] = useState('')
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
   const [nichos, setNichos] = useState<Nicho[]>([])
@@ -184,6 +189,8 @@ function NewCampaignModal({
     const source = editing ?? duplicateFrom
     if (source) {
       setName(editing ? source.name : `${source.name} (cópia)`)
+      setArea(isArea(source.area) ? source.area : '')
+      setResponsavelId(source.responsavelId ?? '')
       setTargetStatus(source.targetStatus)
       setNichoId(source.nichoId ?? '')
       setMessages(source.messages.length ? source.messages : [''])
@@ -193,7 +200,7 @@ function NewCampaignModal({
       pendingCidade.current = source.cidade
       pendingEstado.current = source.estado
     } else {
-      setName(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0'); setPublico('todos')
+      setName(''); setArea(''); setResponsavelId(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0'); setPublico('todos')
       pendingCidade.current = prefill?.cidade ?? null
       pendingEstado.current = prefill?.estado ?? null
     }
@@ -254,6 +261,8 @@ function NewCampaignModal({
   async function handleSubmit() {
     const cleanMessages = messages.map((m) => m.trim()).filter(Boolean)
     if (!name.trim()) { toast.error('Nome da campanha obrigatório'); return }
+    if (!area) { toast.error('Informe a área da campanha (MK Arena, MK Core ou MK Growth)'); return }
+    if (!responsavelId) { toast.error('Informe o responsável pela campanha'); return }
     if (cleanMessages.length === 0) { toast.error('Informe ao menos uma mensagem'); return }
     const delay = Number(delaySec) || 0
     if (delay < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
@@ -263,7 +272,7 @@ function NewCampaignModal({
     setSaving(true)
     try {
       const payload = {
-        name: name.trim(), messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
+        name: name.trim(), area, responsavelId, messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
       }
       if (editing) await campaignApi.updateCampaign(editing.id, payload)
       else await campaignApi.createCampaign(payload)
@@ -299,6 +308,21 @@ function NewCampaignModal({
         <Input label="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex: Reativação setembro" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Select
+            label="Área que está fazendo a campanha *"
+            value={area}
+            onChange={(e) => setArea(e.target.value as Area | '')}
+            options={[{ value: '', label: 'Selecione a área' }, ...AREA_OPTIONS]}
+          />
+          <Select
+            label="Responsável pela campanha *"
+            value={responsavelId}
+            onChange={(e) => setResponsavelId(e.target.value)}
+            options={[{ value: '', label: 'Selecione o responsável' }, ...responsaveis.map((u) => ({ value: u.id, label: u.name }))]}
+          />
+          <p className="sm:col-span-2 text-xs text-fg-muted -mt-2">
+            Quem for contatado herda a área e o responsável (se ainda não tiver). Ao chegar em "Negociando", o prospect vira lead do funil com esse vendedor e a área como segmento.
+          </p>
           <Select
             label="Enviar para prospects com status"
             disabled={targetLocked}
@@ -443,8 +467,9 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
             <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', CAMPAIGN_STATUS_COLOR[detail.status])}>
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
+            {isArea(detail.area) && <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', AREA_PILL[detail.area])}>{AREA_LABEL[detail.area]}</span>}
             <span className="text-xs text-fg-muted">
-              Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
+              {detail.responsavel ? `Responsável: ${detail.responsavel.name} · ` : ''}Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
@@ -612,9 +637,12 @@ export default function CampanhaPage() {
                 <div key={c.id} className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-fg truncate">{c.name}</p>
+                      <p className="font-semibold text-fg truncate flex items-center gap-2">
+                        {c.name}
+                        {isArea(c.area) && <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0', AREA_PILL[c.area])}>{AREA_LABEL[c.area]}</span>}
+                      </p>
                       <p className="text-xs text-fg-muted">
-                        Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
+                        {c.responsavel ? `Responsável: ${c.responsavel.name} · ` : <span className="text-tone-red-fg">Sem responsável · </span>}Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
                       </p>
                     </div>
                     <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>

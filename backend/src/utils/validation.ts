@@ -4,6 +4,11 @@ import { httpError } from './errors'
 
 // Limites de tamanho dos campos de texto (evita abuso de armazenamento e
 // payloads absurdos). Ajuste aqui se um campo precisar de mais.
+/** Áreas de negócio do Grupo MK: identificam campanhas, serviços e leads. */
+export const AREAS = ['MK_ARENA', 'MK_CORE', 'MK_GROWTH'] as const
+export type Area = (typeof AREAS)[number]
+export const AREA_LABEL: Record<Area, string> = { MK_ARENA: 'MK Arena', MK_CORE: 'MK Core', MK_GROWTH: 'MK Growth' }
+
 export const LIMITS = {
   short: 120, // nomes, e-mails, telefone, cidade
   medium: 300, // origem, segmento, título de tarefa, motivo de perda

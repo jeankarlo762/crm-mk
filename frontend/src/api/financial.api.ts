@@ -39,6 +39,21 @@ export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
   DRAFT: 'Rascunho', SENT: 'Aguardando assinatura', SIGNED: 'Assinado', CANCELLED: 'Cancelado',
 }
 
+export type ItemRecurrence = 'MONTHLY' | 'ONE_TIME'
+export const RECURRENCE_LABEL: Record<ItemRecurrence, string> = { MONTHLY: 'Mensal', ONE_TIME: 'Único' }
+
+export type ServiceGroup = 'MK_ARENA' | 'MK_CORE' | 'MK_GROWTH' | 'OUTROS'
+export const SERVICE_GROUPS: ServiceGroup[] = ['MK_ARENA', 'MK_CORE', 'MK_GROWTH', 'OUTROS']
+export const SERVICE_GROUP_LABEL: Record<ServiceGroup, string> = { MK_ARENA: 'MK Arena', MK_CORE: 'MK Core', MK_GROWTH: 'MK Growth', OUTROS: 'Outros' }
+
+/** Linha da tabela de serviços do contrato (o contrato guarda a própria cópia). */
+export interface ContractItem {
+  name: string
+  description?: string | null
+  recurrence: ItemRecurrence
+  value: number
+}
+
 export interface Contract {
   id: string
   customerId: string | null
@@ -54,6 +69,8 @@ export interface Contract {
   serviceObject: string | null
   monthlyValue: number
   setupFee: number
+  setupFeeInstallments: number
+  items: ContractItem[]
   paymentDay: number | null
   startDate: string | null
   durationMonths: number | null
@@ -83,6 +100,8 @@ export interface ContractInput {
   serviceObject?: string | null
   monthlyValue?: number
   setupFee?: number
+  setupFeeInstallments?: number
+  items?: ContractItem[] | null
   paymentDay?: number | null
   startDate?: string | null
   durationMonths?: number | null
@@ -137,6 +156,70 @@ export async function downloadContractPdf(id: string, filename: string): Promise
   a.click()
   a.remove()
   window.URL.revokeObjectURL(url)
+}
+
+// ── Dados da CONTRATADA / condições padrão e catálogo de serviços ────────────
+
+export interface ContractSettings {
+  id: string
+  companyName: string
+  companyDocument: string
+  companyAddress: string
+  companyEmail: string | null
+  signatoryName: string | null
+  forumCity: string
+  forumState: string
+  lateFeePercent: number
+  monthlyInterestPercent: number
+  suspensionAfterDays: number
+  adjustmentIndex: string
+  slaPercent: number
+  supportHours: string
+  supportResponseHours: number
+  noticeDays: number
+  earlyTerminationPercent: number
+  dataRetentionDays: number
+  updatedAt: string
+}
+
+export async function getContractSettings(): Promise<ContractSettings> {
+  const { data } = await api.get<ContractSettings>('/financial/contract-settings')
+  return data
+}
+export async function setContractSettings(input: Partial<Omit<ContractSettings, 'id' | 'updatedAt'>>): Promise<ContractSettings> {
+  const { data } = await api.put<ContractSettings>('/financial/contract-settings', input)
+  return data
+}
+
+export interface ServiceCatalogItem {
+  id: string
+  group: ServiceGroup
+  name: string
+  description: string | null
+  recurrence: ItemRecurrence
+  defaultValue: number
+  active: boolean
+  position: number
+}
+
+export async function listCatalog(): Promise<ServiceCatalogItem[]> {
+  const { data } = await api.get<ServiceCatalogItem[]>('/financial/services')
+  return data
+}
+export async function listCatalogAll(): Promise<ServiceCatalogItem[]> {
+  const { data } = await api.get<ServiceCatalogItem[]>('/financial/services/all')
+  return data
+}
+export async function createCatalogItem(input: { group: ServiceGroup; name: string; description?: string | null; recurrence: ItemRecurrence; defaultValue: number }): Promise<ServiceCatalogItem> {
+  const { data } = await api.post<ServiceCatalogItem>('/financial/services', input)
+  return data
+}
+export async function updateCatalogItem(id: string, input: Partial<{ group: ServiceGroup; name: string; description: string | null; recurrence: ItemRecurrence; defaultValue: number; active: boolean; position: number }>): Promise<ServiceCatalogItem> {
+  const { data } = await api.patch<ServiceCatalogItem>(`/financial/services/${id}`, input)
+  return data
+}
+export async function deleteCatalogItem(id: string): Promise<void> {
+  await api.delete(`/financial/services/${id}`)
 }
 
 // ── Integrações ──────────────────────────────────────────────────────────────

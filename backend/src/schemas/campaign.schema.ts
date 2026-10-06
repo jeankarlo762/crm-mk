@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import { STATUS_CONTATO } from './lead.schema'
+import { AREAS } from '../utils/validation'
 
 export const createCampaignSchema = z.object({
   name: z.string().min(1, 'Nome obrigatório').max(120),
+  // Área do Grupo MK que faz a campanha e usuário responsável (obrigatórios: alinham a campanha ao funil).
+  area: z.enum(AREAS, { errorMap: () => ({ message: 'Informe a área (MK Arena, MK Core ou MK Growth)' }) }),
+  responsavelId: z.string().trim().min(1, 'Informe o responsável').max(64),
   // Variações da mensagem (ex.: "Oi", "Opa", "Olá") — cada destinatário
   // recebe uma escolhida ao acaso.
   messages: z.array(z.string().min(1, 'Mensagem vazia').max(1000)).min(1, 'Informe ao menos uma mensagem').max(20),

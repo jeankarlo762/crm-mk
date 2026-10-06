@@ -1,4 +1,5 @@
 import api from './axios'
+import type { Area } from '../config/areas'
 
 export type StatusSite =
   | 'sem_site' | 'so_instagram' | 'so_facebook' | 'link_bio' | 'so_ota' | 'site_proprio' | 'fora_do_ar' | 'sem_https' | 'certificado_invalido' | 'verificar'
@@ -102,6 +103,7 @@ export interface Lead {
   notes: string | null
   responsavel: Responsavel | null
   responsavelNome: string | null
+  area: Area | null // área do Grupo MK (herdada da campanha que contatou, ou definida à mão)
   convertedLeadId: string | null
   createdAt: string
 }
@@ -189,7 +191,7 @@ export async function buscarLeads(nichoId: string, cidades: string): Promise<Bus
   return res.data
 }
 
-export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null; foundWebsite?: string | null; instagramHandle?: string | null }): Promise<Lead> {
+export async function updateLead(id: string, data: { status?: StatusContato; notes?: string | null; responsavel?: Responsavel | null; area?: Area | null; foundWebsite?: string | null; instagramHandle?: string | null }): Promise<Lead> {
   const res = await api.patch<Lead>(`/commercial/prospects/${id}`, data)
   return res.data
 }

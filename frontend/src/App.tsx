@@ -86,7 +86,8 @@ export default function App() {
           <Route path="/suporte" element={<SuportePage />} />
           <Route path="/financeiro" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><FinanceiroPage /></RequireAuth>} />
           <Route path="/contratos" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ContratosPage /></RequireAuth>} />
-          <Route path="/integracoes" element={<RequireAuth roles={['ADMIN']}><IntegracoesPage /></RequireAuth>} />
+          <Route path="/financeiro/configuracoes" element={<RequireAuth roles={['ADMIN']}><IntegracoesPage /></RequireAuth>} />
+          <Route path="/integracoes" element={<Navigate to="/financeiro/configuracoes" replace />} />
           <Route path="/minha-conta" element={<AccountPage />} />
           <Route path="/usuarios" element={<RequireAuth roles={['ADMIN']}><UsersPage /></RequireAuth>} />
           <Route path="/configuracoes" element={<RequireAuth roles={['ADMIN']}><SettingsPage /></RequireAuth>} />

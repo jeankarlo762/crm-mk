@@ -67,8 +67,10 @@ async function countsByCampaign(campaignIds: string[]): Promise<Record<string, R
   return result
 }
 
+const responsavelSelect = { responsavel: { select: { id: true, name: true } } }
+
 export async function listCampaigns() {
-  const campaigns = await prisma.campaign.findMany({ orderBy: { createdAt: 'desc' } })
+  const campaigns = await prisma.campaign.findMany({ orderBy: { createdAt: 'desc' }, include: responsavelSelect })
   const counts = await countsByCampaign(campaigns.map((c) => c.id))
   return campaigns.map((c) => ({
     ...c,
@@ -80,7 +82,7 @@ export async function listCampaigns() {
 export async function getCampaign(id: string) {
   const campaign = await prisma.campaign.findUnique({
     where: { id },
-    include: { recipients: { orderBy: { createdAt: 'asc' } } },
+    include: { recipients: { orderBy: { createdAt: 'asc' } }, ...responsavelSelect },
   })
   if (!campaign) throw notFound('Campanha não encontrada')
   const counts = (await countsByCampaign([id]))[id]
@@ -136,6 +138,8 @@ export async function createCampaign(input: CreateCampaignInput) {
   const campaign = await prisma.campaign.create({
     data: {
       name: input.name,
+      area: input.area,
+      responsavelId: input.responsavelId,
       messages: JSON.stringify(input.messages),
       targetStatus: input.targetStatus,
       nichoId: nicho?.id ?? null,
@@ -171,6 +175,8 @@ export async function updateCampaign(id: string, input: UpdateCampaignInput) {
 
   const common = {
     name: input.name,
+    area: input.area,
+    responsavelId: input.responsavelId,
     messages: JSON.stringify(input.messages),
     // Delay único: grava o mesmo valor nas duas colunas (como na criação).
     delayMinSec: input.delaySec,
@@ -308,6 +314,12 @@ async function dispatchLoop(campaignId: string): Promise<void> {
         where: { id: recipient.prospectId, status: campaign.targetStatus },
         data: { status: next },
       })
+    }
+    // Alinhamento com o funil: quem foi contatado herda a área e o responsável da campanha (sem sobrescrever
+    // o que já estava definido à mão). É isso que o lead do funil recebe quando o prospect for convertido.
+    if (result.ok && recipient.prospectId) {
+      if (campaign.area) await prisma.prospect.updateMany({ where: { id: recipient.prospectId, area: null }, data: { area: campaign.area } })
+      if (campaign.responsavelId) await prisma.prospect.updateMany({ where: { id: recipient.prospectId, responsavel: null }, data: { responsavel: campaign.responsavelId } })
     }
 
     const delaySec = campaign.delayMinSec + Math.random() * (campaign.delayMaxSec - campaign.delayMinSec)

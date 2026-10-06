@@ -13,6 +13,7 @@ import * as financialApi from '../../api/financial.api'
 import type { AsaasConfig, PaymentAccountRow, SubaccountInput, ZapSignConfig } from '../../api/financial.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
+import { ContractSettingsCard, ServiceCatalogCard } from './ContractConfig'
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/, '')
 
@@ -303,7 +304,11 @@ export default function IntegracoesPage() {
   const [reloadKey, setReloadKey] = useState(0)
   return (
     <>
-      <PageHeader title="Integrações" subtitle="Assinatura eletrônica e pagamentos do módulo Financeiro" />
+      <PageHeader title="Configurações do Financeiro" subtitle="Dados do contrato, catálogo de serviços, assinatura eletrônica e pagamentos" />
+      <div className="flex flex-col gap-5 mb-5">
+        <ContractSettingsCard />
+        <ServiceCatalogCard />
+      </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-5">
         <ZapSignCard />
         <AsaasCard onSaved={() => setReloadKey((k) => k + 1)} />

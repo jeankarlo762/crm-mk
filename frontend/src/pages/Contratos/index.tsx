@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
-import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink } from 'lucide-react'
+import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink, X, Calculator } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -14,7 +14,10 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Textarea } from '../../components/ui/Textarea'
 import * as financialApi from '../../api/financial.api'
 import * as commercialApi from '../../api/commercial.api'
-import { CONTRACT_STATUS, CONTRACT_STATUS_LABEL, type Contract, type ContractInput, type ContractStatus } from '../../api/financial.api'
+import {
+  CONTRACT_STATUS, CONTRACT_STATUS_LABEL, RECURRENCE_LABEL, SERVICE_GROUP_LABEL,
+  type Contract, type ContractInput, type ContractItem, type ContractStatus, type ServiceCatalogItem,
+} from '../../api/financial.api'
 import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateOnly, formatDateTime } from '../../utils/format'
@@ -22,17 +25,33 @@ import type { Customer } from '../../types'
 
 const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'sky' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'sky', SIGNED: 'green', CANCELLED: 'red' }
 
+type ItemRow = { name: string; description: string; recurrence: ContractItem['recurrence']; value: string }
+
 type Form = {
   customerId: string
   clientName: string; clientDocument: string; clientEmail: string; clientPhone: string; clientAddress: string
-  title: string; serviceObject: string; monthlyValue: string; setupFee: string; paymentDay: string; startDate: string; durationMonths: string
+  title: string; serviceObject: string; monthlyValue: string; setupFee: string; setupFeeInstallments: string; paymentDay: string; startDate: string; durationMonths: string
   bodyText: string; notes: string
+  items: ItemRow[]
 }
 
 const EMPTY: Form = {
   customerId: '', clientName: '', clientDocument: '', clientEmail: '', clientPhone: '', clientAddress: '',
-  title: 'Contrato de Prestação de Serviço', serviceObject: '', monthlyValue: '0', setupFee: '0', paymentDay: '', startDate: '', durationMonths: '12',
-  bodyText: '', notes: '',
+  title: 'Contrato de Prestação de Serviço', serviceObject: '', monthlyValue: '0', setupFee: '0', setupFeeInstallments: '1', paymentDay: '', startDate: '', durationMonths: '12',
+  bodyText: '', notes: '', items: [],
+}
+
+const INSTALLMENT_OPTIONS = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: i === 0 ? 'À vista (1x)' : `${i + 1}x` }))
+
+function sumItems(items: ItemRow[], recurrence: ContractItem['recurrence']): number {
+  return items.filter((i) => i.recurrence === recurrence).reduce((s, i) => s + (Number(i.value) || 0), 0)
+}
+
+function installmentLabel(total: number, n: number): string {
+  if (n <= 1 || total <= 0) return ''
+  const cents = Math.round(total * 100)
+  const base = Math.floor(cents / n) / 100
+  return `${n}x de ${formatCurrency(base)}`
 }
 
 function isValidStatus(s: string | null): s is ContractStatus {
@@ -43,6 +62,8 @@ export default function ContratosPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [contracts, setContracts] = useState<Contract[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [catalog, setCatalog] = useState<ServiceCatalogItem[]>([])
+  const [catalogPick, setCatalogPick] = useState('')
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState<ContractStatus | ''>(() => (isValidStatus(searchParams.get('status')) ? (searchParams.get('status') as ContractStatus) : ''))
   const [search, setSearch] = useState('')
@@ -76,6 +97,7 @@ export default function ContratosPage() {
 
   useEffect(() => {
     commercialApi.listCustomers().then(setCustomers).catch(() => undefined)
+    financialApi.listCatalog().then(setCatalog).catch(() => undefined)
   }, [])
 
   function changeStatus(s: ContractStatus | '') {
@@ -94,16 +116,38 @@ export default function ContratosPage() {
       customerId: c.customerId ?? '',
       clientName: c.clientName, clientDocument: c.clientDocument ?? '', clientEmail: c.clientEmail ?? '', clientPhone: c.clientPhone ?? '',
       clientAddress: c.clientAddress ?? '', title: c.title, serviceObject: c.serviceObject ?? '',
-      monthlyValue: String(c.monthlyValue), setupFee: String(c.setupFee), paymentDay: c.paymentDay ? String(c.paymentDay) : '',
+      monthlyValue: String(c.monthlyValue), setupFee: String(c.setupFee), setupFeeInstallments: String(c.setupFeeInstallments || 1), paymentDay: c.paymentDay ? String(c.paymentDay) : '',
       startDate: c.startDate ? c.startDate.slice(0, 10) : '', durationMonths: c.durationMonths != null ? String(c.durationMonths) : '',
       bodyText: c.bodyText ?? '', notes: c.notes ?? '',
+      items: (c.items ?? []).map((i) => ({ name: i.name, description: i.description ?? '', recurrence: i.recurrence, value: String(i.value) })),
     })
     setFormOpen(true)
   }
 
-  function set<K extends keyof Form>(k: K, v: string) {
+  function set<K extends keyof Form>(k: K, v: Form[K]) {
     setForm((f) => ({ ...f, [k]: v }))
   }
+
+  function addItem(from?: ServiceCatalogItem) {
+    const row: ItemRow = from
+      ? { name: from.name, description: from.description ?? '', recurrence: from.recurrence, value: String(from.defaultValue) }
+      : { name: '', description: '', recurrence: 'MONTHLY', value: '0' }
+    setForm((f) => ({ ...f, items: [...f.items, row] }))
+    setCatalogPick('')
+  }
+  function setItem(index: number, patch: Partial<ItemRow>) {
+    setForm((f) => ({ ...f, items: f.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }))
+  }
+  function removeItem(index: number) {
+    setForm((f) => ({ ...f, items: f.items.filter((_, i) => i !== index) }))
+  }
+  // Preenche mensalidade e implantação com a soma dos itens (continuam editáveis).
+  function applyTotals() {
+    setForm((f) => ({ ...f, monthlyValue: String(sumItems(f.items, 'MONTHLY')), setupFee: String(sumItems(f.items, 'ONE_TIME')) }))
+  }
+  const itemsMonthly = sumItems(form.items, 'MONTHLY')
+  const itemsOneTime = sumItems(form.items, 'ONE_TIME')
+  const totalsDiffer = form.items.length > 0 && (itemsMonthly !== Number(form.monthlyValue) || itemsOneTime !== Number(form.setupFee))
 
   // Escolher um cliente preenche os dados dele no contrato (continuam editáveis: o contrato é um retrato).
   function pickCustomer(id: string) {
@@ -128,6 +172,11 @@ export default function ContratosPage() {
     if (!form.clientName.trim()) { setErrors({ clientName: 'Informe o nome do cliente' }); return null }
     if (!Number.isFinite(monthlyValue) || monthlyValue < 0) { setErrors({ monthlyValue: 'Valor inválido' }); return null }
     if (!Number.isFinite(setupFee) || setupFee < 0) { setErrors({ setupFee: 'Valor inválido' }); return null }
+    for (const [i, it] of form.items.entries()) {
+      if (!it.name.trim()) { setErrors({ items: `Informe o nome do serviço na linha ${i + 1}` }); return null }
+      const v = Number(it.value)
+      if (!Number.isFinite(v) || v < 0) { setErrors({ items: `Valor inválido na linha ${i + 1}` }); return null }
+    }
     return {
       customerId: form.customerId || null,
       clientName: form.clientName.trim(),
@@ -139,6 +188,8 @@ export default function ContratosPage() {
       serviceObject: form.serviceObject.trim() || null,
       monthlyValue,
       setupFee,
+      setupFeeInstallments: Number(form.setupFeeInstallments) || 1,
+      items: form.items.map((it) => ({ name: it.name.trim(), description: it.description.trim() || null, recurrence: it.recurrence, value: Number(it.value) || 0 })),
       paymentDay: form.paymentDay ? Number(form.paymentDay) : null,
       startDate: form.startDate || null,
       durationMonths: form.durationMonths ? Number(form.durationMonths) : null,
@@ -262,7 +313,8 @@ export default function ContratosPage() {
                     </div>
                     <p className="text-xs text-fg-muted mt-1 truncate">
                       {c.title} · {formatCurrency(c.monthlyValue)}/mês
-                      {c.setupFee > 0 && ` + ${formatCurrency(c.setupFee)} implantação`}
+                      {c.setupFee > 0 && ` + ${formatCurrency(c.setupFee)} implantação${c.setupFeeInstallments > 1 ? ` (${c.setupFeeInstallments}x)` : ''}`}
+                      {c.items.length > 0 && ` · ${c.items.length} serviço(s)`}
                       {c.durationMonths ? ` · ${c.durationMonths} meses` : ''}
                       {c.startDate ? ` · início ${formatDateOnly(c.startDate)}` : ''}
                       {c.customer && ` · cliente: ${c.customer.name}`}
@@ -327,8 +379,48 @@ export default function ContratosPage() {
           <Input label="Telefone / WhatsApp" value={form.clientPhone} error={errors.clientPhone} onChange={(e) => set('clientPhone', e.target.value)} placeholder="(48) 99999-9999" />
           <Input label="Endereço" value={form.clientAddress} error={errors.clientAddress} onChange={(e) => set('clientAddress', e.target.value)} />
           <div className="sm:col-span-2"><Input label="Título do contrato" value={form.title} error={errors.title} onChange={(e) => set('title', e.target.value)} /></div>
+
+          {/* Tabela de serviços */}
+          <div className="sm:col-span-2 rounded-xl border border-border p-3 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium text-fg flex-1">Serviços contratados (tabela do contrato)</p>
+              <Select
+                aria-label="Adicionar do catálogo"
+                value={catalogPick}
+                onChange={(e) => { const it = catalog.find((c) => c.id === e.target.value); if (it) addItem(it) }}
+                options={[{ value: '', label: '+ Adicionar do catálogo' }, ...catalog.map((c) => ({ value: c.id, label: `${SERVICE_GROUP_LABEL[c.group]} · ${c.name}` }))]}
+              />
+              <Button size="sm" variant="secondary" onClick={() => addItem()}><Plus size={14} /> Linha livre</Button>
+            </div>
+            {form.items.length === 0 ? (
+              <p className="text-xs text-fg-muted">Sem itens: o PDF mostra uma linha com a mensalidade e outra com a implantação. Adicione os serviços (MK Arena, MK Core, MK Growth) para detalhar o que está sendo contratado.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {form.items.map((it, i) => (
+                  <div key={i} className="grid grid-cols-12 gap-2 items-start">
+                    <div className="col-span-12 sm:col-span-4"><Input aria-label="Serviço" placeholder="Serviço" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
+                    <div className="col-span-12 sm:col-span-4"><Input aria-label="Descrição" placeholder="Descrição (opcional)" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></div>
+                    <div className="col-span-5 sm:col-span-2"><Select aria-label="Natureza" value={it.recurrence} onChange={(e) => setItem(i, { recurrence: e.target.value as ContractItem['recurrence'] })} options={[{ value: 'MONTHLY', label: RECURRENCE_LABEL.MONTHLY }, { value: 'ONE_TIME', label: RECURRENCE_LABEL.ONE_TIME }]} /></div>
+                    <div className="col-span-5 sm:col-span-1"><Input aria-label="Valor" type="number" step="0.01" min="0" value={it.value} onChange={(e) => setItem(i, { value: e.target.value })} /></div>
+                    <div className="col-span-2 sm:col-span-1 flex justify-end"><button type="button" onClick={() => removeItem(i)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Remover"><X size={15} /></button></div>
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
+                  <span>Itens mensais: <strong className="text-fg">{formatCurrency(itemsMonthly)}</strong></span>
+                  <span>Itens únicos: <strong className="text-fg">{formatCurrency(itemsOneTime)}</strong></span>
+                  {totalsDiffer && <Button size="sm" variant="secondary" onClick={applyTotals}><Calculator size={14} /> Usar estes totais abaixo</Button>}
+                </div>
+              </div>
+            )}
+            {errors.items && <p className="text-xs text-red-500">{errors.items}</p>}
+          </div>
+
           <Input label="Valor mensal (R$)" type="number" step="0.01" min="0" value={form.monthlyValue} error={errors.monthlyValue} onChange={(e) => set('monthlyValue', e.target.value)} />
-          <Input label="Implantação (R$, parcela única)" type="number" step="0.01" min="0" value={form.setupFee} error={errors.setupFee} onChange={(e) => set('setupFee', e.target.value)} />
+          <Input label="Implantação / serviços únicos (R$)" type="number" step="0.01" min="0" value={form.setupFee} error={errors.setupFee} onChange={(e) => set('setupFee', e.target.value)} />
+          <div>
+            <Select label="Parcelamento da implantação" value={form.setupFeeInstallments} onChange={(e) => set('setupFeeInstallments', e.target.value)} options={INSTALLMENT_OPTIONS} />
+            {installmentLabel(Number(form.setupFee) || 0, Number(form.setupFeeInstallments) || 1) && <p className="text-xs text-fg-muted mt-1">{installmentLabel(Number(form.setupFee) || 0, Number(form.setupFeeInstallments) || 1)}, a primeira na assinatura</p>}
+          </div>
           <Input label="Dia de pagamento" type="number" min={1} max={31} value={form.paymentDay} error={errors.paymentDay} onChange={(e) => set('paymentDay', e.target.value)} placeholder="Ex.: 10" />
           <Input label="Vigência (meses)" type="number" min={0} value={form.durationMonths} error={errors.durationMonths} onChange={(e) => set('durationMonths', e.target.value)} />
           <Input label="Início" type="date" value={form.startDate} error={errors.startDate} onChange={(e) => set('startDate', e.target.value)} />

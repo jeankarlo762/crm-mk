@@ -1,5 +1,6 @@
 import api from './axios'
 import type { StatusContato } from './lead.api'
+import type { Area } from '../config/areas'
 
 export type CampaignStatus = 'DRAFT' | 'RUNNING' | 'PAUSED' | 'DONE'
 export type RecipientStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED' // SKIPPED: o lead perdeu a elegibilidade "só sem site" depois da inclusão
@@ -23,6 +24,10 @@ export interface Campaign {
   cidade: string | null
   limite: number | null
   publico?: string // 'todos' | 'sem_site' | 'legacy_unverified' (campanha antiga, público ainda não revisado)
+  // Área do Grupo MK que faz a campanha e responsável: os prospects contatados herdam os dois.
+  area: Area | null
+  responsavelId: string | null
+  responsavel: { id: string; name: string } | null
   delayMinSec: number
   delayMaxSec: number
   status: CampaignStatus
@@ -79,6 +84,8 @@ export async function getCampaign(id: string): Promise<CampaignDetail> {
 
 export async function createCampaign(data: {
   name: string
+  area: Area
+  responsavelId: string
   messages: string[]
   targetStatus: StatusContato
   nichoId?: string | null

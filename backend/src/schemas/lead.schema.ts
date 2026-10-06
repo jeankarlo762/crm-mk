@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AREAS } from '../utils/validation'
 
 import { STATUS_SITE_LEGADO } from '../services/status-site-legacy.service'
 
@@ -85,6 +86,7 @@ export const updateLeadSchema = z
     status: z.enum(STATUS_CONTATO),
     notes: z.string().max(2000).nullable(),
     responsavel: responsavelId.nullable(),
+    area: z.enum(AREAS).nullable(), // área do Grupo MK (MK Arena / MK Core / MK Growth)
     foundWebsite: z.string().trim().max(300).nullable(), // vazio/null volta pro automático
     instagramHandle: z.string().trim().max(300).nullable(),
   })

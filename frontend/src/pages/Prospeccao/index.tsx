@@ -783,6 +783,7 @@ export default function ProspeccaoPage() {
         onClose={() => setDrawer(null)}
         onSaveNotes={saveNotes}
         onContato={(lead, status) => handleLeadUpdate(lead, { status })}
+        onArea={(lead, area) => handleLeadUpdate(lead, { area })}
         onSaveLinks={(lead, data) => handleLeadUpdate(lead, data)}
         onConvert={convertLead}
       />

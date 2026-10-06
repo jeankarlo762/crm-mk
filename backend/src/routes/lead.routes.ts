@@ -193,7 +193,7 @@ export async function leadRoutes(app: FastifyInstance) {
   // Aplica status ou responsável a vários leads de uma vez (seleção na tabela).
   app.patch('/bulk-status', async (req: FastifyRequest, reply: FastifyReply) => {
     const { ids, status } = bulkStatusSchema.parse(req.body)
-    return reply.send(await leadService.bulkUpdateStatus(ids, status))
+    return reply.send(await leadService.bulkUpdateStatus(ids, status, req.user.id))
   })
 
   app.patch('/bulk-responsavel', async (req: FastifyRequest, reply: FastifyReply) => {
@@ -206,7 +206,7 @@ export async function leadRoutes(app: FastifyInstance) {
   app.patch<{ Params: { id: string } }>('/:id', async (req, reply: FastifyReply) => {
     const data = updateLeadSchema.parse(req.body)
     if (data.responsavel) await assertActiveUser(data.responsavel)
-    return reply.send(await leadService.updateLead(req.params.id, data))
+    return reply.send(await leadService.updateLead(req.params.id, data, req.user.id))
   })
 
   // Força reclassificação da presença digital do lead (ignora cache de 30 dias).

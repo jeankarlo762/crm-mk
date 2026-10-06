@@ -175,6 +175,15 @@ Scripts operacionais também portados: `db:reconcile-quota`, `db:reprocess-score
 **Atenção com o Baileys**: é WhatsApp Web não oficial; o número pode ser bloqueado pelo WhatsApp. Só uma instância do
 backend pode rodar (a sessão e o loop de envio ficam em memória).
 
+### Alinhamento com o funil de vendas
+
+- Toda campanha tem **área** (MK Arena, MK Core ou MK Growth) e **responsável** obrigatórios. Quem recebe a mensagem
+  herda os dois no prospect (sem sobrescrever o que já estava definido à mão).
+- Prospect que chega a **Negociando** ou **Fechado** (na tela ou em lote) vira lead do funil automaticamente, na
+  primeira etapa aberta, com o responsável como vendedor e a área como segmento. "Converter em lead" continua
+  disponível para fazer isso antes.
+- A área do prospect também pode ser definida no painel do lead (Prospecção).
+
 ## Suporte (tickets)
 
 Menu **Suporte → Tickets**, para todos os perfis (excluir ticket é só `ADMIN`). Substitui a tela de suporte do
@@ -213,10 +222,18 @@ Menu **Financeiro**: *Visão geral* e *Contratos* para `ADMIN`/`MANAGER`; *Integ
   na data em que o lead virou cliente), novos clientes e cancelamentos no período, contagem de contratos por status e
   tabela de faturamento por cliente. Mensalidade, implantação e situação (ativo/cancelado) são editadas em **Clientes**;
   desmarcar "ativo" grava `churnedAt` e tira o cliente do MRR (vendedor não altera a situação).
-- **Contratos**: rascunho → enviado (ZapSign) → assinado; ou cancelado. PDF gerado com `pdfkit` (cláusulas padrão em
-  `contract-pdf.service.ts`, editáveis por contrato; **os dados da CONTRATADA em `CONTRATADA` são placeholder: coloque o
-  CNPJ real**). Escolher um cliente do CRM preenche o formulário, mas o contrato guarda a cópia (é um retrato).
-  Só rascunho edita/exclui; enviado só cancela; assinado é imutável. *Baixa manual* marca assinado sem ZapSign.
+- **Contratos**: rascunho → enviado (ZapSign) → assinado; ou cancelado. PDF gerado com `pdfkit`: cabeçalho com as
+  partes, **tabela de serviços** (itens do catálogo MK Arena / MK Core / MK Growth ou linhas livres, mensal ou único),
+  totais, 20 cláusulas padrão (objeto, serviços, implantação, preço, reajuste, inadimplência, vigência, obrigações,
+  uso aceitável, propriedade intelectual, confidencialidade, LGPD, responsabilidade, rescisão, aditivos, comunicações,
+  assinatura eletrônica, foro) e assinaturas. Implantação parcelável em **até 10x** (parcelas calculadas no PDF).
+  As cláusulas podem ser substituídas por contrato (campo "Cláusulas"); o modelo padrão é genérico e deve ser
+  revisado juridicamente. Escolher um cliente do CRM preenche o formulário, mas o contrato guarda a cópia (é um
+  retrato). Só rascunho edita/exclui; enviado só cancela; assinado é imutável. *Baixa manual* marca assinado sem ZapSign.
+- **Financeiro → Configurações** (ADMIN): dados da CONTRATADA (razão social, **CNPJ**, endereço, e-mail, signatário,
+  foro) e condições padrão (multa, juros, suspensão, índice de reajuste, SLA, suporte, aviso prévio, multa de rescisão
+  antecipada, retenção de dados) que entram nas cláusulas; **catálogo de serviços** (semeado na primeira abertura,
+  editável); ZapSign; Asaas; subcontas. Enquanto o CNPJ for o placeholder, o envio para assinatura é bloqueado.
 - **ZapSign**: token salvo criptografado (AES-256-GCM com `ENCRYPTION_KEY`, ou `JWT_SECRET` na falta dela). A tela
   mostra a URL do webhook com um segredo gerado uma vez; cadastre-a no painel do ZapSign (evento "documento assinado").
   O webhook responde sempre 200 e ignora segredo errado.

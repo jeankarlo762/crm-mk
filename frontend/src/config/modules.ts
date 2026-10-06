@@ -42,7 +42,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: '/financeiro', icon: Wallet, label: 'Visão geral', roles: ['ADMIN', 'MANAGER'] },
       { to: '/contratos', icon: FileSignature, label: 'Contratos', roles: ['ADMIN', 'MANAGER'] },
-      { to: '/integracoes', icon: Plug, label: 'Integrações', roles: ['ADMIN'] },
+      { to: '/financeiro/configuracoes', icon: Plug, label: 'Configurações', roles: ['ADMIN'] },
     ],
   },
   {
