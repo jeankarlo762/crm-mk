@@ -2,7 +2,7 @@ import { FastifyError, FastifyReply, FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { Prisma } from '@prisma/client'
 
-export function errorHandler(error: FastifyError | Error, _request: FastifyRequest, reply: FastifyReply): void {
+export function errorHandler(error: FastifyError | Error, request: FastifyRequest, reply: FastifyReply): void {
   if (error instanceof ZodError) {
     const fieldErrors = error.flatten().fieldErrors
     const [field, messages] = Object.entries(fieldErrors).find(([, m]) => m && m.length > 0) ?? []
@@ -20,11 +20,17 @@ export function errorHandler(error: FastifyError | Error, _request: FastifyReque
       reply.status(404).send({ error: true, message: 'Registro não encontrado', code: 'NOT_FOUND' })
       return
     }
+    // Chave estrangeira inválida (ex.: ownerId de usuário inexistente).
+    if (error.code === 'P2003') {
+      reply.status(400).send({ error: true, message: 'Referência inválida: o registro relacionado não existe', code: 'BAD_REQUEST' })
+      return
+    }
   }
 
   const statusCode = 'statusCode' in error ? (error.statusCode ?? 500) : 500
   const codes: Record<number, string> = {
-    400: 'BAD_REQUEST', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT', 429: 'TOO_MANY_REQUESTS',
+    400: 'BAD_REQUEST', 401: 'UNAUTHORIZED', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT',
+    413: 'PAYLOAD_TOO_LARGE', 415: 'UNSUPPORTED_MEDIA_TYPE', 429: 'TOO_MANY_REQUESTS',
   }
 
   if (codes[statusCode]) {
@@ -32,6 +38,6 @@ export function errorHandler(error: FastifyError | Error, _request: FastifyReque
     return
   }
 
-  console.error(error)
-  reply.status(500).send({ error: true, message: 'Erro interno do servidor', code: 'INTERNAL_ERROR' })
+  request.log.error({ err: error }, 'erro não tratado')
+  reply.status(500).send({ error: true, message: 'Erro interno do servidor', code: 'INTERNAL_ERROR', requestId: request.id })
 }

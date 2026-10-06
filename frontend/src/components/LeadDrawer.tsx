@@ -32,6 +32,10 @@ const ACTIVITY_ICONS: Record<ActivityType, typeof Phone> = {
 
 const LOGGABLE: Array<Exclude<ActivityType, 'STAGE_CHANGE'>> = ['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']
 
+function isOverdue(task: Task): boolean {
+  return !task.done && new Date(task.dueAt).getTime() < Date.now()
+}
+
 function defaultDue(): string {
   const d = new Date(Date.now() + 24 * 60 * 60 * 1000)
   d.setHours(9, 0, 0, 0)
@@ -81,7 +85,9 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
   // O pai costuma passar onClose inline (nova função a cada render); guardar em ref
   // evita recarregar o lead em loop.
   const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   const load = useCallback(async () => {
     if (!leadId) return
@@ -245,7 +251,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                   <button onClick={toggleArchive} aria-label={lead.archived ? 'Restaurar' : 'Arquivar'} title={lead.archived ? 'Restaurar' : 'Arquivar'} className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     {lead.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
                   </button>
-                  {canAssign && (
+                  {canAssign && lead.stage.kind !== 'WON' && (
                     <button onClick={() => setDeleteOpen(true)} aria-label="Excluir" title="Excluir" className="p-2 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
                       <Trash2 size={16} />
                     </button>
@@ -408,7 +414,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                     ) : (
                       <ul className="flex flex-col gap-2">
                         {lead.tasks.map((t) => {
-                          const overdue = !t.done && new Date(t.dueAt).getTime() < Date.now()
+                          const overdue = isOverdue(t)
                           return (
                             <li key={t.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
                               <button
@@ -467,7 +473,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
             onConfirm={handleDelete}
             loading={deleting}
             title="Excluir lead"
-            message={`Excluir "${lead.name}" e todo o histórico e tarefas dele? Essa ação não pode ser desfeita. (Para só tirar do funil, use Arquivar.)`}
+            message={`Excluir "${lead.name}" e todo o histórico e tarefas dele? Essa ação não pode ser desfeita. Leads que já viraram cliente não podem ser excluídos. Para só tirar do funil, use Arquivar.`}
             confirmLabel="Excluir"
           />
         </>

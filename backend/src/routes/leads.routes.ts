@@ -4,33 +4,30 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
 import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
+import { audit } from '../utils/audit'
+import { LIMITS, assertActiveUser, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
 
-// "" vira null; undefined continua undefined (não sobrescreve em PATCH).
-const text = z.string().trim().nullish().transform((v) => (v === undefined ? undefined : v || null))
-const emailField = z
-  .union([z.string().trim().email('Email inválido'), z.literal(''), z.null()])
-  .optional()
-  .transform((v) => (v === undefined ? undefined : v || null))
 const dateField = z
   .string()
+  .max(40)
   .nullish()
   .refine((v) => !v || !Number.isNaN(new Date(v).getTime()), 'Data inválida')
   .transform((v) => (v === undefined ? undefined : v ? new Date(v) : null))
 
 const leadShape = {
-  name: z.string().trim().min(1, 'Nome obrigatório'),
-  contactName: text,
+  name: requiredText(LIMITS.short, 'Nome'),
+  contactName: optionalText(LIMITS.short),
   email: emailField,
-  phone: text,
-  document: text,
-  city: text,
-  state: text,
-  source: text,
-  segment: text,
-  value: z.coerce.number().min(0, 'Valor inválido'),
-  notes: text,
-  stageId: z.string().min(1),
-  ownerId: z.string().nullish(),
+  phone: optionalText(40),
+  document: optionalText(40),
+  city: optionalText(LIMITS.short),
+  state: optionalText(2),
+  source: optionalText(LIMITS.medium),
+  segment: optionalText(LIMITS.medium),
+  value: moneyField,
+  notes: optionalText(LIMITS.long),
+  stageId: z.string().min(1).max(64),
+  ownerId: z.string().max(64).nullish(),
   expectedCloseAt: dateField,
 }
 
@@ -42,21 +39,21 @@ const createSchema = z.object({
 const updateSchema = z.object({ ...leadShape, archived: z.boolean() }).partial()
 
 const listQuery = z.object({
-  q: z.string().trim().optional(),
-  stageId: z.string().optional(),
-  ownerId: z.string().optional(),
-  source: z.string().optional(),
+  q: z.string().trim().max(LIMITS.short).optional(),
+  stageId: z.string().max(64).optional(),
+  ownerId: z.string().max(64).optional(),
+  source: z.string().max(LIMITS.medium).optional(),
   archived: z.enum(['true', 'false']).default('false'),
   limit: z.coerce.number().int().min(1).max(2000).default(1000),
 })
 
 const activitySchema = z.object({
   type: z.enum(['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']),
-  content: z.string().trim().min(1, 'Descreva a atividade'),
+  content: requiredText(LIMITS.long, 'Descrição'),
 })
 const stageChangeSchema = z.object({
-  stageId: z.string().min(1),
-  lostReason: z.string().trim().optional(),
+  stageId: z.string().min(1).max(64),
+  lostReason: z.string().trim().max(LIMITS.medium).optional(),
 })
 
 const leadInclude = {
@@ -120,6 +117,7 @@ export async function leadRoutes(app: FastifyInstance) {
 
     // Vendedor só cria leads para si mesmo.
     const ownerId = isRestricted(request) ? request.user.id : (input.ownerId ?? request.user.id)
+    if (ownerId !== request.user.id) await assertActiveUser(ownerId)
 
     const lead = await prisma.lead.create({
       data: {
@@ -145,7 +143,7 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.get('/:id', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const lead = await findScoped(request, id)
     const [activities, tasks] = await Promise.all([
       prisma.activity.findMany({
@@ -163,7 +161,7 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.patch('/:id', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const input = updateSchema.parse(request.body)
     await findScoped(request, id)
 
@@ -171,6 +169,7 @@ export async function leadRoutes(app: FastifyInstance) {
     if (input.ownerId !== undefined && isRestricted(request) && input.ownerId !== request.user.id) {
       throw httpError(403, 'Apenas gerentes podem reatribuir leads')
     }
+    if (input.ownerId) await assertActiveUser(input.ownerId)
     // A etapa só muda por /:id/stage (que registra histórico e regras de ganho/perda).
     const { stageId: _ignored, ...data } = input
 
@@ -179,7 +178,7 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.patch('/:id/stage', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const { stageId, lostReason } = stageChangeSchema.parse(request.body)
     const current = await findScoped(request, id)
     if (current.stageId === stageId) return reply.send(serialize(current))
@@ -227,7 +226,7 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.post('/:id/activities', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const input = activitySchema.parse(request.body)
     await findScoped(request, id)
     const activity = await prisma.activity.create({
@@ -240,8 +239,13 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.delete('/:id', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
+    const lead = await prisma.lead.findUnique({ where: { id }, select: { id: true, name: true, customer: { select: { id: true } } } })
+    if (!lead) throw httpError(404, 'Lead não encontrado')
+    // Lead ganho virou cliente: excluir apagaria o cliente em cascata. Só arquivar.
+    if (lead.customer) throw httpError(409, 'Este lead virou cliente e não pode ser excluído. Use "Arquivar" para tirá-lo do funil.')
     await prisma.lead.delete({ where: { id } })
+    audit('lead.deleted', { leadId: id, name: lead.name, by: request.user.id })
     return reply.send({ success: true })
   })
 }

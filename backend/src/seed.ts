@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import { env } from './config/env'
-import { hashPassword } from './utils/password'
+import { hashPassword, isBlockedPassword } from './utils/password'
 
 const DEFAULT_STAGES = [
   { name: 'Novo', color: '#64748b', kind: 'OPEN' },
@@ -23,6 +23,10 @@ export async function initSeedIfNeeded(prisma: PrismaClient) {
     if (!env.SEED_ADMIN_EMAIL || !env.SEED_ADMIN_PASSWORD) {
       console.warn('[seed] nenhum usuário existe e SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD não foram definidos — não será possível entrar')
       return
+    }
+    // A senha do .env.example (e outras óbvias) nunca pode virar a senha do admin.
+    if (isBlockedPassword(env.SEED_ADMIN_PASSWORD)) {
+      throw new Error('[seed] SEED_ADMIN_PASSWORD é a senha de exemplo ou uma senha muito comum. Defina outra antes de subir.')
     }
     await prisma.user.create({
       data: {

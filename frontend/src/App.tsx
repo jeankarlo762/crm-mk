@@ -44,7 +44,11 @@ function AppInit() {
       .getMe()
       .then((u) => useAuthStore.getState().setUser(u))
       .catch((err) => {
+        // 401 (mesmo após o refresh automático): sessão inválida, volta ao login.
+        // Qualquer outro erro (rede, 5xx): não fica preso no spinner; libera as
+        // telas e cada uma trata o próprio erro.
         if (err?.response?.status === 401) useAuthStore.getState().clearAuth()
+        else useAuthStore.getState().markLoaded()
       })
   }, [accessToken])
 

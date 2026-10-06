@@ -189,7 +189,7 @@ export default function UsersPage() {
             options={ROLE_OPTIONS}
           />
           {!editing && (
-            <Input label="Senha inicial * (mín. 8 caracteres)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+            <Input label="Senha inicial * (mín. 8 caracteres, letras e números)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
           )}
         </div>
       </Modal>
@@ -209,7 +209,7 @@ export default function UsersPage() {
         <p className="text-sm text-fg-muted mb-4">
           Defina uma nova senha para <strong className="text-fg">{pwdUser?.name}</strong>. Ele será desconectado de todas as sessões.
         </p>
-        <Input label="Nova senha (mín. 8 caracteres)" type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} autoComplete="new-password" />
+        <Input label="Nova senha (mín. 8 caracteres, letras e números)" type="password" value={newPwd} onChange={(e) => setNewPwd(e.target.value)} autoComplete="new-password" />
       </Modal>
     </>
   )

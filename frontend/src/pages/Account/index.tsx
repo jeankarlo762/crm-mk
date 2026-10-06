@@ -85,7 +85,7 @@ export default function AccountPage() {
           <h2 className="text-base font-semibold text-fg mb-4">Alterar senha</h2>
           <div className="flex flex-col gap-4">
             <Input label="Senha atual" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-            <Input label="Nova senha (mín. 8 caracteres)" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+            <Input label="Nova senha (mín. 8 caracteres, letras e números)" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
             <Input label="Confirmar nova senha" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
             <div className="flex justify-end">
               <Button onClick={savePassword} loading={savingPwd} disabled={!current || next.length < 8 || !confirm}>

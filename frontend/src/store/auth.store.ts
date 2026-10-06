@@ -14,6 +14,8 @@ interface AuthState {
   setAuth: (user: StoredUser, access: string, refresh: string) => void
   clearAuth: () => void
   setUser: (user: StoredUser) => void
+  /** Encerra o estado de carregamento mesmo sem conseguir confirmar o usuário (erro de rede). */
+  markLoaded: () => void
   hasRole: (...roles: Role[]) => boolean
 }
 
@@ -40,6 +42,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { id, name, email, role } = user
     set({ user: { id, name, email, role }, userLoaded: true })
   },
+
+  markLoaded: () => set({ userLoaded: true }),
 
   hasRole: (...roles) => {
     const role = get().user?.role

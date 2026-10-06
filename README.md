@@ -45,7 +45,7 @@ Pré-requisitos: Node 20+ e um PostgreSQL.
 cd backend
 cp .env.example .env        # ajuste DATABASE_URL, os dois JWT_* e o SEED_ADMIN_*
 npm install
-npm run db:push             # cria as tabelas
+npm run db:deploy           # aplica as migrations (cria as tabelas)
 npm run dev                 # http://localhost:3001  (cria funil padrão + admin no 1º boot)
 
 # Frontend (outro terminal)
@@ -55,7 +55,26 @@ npm run dev                 # http://localhost:5173  (o Vite faz proxy de /api p
 ```
 
 Entre com o e-mail e a senha definidos em `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`.
-O admin só é criado se o banco ainda não tiver nenhum usuário.
+O admin só é criado se o banco ainda não tiver nenhum usuário, e o seed **recusa** a senha do
+`.env.example` e senhas comuns (mínimo 8 caracteres, com letras e números).
+
+### Qualidade
+
+```bash
+# Backend
+npm run typecheck           # tipos
+npm run lint                # ESLint
+npm test                    # Vitest: unitários sempre; integração só com TEST_DATABASE_URL
+                            # (banco separado, apagado a cada execução; as migrations são aplicadas sozinhas)
+
+# Frontend
+npm run typecheck
+npm run lint
+npm run build
+```
+
+Os testes de integração cobrem autenticação (login, rotação e reuso de refresh token, troca de senha,
+desativação) e o escopo por perfil (vendedor só vê o que é dele, gerente reatribui, admin configura).
 
 ## Deploy no Railway
 
@@ -70,27 +89,42 @@ Dois serviços, cada um apontando para a sua pasta (`backend/` e `frontend/`), m
 | `CORS_ORIGINS` | URL pública do frontend (obrigatório em produção) |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | primeiro acesso (depois pode remover) |
 
-O `npm start` roda `prisma db push --skip-generate` antes de subir. Diferente do ArenaHub, **não** usa
-`--accept-data-loss`: se uma mudança de schema for destrutiva, o deploy falha em vez de apagar dados.
-Quando o CRM tiver dados reais, vale migrar para `prisma migrate`.
+O `npm start` roda `prisma migrate deploy` antes de subir: só aplica migrations versionadas em
+`prisma/migrations/`. Para mudar o schema: edite `schema.prisma`, rode `npm run db:migrate` localmente
+(gera a migration e aplica no seu banco) e commite a pasta gerada.
 
-**Frontend** — variável de **build**:
+Ao subir, o backend grava logs JSON em stdout (o header `Authorization` é redigido) e uma trilha de
+auditoria (`{"audit": "auth.login", ...}`) para login, falhas, reuso de refresh token, criação/alteração
+de usuários, redefinição de senha e exclusões. Filtre por `audit` no painel de logs do Railway.
+
+**Frontend** — variável de **build e runtime**:
 
 | Variável | Valor |
 |---|---|
 | `VITE_API_URL` | URL pública do backend, sem `/api` (ex.: `https://crm-api.grupomksistemas.com.br`) |
+
+No build ela define para onde o app chama a API; em runtime o `server.mjs` usa a mesma variável para
+liberar essa origem na Content-Security-Policy. O servidor estático também envia `X-Frame-Options`,
+`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` e `Strict-Transport-Security`.
 
 ## Estrutura
 
 ```
 backend/
   prisma/schema.prisma        usuários, funil, leads, atividades, tarefas, clientes
+  prisma/migrations/          histórico versionado do schema (prisma migrate)
   src/
+    app.ts                    monta o Fastify (helmet, rate limit, CORS, rotas); usado pelo server e pelos testes
+    server.ts                 boot: seed + listen
     config/                   env (validado com Zod) e cliente Prisma
     middlewares/              auth (JWT + perfis) e tratamento de erros
     routes/                   auth, users e o módulo comercial (/api/commercial/*)
-    services/auth.service.ts  login, refresh com rotação, logout
+    services/auth.service.ts  login, refresh com rotação e detecção de reuso, logout
+    utils/validation.ts       limites de tamanho e validações compartilhadas entre rotas
+    utils/password.ts         bcrypt + política de senha (lista de senhas bloqueadas)
+    utils/audit.ts            trilha de auditoria em JSON no stdout
     seed.ts                   funil padrão + admin inicial
+  test/                       Vitest: unitários + integração (app.inject contra um Postgres de teste)
 frontend/
   src/
     config/modules.ts         menu da sidebar por módulo/perfil
@@ -105,8 +139,18 @@ frontend/
 2. **Frontend**: crie as páginas em `src/pages/<Modulo>/`, adicione as rotas em `App.tsx` (dentro do `AppLayout`) e um novo grupo em `src/config/modules.ts` — o item já respeita `roles`.
 3. Para restringir um módulo a certos perfis, use `roles` no item do menu e `<RequireAuth roles={[...]}>` na rota (no backend, `requireRole(...)`).
 
-## Atenção
+## Regras de negócio que o backend garante
 
-Este código foi escrito em uma sessão sem acesso ao registro do npm, então **ainda não foi instalado, compilado nem executado**.
-Foi conferido por revisão e por checagem de sintaxe. No primeiro `npm install && npm run build` podem aparecer
-pequenos ajustes de tipo; rode `npm run typecheck` no backend e `npm run build` no frontend antes de publicar.
+- Vendedor só cria leads e tarefas para si; não reatribui nem exclui leads.
+- Lead que virou cliente (etapa *Ganho*) não pode ser excluído, só arquivado. Excluir apagaria o cliente em cascata.
+- Etapa com leads não pode ser excluída nem mudar de tipo.
+- Reuso de um refresh token já rotacionado derruba todas as sessões daquele usuário.
+- Responsável de lead/tarefa precisa existir e estar ativo.
+- Campos de texto têm limite (nomes 120, origem/segmento/título 300, observações 5000 caracteres); valores monetários até R$ 999 milhões.
+
+## Pendências conhecidas
+
+- Access e refresh token ficam em `localStorage`. A CSP do frontend reduz o risco de XSS, mas o desenho mais seguro
+  é refresh token em cookie `httpOnly` (exige `credentials` no CORS e proteção CSRF). Fica para uma próxima etapa.
+- Sem paginação nas listagens (limite de 1000 leads / 500 tarefas por chamada).
+- Páginas carregam dados com `useEffect`; migrar para TanStack Query simplifica loading/erro/refetch.

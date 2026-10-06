@@ -4,20 +4,16 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
 import { authenticate, isRestricted } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
-
-const text = z.string().trim().nullish().transform((v) => (v === undefined ? undefined : v || null))
+import { LIMITS, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
 
 const updateSchema = z.object({
-  name: z.string().trim().min(1, 'Nome obrigatório').optional(),
-  contactName: text,
-  email: z
-    .union([z.string().trim().email('Email inválido'), z.literal(''), z.null()])
-    .optional()
-    .transform((v) => (v === undefined ? undefined : v || null)),
-  phone: text,
-  document: text,
-  mrrValue: z.coerce.number().min(0, 'Valor inválido').optional(),
-  notes: text,
+  name: requiredText(LIMITS.short, 'Nome').optional(),
+  contactName: optionalText(LIMITS.short),
+  email: emailField,
+  phone: optionalText(40),
+  document: optionalText(40),
+  mrrValue: moneyField.optional(),
+  notes: optionalText(LIMITS.long),
 })
 
 const customerInclude = {
@@ -34,7 +30,7 @@ export async function customerRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
   app.get('/', async (request, reply) => {
-    const q = z.object({ q: z.string().trim().optional() }).parse(request.query)
+    const q = z.object({ q: z.string().trim().max(LIMITS.short).optional() }).parse(request.query)
     const where: Prisma.CustomerWhereInput = {
       ...(isRestricted(request) && { lead: { ownerId: request.user.id } }),
       ...(q.q && {
@@ -53,7 +49,7 @@ export async function customerRoutes(app: FastifyInstance) {
   })
 
   app.patch('/:id', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const input = updateSchema.parse(request.body)
     const existing = await prisma.customer.findFirst({
       where: { id, ...(isRestricted(request) && { lead: { ownerId: request.user.id } }) },

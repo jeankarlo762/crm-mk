@@ -2,21 +2,19 @@ import jwt from 'jsonwebtoken'
 import crypto from 'node:crypto'
 import { env } from '../config/env'
 
+// O token carrega só o necessário: quem é (sub) e o perfil no momento da emissão.
+// O perfil efetivo é sempre relido do banco no middleware de autenticação.
 export interface TokenPayload {
   sub: string
-  email: string
   role: string
 }
 
 function validatePayload(decoded: unknown): TokenPayload {
   const d = decoded as Record<string, unknown> | null
-  if (
-    typeof d !== 'object' || d === null ||
-    typeof d.sub !== 'string' || typeof d.email !== 'string' || typeof d.role !== 'string'
-  ) {
+  if (typeof d !== 'object' || d === null || typeof d.sub !== 'string' || typeof d.role !== 'string') {
     throw new Error('Token inválido: payload malformado')
   }
-  return d as unknown as TokenPayload
+  return { sub: d.sub, role: d.role }
 }
 
 export function signAccessToken(payload: TokenPayload): string {

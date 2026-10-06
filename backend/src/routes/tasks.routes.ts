@@ -4,25 +4,26 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
 import { authenticate, isRestricted } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
+import { LIMITS, assertActiveUser, idParam, requiredText } from '../utils/validation'
 
-const dateString = z.string().refine((v) => !Number.isNaN(new Date(v).getTime()), 'Data inválida')
+const dateString = z.string().max(40).refine((v) => !Number.isNaN(new Date(v).getTime()), 'Data inválida')
 
 const createSchema = z.object({
-  title: z.string().trim().min(1, 'Título obrigatório'),
+  title: requiredText(LIMITS.medium, 'Título'),
   dueAt: dateString,
-  leadId: z.string().nullish(),
-  assigneeId: z.string().nullish(),
+  leadId: z.string().max(64).nullish(),
+  assigneeId: z.string().max(64).nullish(),
 })
 const updateSchema = z.object({
-  title: z.string().trim().min(1, 'Título obrigatório').optional(),
+  title: requiredText(LIMITS.medium, 'Título').optional(),
   dueAt: dateString.optional(),
   done: z.boolean().optional(),
-  assigneeId: z.string().nullish(),
+  assigneeId: z.string().max(64).nullish(),
 })
 const listQuery = z.object({
   status: z.enum(['open', 'done', 'all']).default('open'),
   mine: z.enum(['true', 'false']).default('false'),
-  leadId: z.string().optional(),
+  leadId: z.string().max(64).optional(),
 })
 
 const taskInclude = {
@@ -70,6 +71,7 @@ export async function taskRoutes(app: FastifyInstance) {
       if (!lead) throw httpError(404, 'Lead não encontrado')
     }
     const assigneeId = isRestricted(request) ? request.user.id : (input.assigneeId ?? request.user.id)
+    if (assigneeId !== request.user.id) await assertActiveUser(assigneeId)
     const task = await prisma.task.create({
       data: { title: input.title, dueAt: new Date(input.dueAt), leadId: input.leadId ?? null, assigneeId },
       include: taskInclude,
@@ -78,12 +80,13 @@ export async function taskRoutes(app: FastifyInstance) {
   })
 
   app.patch('/:id', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     const input = updateSchema.parse(request.body)
     await findScoped(request, id)
     if (input.assigneeId !== undefined && isRestricted(request) && input.assigneeId !== request.user.id) {
       throw httpError(403, 'Apenas gerentes podem reatribuir tarefas')
     }
+    if (input.assigneeId) await assertActiveUser(input.assigneeId)
     const task = await prisma.task.update({
       where: { id },
       data: {
@@ -98,7 +101,7 @@ export async function taskRoutes(app: FastifyInstance) {
   })
 
   app.delete('/:id', async (request, reply) => {
-    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { id } = idParam.parse(request.params)
     await findScoped(request, id)
     await prisma.task.delete({ where: { id } })
     return reply.send({ success: true })

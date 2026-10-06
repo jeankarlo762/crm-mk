@@ -25,10 +25,15 @@ function defaultDue(): string {
   return toDateTimeInput(d)
 }
 
+// Mesmo fuso que o backend usa no dashboard (America/Sao_Paulo), para
+// "Hoje" e "Atrasadas" baterem com os números dos KPIs mesmo num PC com
+// relógio em outro fuso.
+const TZ = 'America/Sao_Paulo'
+function dayKey(d: Date): string {
+  return d.toLocaleDateString('en-CA', { timeZone: TZ })
+}
 function startOfToday(): number {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d.getTime()
+  return new Date(`${dayKey(new Date())}T00:00:00-03:00`).getTime()
 }
 
 export default function TasksPage() {

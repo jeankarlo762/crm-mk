@@ -31,7 +31,11 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
-    const isAuthCall = typeof originalRequest?.url === 'string' && originalRequest.url.startsWith('/auth/')
+    // Só login, refresh e logout ficam fora do refresh automático. /auth/me e
+    // /auth/me/password são rotas normais: sem isso, abrir o app com o access
+    // token vencido (15 min) derrubava o usuário para o login.
+    const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout']
+    const isAuthCall = typeof originalRequest?.url === 'string' && NO_REFRESH.some((p) => originalRequest.url.startsWith(p))
 
     // 401 numa rota normal: tenta renovar o token uma vez e repete a chamada.
     if (error.response?.status === 401 && !originalRequest._retry && !isAuthCall) {
