@@ -8,6 +8,8 @@ import { customerRoutes } from './customers.routes'
 import { dashboardRoutes } from './dashboard.routes'
 import { leadRoutes as prospectRoutes, nichoRoutes } from './lead.routes'
 import { campaignRoutes } from './campaign.routes'
+import { supportRoutes } from './support.routes'
+import { supportInboundRoutes } from './support-inbound.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -25,4 +27,8 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
   app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
   app.register(campaignRoutes, { prefix: '/api/commercial/campaigns' })
+
+  // ── Módulo Suporte ──
+  app.register(supportRoutes, { prefix: '/api/support' })
+  app.register(supportInboundRoutes, { prefix: '/api/public/support' }) // ArenaHub → CRM, por chave de API
 }

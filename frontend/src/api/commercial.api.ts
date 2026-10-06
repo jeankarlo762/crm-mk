@@ -114,7 +114,7 @@ export async function listCustomers(q?: string): Promise<Customer[]> {
 
 export async function updateCustomer(
   id: string,
-  input: Partial<Pick<Customer, 'name' | 'contactName' | 'email' | 'phone' | 'document' | 'mrrValue' | 'notes'>>,
+  input: Partial<Pick<Customer, 'name' | 'contactName' | 'email' | 'phone' | 'document' | 'mrrValue' | 'notes' | 'arenahubTenantId'>>,
 ): Promise<Customer> {
   const { data } = await api.patch<Customer>(`${base}/customers/${id}`, input)
   return data

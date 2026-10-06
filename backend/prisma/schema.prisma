@@ -25,6 +25,10 @@ model User {
   activities    Activity[]
   tasks         Task[]
   refreshTokens RefreshToken[]
+
+  ticketsAssigned SupportTicket[]        @relation("TicketAssignee")
+  ticketsCreated  SupportTicket[]        @relation("TicketCreator")
+  ticketMessages  SupportTicketMessage[]
 }
 
 // Refresh tokens guardados (hash SHA-256) para sobreviver a deploys e permitir revogação no logout.
@@ -134,8 +138,73 @@ model Customer {
   document    String?
   mrrValue    Decimal  @default(0)
   notes       String?
+  // Id do tenant (arena) no ArenaHub: liga os tickets de suporte que chegam de lá a este cliente.
+  arenahubTenantId String? @unique
+  tickets     SupportTicket[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ─── Suporte ─────────────────────────────────────────────────────────────────
+
+// status: OPEN | IN_PROGRESS | WAITING_CUSTOMER | RESOLVED | CLOSED
+// priority: LOW | NORMAL | HIGH | URGENT
+// source: MANUAL (aberto pela equipe) | ARENAHUB (veio do app da arena) | IMPORT (migração)
+model SupportTicket {
+  id          String    @id @default(cuid())
+  customerId  String?
+  customer    Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  // Snapshot de quem abriu (cliente/arena e pessoa), para o histórico não depender do cadastro.
+  customerName String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  title       String
+  description String
+  category    String?
+  priority    String    @default("NORMAL")
+  status      String    @default("OPEN")
+  source      String    @default("MANUAL")
+  // Id do ticket e do tenant no sistema de origem (ArenaHub), para não duplicar na sincronização.
+  externalId       String? @unique
+  externalTenantId String?
+  attachmentBase64 String?
+  attachmentName   String?
+  assigneeId  String?
+  assignee    User?     @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdById String?
+  createdBy   User?     @relation("TicketCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  firstReplyAt DateTime?
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+  messages    SupportTicketMessage[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([customerId])
+  @@index([assigneeId, status])
+  @@index([externalTenantId])
+}
+
+// authorType: CUSTOMER (cliente/arena) | STAFF (equipe MK) | SYSTEM
+model SupportTicketMessage {
+  id           String        @id @default(cuid())
+  ticketId     String
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorType   String
+  authorName   String?
+  authorUserId String?
+  authorUser   User?         @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
+  body         String
+  // Nota interna: só a equipe vê; nunca é devolvida ao cliente/ArenaHub.
+  internal     Boolean       @default(false)
+  attachmentBase64 String?
+  attachmentName   String?
+  externalId   String?       @unique
+  createdAt    DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }
 
 // ─── Prospecção e Campanhas (portado do ArenaHub Super Admin) ────────────────

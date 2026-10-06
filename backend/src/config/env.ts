@@ -20,6 +20,9 @@ const envSchema = z.object({
   SEED_ADMIN_EMAIL: z.preprocess(blankToUndefined, z.string().email().optional()),
   SEED_ADMIN_PASSWORD: z.preprocess(blankToUndefined, z.string().min(8).optional()),
 
+  // Suporte: chave que o ArenaHub usa para enviar tickets ao CRM (header x-api-key). Sem ela a entrada fica desligada.
+  SUPPORT_INBOUND_API_KEY: z.preprocess(blankToUndefined, z.string().min(32).optional()),
+
   // ── Prospecção (Google Places, Tavily, Meta) e investigação de site ──────────────────────────────────
   // Orçamento INTERNO das APIs externas. SEM default de franquia: sem a janela obrigatória (api-quota.service.ts →
   // REQUIRED_WINDOWS) o provedor fica BLOQUEADO, nunca sem teto. Google Places = duas operações com contadores separados.

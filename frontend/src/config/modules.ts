@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Kanban, Users, CheckSquare, UserCheck, UsersRound, Settings, Target, Megaphone, type LucideIcon,
+  LayoutDashboard, Kanban, Users, CheckSquare, UserCheck, UsersRound, Settings, Target, Megaphone, LifeBuoy, type LucideIcon,
 } from 'lucide-react'
 import type { Role } from '../types'
 
@@ -32,6 +32,10 @@ export const navGroups: NavGroup[] = [
       { to: '/prospeccao', icon: Target, label: 'Prospecção', roles: ['ADMIN', 'MANAGER'] },
       { to: '/campanhas', icon: Megaphone, label: 'Campanhas', roles: ['ADMIN', 'MANAGER'] },
     ],
+  },
+  {
+    title: 'Suporte',
+    items: [{ to: '/suporte', icon: LifeBuoy, label: 'Tickets' }],
   },
   {
     title: 'Administração',

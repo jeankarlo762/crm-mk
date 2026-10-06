@@ -124,6 +124,7 @@ export interface Customer {
   document: string | null
   mrrValue: number
   notes: string | null
+  arenahubTenantId: string | null
   createdAt: string
   lead: {
     id: string

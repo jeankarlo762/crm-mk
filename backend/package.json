@@ -21,7 +21,8 @@
     "db:import-arenahub": "tsx prisma/import-from-arenahub.ts",
     "db:reconcile-quota": "tsx prisma/reconcile-quota.ts",
     "db:reprocess-scores": "tsx prisma/reprocess-scores.ts",
-    "db:reclassify-websites": "tsx prisma/reclassify-websites.ts"
+    "db:reclassify-websites": "tsx prisma/reclassify-websites.ts",
+    "db:import-support-arenahub": "tsx prisma/import-support-from-arenahub.ts"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

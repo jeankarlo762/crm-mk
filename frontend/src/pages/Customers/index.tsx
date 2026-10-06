@@ -19,7 +19,7 @@ export default function CustomersPage() {
   const [debounced, setDebounced] = useState('')
 
   const [editing, setEditing] = useState<Customer | null>(null)
-  const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', notes: '' })
+  const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', notes: '', arenahubTenantId: '' })
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -50,6 +50,7 @@ export default function CustomersPage() {
       document: c.document ?? '',
       mrrValue: String(c.mrrValue),
       notes: c.notes ?? '',
+      arenahubTenantId: c.arenahubTenantId ?? '',
     })
   }
 
@@ -74,6 +75,7 @@ export default function CustomersPage() {
         document: form.document.trim() || null,
         mrrValue: mrr,
         notes: form.notes.trim() || null,
+        arenahubTenantId: form.arenahubTenantId.trim() || null,
       })
       toast.success('Cliente atualizado')
       setEditing(null)
@@ -147,6 +149,7 @@ export default function CustomersPage() {
           <Input label="E-mail" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
           <Input label="Telefone" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
           <Input label="CPF / CNPJ" value={form.document} onChange={(e) => set('document', e.target.value)} />
+          <Input label="ID no ArenaHub (tenant)" placeholder="liga os tickets de suporte" value={form.arenahubTenantId} onChange={(e) => set('arenahubTenantId', e.target.value)} />
           <Input label="Mensalidade (R$)" type="number" step="0.01" min="0" value={form.mrrValue} onChange={(e) => set('mrrValue', e.target.value)} />
           <div className="sm:col-span-2"><Textarea label="Observações" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         </div>

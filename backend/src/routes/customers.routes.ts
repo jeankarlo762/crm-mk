@@ -14,6 +14,7 @@ const updateSchema = z.object({
   document: optionalText(40),
   mrrValue: moneyField.optional(),
   notes: optionalText(LIMITS.long),
+  arenahubTenantId: optionalText(64),
 })
 
 const customerInclude = {

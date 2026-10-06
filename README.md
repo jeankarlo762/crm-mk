@@ -175,6 +175,35 @@ Scripts operacionais também portados: `db:reconcile-quota`, `db:reprocess-score
 **Atenção com o Baileys**: é WhatsApp Web não oficial; o número pode ser bloqueado pelo WhatsApp. Só uma instância do
 backend pode rodar (a sessão e o loop de envio ficam em memória).
 
+## Suporte (tickets)
+
+Menu **Suporte → Tickets**, para todos os perfis (excluir ticket é só `ADMIN`). Substitui a tela de suporte do
+Super Admin do ArenaHub, que só tinha ticket + conversa + anexo. Aqui cada ticket tem cliente vinculado (ou só o nome),
+contato, categoria, prioridade (Baixa/Normal/Alta/Urgente), responsável, status
+(`OPEN → IN_PROGRESS → WAITING_CUSTOMER → RESOLVED → CLOSED`), conversa com anexos de até 2 MB e **notas internas**
+que o cliente nunca vê. Primeira resposta pública leva o ticket para "Em andamento"; mudança de status vira
+mensagem de sistema; resposta do cliente em ticket resolvido/fechado reabre. A tela atualiza sozinha a cada 30 s.
+
+**Tickets vindos do ArenaHub.** Rotas públicas autenticadas por chave (`SUPPORT_INBOUND_API_KEY`, header `x-api-key`):
+
+| Rota | Uso |
+|---|---|
+| `POST /api/public/support/tickets` | arena abriu ticket (`externalId`, `externalTenantId`, `tenantName`, `userName`, `userEmail`, `title`, `description`, anexo) |
+| `POST /api/public/support/tickets/:externalId/messages` | arena respondeu (`externalId` da mensagem, `authorName`, `body`, anexo) |
+| `GET /api/public/support/tickets/:externalId/messages` | ArenaHub lê o status e as respostas públicas da equipe para mostrar à arena |
+
+Tudo idempotente por `externalId`. O ticket é ligado ao cliente do CRM cujo campo **ID no ArenaHub** (tela Clientes)
+é igual ao `externalTenantId`; sem isso fica só com o nome da arena. Falta, no ArenaHub, trocar as rotas de suporte dele
+por chamadas a estas (é a próxima etapa, no repositório do ArenaHub).
+
+**Migrar os tickets já existentes:**
+
+```bash
+cd backend
+SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenahub            # simulação
+SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenahub -- --apply  # grava
+```
+
 ## Regras de negócio que o backend garante
 
 - Vendedor só cria leads e tarefas para si; não reatribui nem exclui leads.

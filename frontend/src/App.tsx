@@ -15,6 +15,7 @@ import TasksPage from './pages/Tasks'
 import CustomersPage from './pages/Customers'
 import ProspeccaoPage from './pages/Prospeccao'
 import CampanhasPage from './pages/Campanhas'
+import SuportePage from './pages/Suporte'
 import UsersPage from './pages/Users'
 import SettingsPage from './pages/Settings'
 import AccountPage from './pages/Account'
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="/clientes" element={<CustomersPage />} />
           <Route path="/prospeccao" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ProspeccaoPage /></RequireAuth>} />
           <Route path="/campanhas" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><CampanhasPage /></RequireAuth>} />
+          <Route path="/suporte" element={<SuportePage />} />
           <Route path="/minha-conta" element={<AccountPage />} />
           <Route path="/usuarios" element={<RequireAuth roles={['ADMIN']}><UsersPage /></RequireAuth>} />
           <Route path="/configuracoes" element={<RequireAuth roles={['ADMIN']}><SettingsPage /></RequireAuth>} />
