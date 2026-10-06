@@ -10,6 +10,8 @@ import { leadRoutes as prospectRoutes, nichoRoutes } from './lead.routes'
 import { campaignRoutes } from './campaign.routes'
 import { supportRoutes } from './support.routes'
 import { supportInboundRoutes } from './support-inbound.routes'
+import { financialAdminRoutes, financialRoutes } from './financial.routes'
+import { zapsignWebhookRoutes } from './zapsign-webhook.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -31,4 +33,9 @@ export async function registerRoutes(app: FastifyInstance) {
   // ── Módulo Suporte ──
   app.register(supportRoutes, { prefix: '/api/support' })
   app.register(supportInboundRoutes, { prefix: '/api/public/support' }) // ArenaHub → CRM, por chave de API
+
+  // ── Módulo Financeiro ──
+  app.register(financialRoutes, { prefix: '/api/financial' }) // visão geral + contratos (ADMIN/MANAGER)
+  app.register(financialAdminRoutes, { prefix: '/api/financial' }) // integrações + subcontas Asaas (ADMIN)
+  app.register(zapsignWebhookRoutes, { prefix: '/api/public/zapsign' }) // ZapSign → CRM, por segredo no path
 }

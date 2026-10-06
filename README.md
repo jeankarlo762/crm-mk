@@ -204,6 +204,37 @@ SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenah
 SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenahub -- --apply  # grava
 ```
 
+## Financeiro (portado do Super Admin do ArenaHub)
+
+Menu **Financeiro**: *Visão geral* e *Contratos* para `ADMIN`/`MANAGER`; *Integrações* só `ADMIN`. Rotas em
+`/api/financial/*` (`financial.routes.ts`) e webhook público em `/api/public/zapsign/webhook/:segredo`.
+
+- **Visão geral**: MRR/ARR somados da mensalidade dos clientes **ativos**, ticket médio, implantação (`setupFee`, contada
+  na data em que o lead virou cliente), novos clientes e cancelamentos no período, contagem de contratos por status e
+  tabela de faturamento por cliente. Mensalidade, implantação e situação (ativo/cancelado) são editadas em **Clientes**;
+  desmarcar "ativo" grava `churnedAt` e tira o cliente do MRR (vendedor não altera a situação).
+- **Contratos**: rascunho → enviado (ZapSign) → assinado; ou cancelado. PDF gerado com `pdfkit` (cláusulas padrão em
+  `contract-pdf.service.ts`, editáveis por contrato; **os dados da CONTRATADA em `CONTRATADA` são placeholder: coloque o
+  CNPJ real**). Escolher um cliente do CRM preenche o formulário, mas o contrato guarda a cópia (é um retrato).
+  Só rascunho edita/exclui; enviado só cancela; assinado é imutável. *Baixa manual* marca assinado sem ZapSign.
+- **ZapSign**: token salvo criptografado (AES-256-GCM com `ENCRYPTION_KEY`, ou `JWT_SECRET` na falta dela). A tela
+  mostra a URL do webhook com um segredo gerado uma vez; cadastre-a no painel do ZapSign (evento "documento assinado").
+  O webhook responde sempre 200 e ignora segredo errado.
+- **Asaas**: API key da conta raiz salva criptografada; "Testar conexão" consulta `/myAccount`. *Subcontas por cliente*
+  cria a subconta no Asaas (a apiKey devolvida uma única vez fica criptografada). Como no ArenaHub, ainda não há cobrança
+  (boleto/PIX) automática: é a fundação para isso.
+
+Migração dos dados do ArenaHub (contratos, mensalidade/implantação/situação das arenas que tenham o "ID no ArenaHub"
+preenchido no cliente, configs ZapSign/Asaas e subcontas):
+
+```bash
+SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-financial-arenahub            # simulação
+SOURCE_DATABASE_URL=postgresql://...arenahub... SOURCE_ENCRYPTION_KEY=<ENCRYPTION_KEY ou JWT_SECRET do ArenaHub>   npm run db:import-financial-arenahub -- --apply                                                # grava
+```
+
+Sem `SOURCE_ENCRYPTION_KEY` os segredos não podem ser lidos: o script pula integrações/subcontas e você cola as chaves
+de novo em Integrações.
+
 ## Regras de negócio que o backend garante
 
 - Vendedor só cria leads e tarefas para si; não reatribui nem exclui leads.
@@ -212,6 +243,7 @@ SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenah
 - Reuso de um refresh token já rotacionado derruba todas as sessões daquele usuário.
 - Responsável de lead/tarefa precisa existir e estar ativo.
 - Campos de texto têm limite (nomes 120, origem/segmento/título 300, observações 5000 caracteres); valores monetários até R$ 999 milhões.
+- Contrato enviado/assinado não é editado nem excluído; só vendedor não muda a situação (ativo/cancelado) de um cliente.
 
 ## Pendências conhecidas
 

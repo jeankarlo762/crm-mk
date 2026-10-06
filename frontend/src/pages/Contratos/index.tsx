@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useSearchParams } from 'react-router-dom'
+import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink } from 'lucide-react'
+import { PageHeader } from '../../components/layout/AppLayout'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { Input } from '../../components/ui/Input'
+import { Modal } from '../../components/ui/Modal'
+import { Select } from '../../components/ui/Select'
+import { Spinner } from '../../components/ui/Spinner'
+import { Textarea } from '../../components/ui/Textarea'
+import * as financialApi from '../../api/financial.api'
+import * as commercialApi from '../../api/commercial.api'
+import { CONTRACT_STATUS, CONTRACT_STATUS_LABEL, type Contract, type ContractInput, type ContractStatus } from '../../api/financial.api'
+import { errMsg, getFieldErrors } from '../../utils/apiError'
+import { cn } from '../../utils/cn'
+import { formatCurrency, formatDateOnly, formatDateTime } from '../../utils/format'
+import type { Customer } from '../../types'
+
+const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'sky' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'sky', SIGNED: 'green', CANCELLED: 'red' }
+
+type Form = {
+  customerId: string
+  clientName: string; clientDocument: string; clientEmail: string; clientPhone: string; clientAddress: string
+  title: string; serviceObject: string; monthlyValue: string; setupFee: string; paymentDay: string; startDate: string; durationMonths: string
+  bodyText: string; notes: string
+}
+
+const EMPTY: Form = {
+  customerId: '', clientName: '', clientDocument: '', clientEmail: '', clientPhone: '', clientAddress: '',
+  title: 'Contrato de Prestação de Serviço', serviceObject: '', monthlyValue: '0', setupFee: '0', paymentDay: '', startDate: '', durationMonths: '12',
+  bodyText: '', notes: '',
+}
+
+function isValidStatus(s: string | null): s is ContractStatus {
+  return !!s && (CONTRACT_STATUS as string[]).includes(s)
+}
+
+export default function ContratosPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [contracts, setContracts] = useState<Contract[]>([])
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<ContractStatus | ''>(() => (isValidStatus(searchParams.get('status')) ? (searchParams.get('status') as ContractStatus) : ''))
+  const [search, setSearch] = useState('')
+  const [q, setQ] = useState('')
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [form, setForm] = useState<Form>(EMPTY)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: 'delete' | 'send' | 'sign' | 'cancel'; contract: Contract } | null>(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => setQ(search.trim()), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      setContracts(await financialApi.listContracts({ status, q }))
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao carregar os contratos')
+    } finally {
+      setLoading(false)
+    }
+  }, [status, q])
+
+  useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    commercialApi.listCustomers().then(setCustomers).catch(() => undefined)
+  }, [])
+
+  function changeStatus(s: ContractStatus | '') {
+    setStatus(s)
+    setSearchParams(s ? { status: s } : {}, { replace: true })
+  }
+
+  function openNew() {
+    setEditingId(null); setForm(EMPTY); setErrors({}); setFormOpen(true)
+  }
+
+  function openEdit(c: Contract) {
+    setEditingId(c.id)
+    setErrors({})
+    setForm({
+      customerId: c.customerId ?? '',
+      clientName: c.clientName, clientDocument: c.clientDocument ?? '', clientEmail: c.clientEmail ?? '', clientPhone: c.clientPhone ?? '',
+      clientAddress: c.clientAddress ?? '', title: c.title, serviceObject: c.serviceObject ?? '',
+      monthlyValue: String(c.monthlyValue), setupFee: String(c.setupFee), paymentDay: c.paymentDay ? String(c.paymentDay) : '',
+      startDate: c.startDate ? c.startDate.slice(0, 10) : '', durationMonths: c.durationMonths != null ? String(c.durationMonths) : '',
+      bodyText: c.bodyText ?? '', notes: c.notes ?? '',
+    })
+    setFormOpen(true)
+  }
+
+  function set<K extends keyof Form>(k: K, v: string) {
+    setForm((f) => ({ ...f, [k]: v }))
+  }
+
+  // Escolher um cliente preenche os dados dele no contrato (continuam editáveis: o contrato é um retrato).
+  function pickCustomer(id: string) {
+    const c = customers.find((x) => x.id === id)
+    setForm((f) => ({
+      ...f,
+      customerId: id,
+      ...(c && {
+        clientName: c.name,
+        clientDocument: c.document ?? f.clientDocument,
+        clientEmail: c.email ?? f.clientEmail,
+        clientPhone: c.phone ?? f.clientPhone,
+        monthlyValue: c.mrrValue ? String(c.mrrValue) : f.monthlyValue,
+        setupFee: c.setupFee ? String(c.setupFee) : f.setupFee,
+      }),
+    }))
+  }
+
+  function toInput(): ContractInput | null {
+    const monthlyValue = Number(form.monthlyValue)
+    const setupFee = Number(form.setupFee)
+    if (!form.clientName.trim()) { setErrors({ clientName: 'Informe o nome do cliente' }); return null }
+    if (!Number.isFinite(monthlyValue) || monthlyValue < 0) { setErrors({ monthlyValue: 'Valor inválido' }); return null }
+    if (!Number.isFinite(setupFee) || setupFee < 0) { setErrors({ setupFee: 'Valor inválido' }); return null }
+    return {
+      customerId: form.customerId || null,
+      clientName: form.clientName.trim(),
+      clientDocument: form.clientDocument.trim() || null,
+      clientEmail: form.clientEmail.trim() || null,
+      clientPhone: form.clientPhone.trim() || null,
+      clientAddress: form.clientAddress.trim() || null,
+      title: form.title.trim() || null,
+      serviceObject: form.serviceObject.trim() || null,
+      monthlyValue,
+      setupFee,
+      paymentDay: form.paymentDay ? Number(form.paymentDay) : null,
+      startDate: form.startDate || null,
+      durationMonths: form.durationMonths ? Number(form.durationMonths) : null,
+      bodyText: form.bodyText.trim() || null,
+      notes: form.notes.trim() || null,
+    }
+  }
+
+  async function save() {
+    const input = toInput()
+    if (!input) return
+    setSaving(true)
+    setErrors({})
+    try {
+      if (editingId) {
+        await financialApi.updateContract(editingId, input)
+        toast.success('Contrato atualizado')
+      } else {
+        await financialApi.createContract(input)
+        toast.success('Contrato criado em rascunho')
+      }
+      setFormOpen(false)
+      await load()
+    } catch (err) {
+      setErrors(getFieldErrors(err) ?? {})
+      toast.error(errMsg(err) ?? 'Não foi possível salvar')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function run(c: Contract, action: () => Promise<unknown>, ok: string) {
+    setBusyId(c.id)
+    try {
+      await action()
+      toast.success(ok)
+      await load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível concluir')
+    } finally {
+      setBusyId(null)
+      setConfirm(null)
+    }
+  }
+
+  function pdf(c: Contract) {
+    void run(c, () => financialApi.downloadContractPdf(c.id, `contrato-${c.clientName}.pdf`), 'PDF gerado')
+  }
+
+  function copyLink(url: string) {
+    navigator.clipboard.writeText(url).then(() => toast.success('Link de assinatura copiado'))
+  }
+
+  function doConfirm() {
+    if (!confirm) return
+    const { kind, contract } = confirm
+    if (kind === 'delete') void run(contract, () => financialApi.deleteContract(contract.id), 'Contrato excluído')
+    if (kind === 'send') void run(contract, () => financialApi.sendContract(contract.id), 'Contrato enviado para assinatura')
+    if (kind === 'sign') void run(contract, () => financialApi.markContractSigned(contract.id), 'Contrato marcado como assinado')
+    if (kind === 'cancel') void run(contract, () => financialApi.cancelContract(contract.id), 'Contrato cancelado')
+  }
+
+  const confirmText: Record<NonNullable<typeof confirm>['kind'], { title: string; message: string; label: string }> = {
+    delete: { title: 'Excluir contrato', message: 'O rascunho será apagado. Isso não pode ser desfeito.', label: 'Excluir' },
+    send: { title: 'Enviar para assinatura', message: 'O PDF será gerado e o ZapSign enviará o link de assinatura por e-mail/WhatsApp. Depois disso os termos não podem mais ser editados.', label: 'Enviar' },
+    sign: { title: 'Marcar como assinado', message: 'Use quando a assinatura aconteceu fora do ZapSign (papel, outro sistema). O contrato passa a contar como assinado.', label: 'Marcar assinado' },
+    cancel: { title: 'Cancelar contrato', message: 'O contrato fica registrado como cancelado e deixa de valer. O link de assinatura, se enviado, não deve mais ser usado.', label: 'Cancelar contrato' },
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Contratos"
+        subtitle="Gere o contrato do cliente, colete a assinatura pelo ZapSign ou dê baixa manual"
+        action={<Button onClick={openNew}><Plus size={16} /> Novo contrato</Button>}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        <div className="relative sm:col-span-2">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por cliente, documento ou e-mail"
+            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+          />
+        </div>
+        <Select
+          aria-label="Status"
+          value={status}
+          onChange={(e) => changeStatus(e.target.value as ContractStatus | '')}
+          options={[{ value: '', label: 'Todos os status' }, ...CONTRACT_STATUS.map((s) => ({ value: s, label: CONTRACT_STATUS_LABEL[s] }))]}
+        />
+      </div>
+
+      {loading && contracts.length === 0 ? (
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+      ) : contracts.length === 0 ? (
+        <Card>
+          <div className="flex flex-col items-center gap-2 py-10 text-center">
+            <FileSignature size={32} className="text-fg-muted" />
+            <p className="text-sm font-medium text-fg">Nenhum contrato{status || q ? ' com esses filtros' : ' ainda'}</p>
+            <p className="text-xs text-fg-muted">Clique em "Novo contrato" para gerar o primeiro.</p>
+          </div>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {contracts.map((c) => {
+            const busy = busyId === c.id
+            return (
+              <Card key={c.id} className="!p-4">
+                <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-fg truncate">{c.clientName}</p>
+                      <Badge label={CONTRACT_STATUS_LABEL[c.status]} variant={STATUS_VARIANT[c.status]} />
+                      <span className={cn('text-xs font-medium inline-flex items-center gap-1', c.signed ? 'text-green-600 dark:text-green-400' : 'text-fg-muted')}>
+                        {c.signed ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                        {c.signed && c.signedAt ? `Assinado em ${formatDateTime(c.signedAt)}` : 'Não assinado'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-fg-muted mt-1 truncate">
+                      {c.title} · {formatCurrency(c.monthlyValue)}/mês
+                      {c.setupFee > 0 && ` + ${formatCurrency(c.setupFee)} implantação`}
+                      {c.durationMonths ? ` · ${c.durationMonths} meses` : ''}
+                      {c.startDate ? ` · início ${formatDateOnly(c.startDate)}` : ''}
+                      {c.customer && ` · cliente: ${c.customer.name}`}
+                      {c.clientEmail && ` · ${c.clientEmail}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                    <Button size="sm" variant="secondary" onClick={() => pdf(c)} loading={busy}><Download size={14} /> PDF</Button>
+                    {c.status === 'SENT' && c.signUrl && (
+                      <Button size="sm" variant="secondary" onClick={() => copyLink(c.signUrl as string)}><Copy size={14} /> Link</Button>
+                    )}
+                    {c.signedPdfUrl && (
+                      <a href={c.signedPdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-orange-600 hover:underline px-2"><ExternalLink size={14} /> Assinado</a>
+                    )}
+                    {c.status === 'DRAFT' && (
+                      <Button size="sm" onClick={() => setConfirm({ kind: 'send', contract: c })} loading={busy}><Send size={14} /> Enviar p/ assinar</Button>
+                    )}
+                    {(c.status === 'DRAFT' || c.status === 'SENT') && (
+                      <Button size="sm" variant="secondary" onClick={() => setConfirm({ kind: 'sign', contract: c })} loading={busy}><CheckCircle2 size={14} /> Baixa manual</Button>
+                    )}
+                    {c.status === 'DRAFT' && (
+                      <button type="button" onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-surface-hover text-fg-muted" aria-label="Editar"><Pencil size={15} /></button>
+                    )}
+                    {c.status === 'DRAFT' && (
+                      <button type="button" onClick={() => setConfirm({ kind: 'delete', contract: c })} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Excluir"><Trash2 size={15} /></button>
+                    )}
+                    {c.status === 'SENT' && (
+                      <button type="button" onClick={() => setConfirm({ kind: 'cancel', contract: c })} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Cancelar"><Ban size={15} /></button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingId ? 'Editar contrato' : 'Novo contrato'}
+        size="xl"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</Button>
+            <Button onClick={save} loading={saving}>{editingId ? 'Salvar' : 'Criar rascunho'}</Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
+            <Select
+              label="Cliente do CRM (opcional)"
+              value={form.customerId}
+              onChange={(e) => pickCustomer(e.target.value)}
+              options={[{ value: '', label: 'Sem vínculo (preencher à mão)' }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
+            />
+          </div>
+          <div className="sm:col-span-2"><Input label="Nome / Razão social *" value={form.clientName} error={errors.clientName} onChange={(e) => set('clientName', e.target.value)} /></div>
+          <Input label="CPF / CNPJ" value={form.clientDocument} error={errors.clientDocument} onChange={(e) => set('clientDocument', e.target.value)} />
+          <Input label="E-mail (recebe o link de assinatura)" type="email" value={form.clientEmail} error={errors.clientEmail} onChange={(e) => set('clientEmail', e.target.value)} />
+          <Input label="Telefone / WhatsApp" value={form.clientPhone} error={errors.clientPhone} onChange={(e) => set('clientPhone', e.target.value)} placeholder="(48) 99999-9999" />
+          <Input label="Endereço" value={form.clientAddress} error={errors.clientAddress} onChange={(e) => set('clientAddress', e.target.value)} />
+          <div className="sm:col-span-2"><Input label="Título do contrato" value={form.title} error={errors.title} onChange={(e) => set('title', e.target.value)} /></div>
+          <Input label="Valor mensal (R$)" type="number" step="0.01" min="0" value={form.monthlyValue} error={errors.monthlyValue} onChange={(e) => set('monthlyValue', e.target.value)} />
+          <Input label="Implantação (R$, parcela única)" type="number" step="0.01" min="0" value={form.setupFee} error={errors.setupFee} onChange={(e) => set('setupFee', e.target.value)} />
+          <Input label="Dia de pagamento" type="number" min={1} max={31} value={form.paymentDay} error={errors.paymentDay} onChange={(e) => set('paymentDay', e.target.value)} placeholder="Ex.: 10" />
+          <Input label="Vigência (meses)" type="number" min={0} value={form.durationMonths} error={errors.durationMonths} onChange={(e) => set('durationMonths', e.target.value)} />
+          <Input label="Início" type="date" value={form.startDate} error={errors.startDate} onChange={(e) => set('startDate', e.target.value)} />
+          <div className="sm:col-span-2"><Textarea label="Objeto do contrato" rows={2} value={form.serviceObject} error={errors.serviceObject} onChange={(e) => set('serviceObject', e.target.value)} placeholder="Deixe vazio para usar o texto padrão (plataforma ArenaHub)" /></div>
+          <div className="sm:col-span-2"><Textarea label="Cláusulas (opcional, substitui o modelo padrão)" rows={6} className="font-mono text-xs" value={form.bodyText} error={errors.bodyText} onChange={(e) => set('bodyText', e.target.value)} placeholder="Separe as cláusulas com uma linha em branco. Vazio = cláusulas padrão." /></div>
+          <div className="sm:col-span-2"><Textarea label="Observações internas (não vão para o PDF)" rows={2} value={form.notes} error={errors.notes} onChange={(e) => set('notes', e.target.value)} /></div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!confirm}
+        onClose={() => setConfirm(null)}
+        onConfirm={doConfirm}
+        loading={!!confirm && busyId === confirm.contract.id}
+        title={confirm ? confirmText[confirm.kind].title : ''}
+        message={confirm ? confirmText[confirm.kind].message : ''}
+        confirmLabel={confirm ? confirmText[confirm.kind].label : ''}
+      />
+    </>
+  )
+}

@@ -22,6 +22,9 @@ const envSchema = z.object({
 
   // Suporte: chave que o ArenaHub usa para enviar tickets ao CRM (header x-api-key). Sem ela a entrada fica desligada.
   SUPPORT_INBOUND_API_KEY: z.preprocess(blankToUndefined, z.string().min(32).optional()),
+  // Financeiro: chave que criptografa os segredos das integrações (ZapSign, Asaas) no banco. Sem ela, usa o
+  // JWT_SECRET: trocar o JWT_SECRET então invalida os segredos já gravados.
+  ENCRYPTION_KEY: z.preprocess(blankToUndefined, z.string().min(32).optional()),
 
   // ── Prospecção (Google Places, Tavily, Meta) e investigação de site ──────────────────────────────────
   // Orçamento INTERNO das APIs externas. SEM default de franquia: sem a janela obrigatória (api-quota.service.ts →

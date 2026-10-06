@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Search } from 'lucide-react'
+import { Badge } from '../../components/ui/Badge'
+import { useAuthStore } from '../../store/auth.store'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -19,8 +21,9 @@ export default function CustomersPage() {
   const [debounced, setDebounced] = useState('')
 
   const [editing, setEditing] = useState<Customer | null>(null)
-  const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', notes: '', arenahubTenantId: '' })
+  const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', setupFee: '0', active: true, notes: '', arenahubTenantId: '' })
   const [saving, setSaving] = useState(false)
+  const canManage = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300)
@@ -49,20 +52,23 @@ export default function CustomersPage() {
       phone: c.phone ?? '',
       document: c.document ?? '',
       mrrValue: String(c.mrrValue),
+      setupFee: String(c.setupFee),
+      active: c.active,
       notes: c.notes ?? '',
       arenahubTenantId: c.arenahubTenantId ?? '',
     })
   }
 
-  function set<K extends keyof typeof form>(key: K, value: string) {
+  function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }))
   }
 
   async function save() {
     if (!editing || !form.name.trim()) return
     const mrr = Number(form.mrrValue)
-    if (!Number.isFinite(mrr) || mrr < 0) {
-      toast.error('Valor mensal inválido')
+    const setupFee = Number(form.setupFee)
+    if (!Number.isFinite(mrr) || mrr < 0 || !Number.isFinite(setupFee) || setupFee < 0) {
+      toast.error('Valor inválido')
       return
     }
     setSaving(true)
@@ -74,6 +80,8 @@ export default function CustomersPage() {
         phone: form.phone.trim() || null,
         document: form.document.trim() || null,
         mrrValue: mrr,
+        setupFee,
+        ...(canManage && form.active !== editing.active && { active: form.active }),
         notes: form.notes.trim() || null,
         arenahubTenantId: form.arenahubTenantId.trim() || null,
       })
@@ -87,13 +95,13 @@ export default function CustomersPage() {
     }
   }
 
-  const mrrTotal = customers.reduce((sum, c) => sum + c.mrrValue, 0)
+  const mrrTotal = customers.filter((c) => c.active).reduce((sum, c) => sum + c.mrrValue, 0)
 
   return (
     <>
       <PageHeader
         title="Clientes"
-        subtitle={`${customers.length} cliente(s) · ${formatCurrency(mrrTotal)} de receita recorrente mensal`}
+        subtitle={`${customers.filter((c) => c.active).length} cliente(s) ativos · ${formatCurrency(mrrTotal)} de receita recorrente mensal`}
       />
 
       <div className="relative max-w-sm mb-5">
@@ -118,14 +126,14 @@ export default function CustomersPage() {
             header: 'Cliente',
             cell: (c) => (
               <div className="min-w-[180px]">
-                <p className="font-medium text-fg">{c.name}</p>
+                <p className="font-medium text-fg flex items-center gap-2">{c.name}{!c.active && <Badge label="Cancelado" variant="red" />}</p>
                 {c.contactName && <p className="text-xs text-fg-muted">{c.contactName}</p>}
               </div>
             ),
           },
           { key: 'phone', header: 'Telefone', cell: (c) => (c.phone ? formatPhone(c.phone) : '—') },
           { key: 'email', header: 'E-mail', cell: (c) => c.email ?? '—' },
-          { key: 'mrr', header: 'Mensalidade', cell: (c) => <span className="whitespace-nowrap">{formatCurrency(c.mrrValue)}</span> },
+          { key: 'mrr', header: 'Mensalidade', cell: (c) => <span className={`whitespace-nowrap${c.active ? '' : ' text-fg-muted line-through'}`}>{formatCurrency(c.mrrValue)}</span> },
           { key: 'owner', header: 'Vendedor', cell: (c) => c.lead.owner?.name ?? '—' },
           { key: 'since', header: 'Cliente desde', cell: (c) => <span className="whitespace-nowrap text-fg-muted">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</span> },
         ]}
@@ -151,6 +159,15 @@ export default function CustomersPage() {
           <Input label="CPF / CNPJ" value={form.document} onChange={(e) => set('document', e.target.value)} />
           <Input label="ID no ArenaHub (tenant)" placeholder="liga os tickets de suporte" value={form.arenahubTenantId} onChange={(e) => set('arenahubTenantId', e.target.value)} />
           <Input label="Mensalidade (R$)" type="number" step="0.01" min="0" value={form.mrrValue} onChange={(e) => set('mrrValue', e.target.value)} />
+          <Input label="Implantação (R$, cobrada uma vez)" type="number" step="0.01" min="0" value={form.setupFee} onChange={(e) => set('setupFee', e.target.value)} />
+          {canManage && (
+            <div className="sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-fg cursor-pointer select-none">
+                <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} className="w-4 h-4 rounded accent-orange-500" />
+                Cliente ativo (desmarque quando cancelar: sai do MRR e fica registrado no Financeiro)
+              </label>
+            </div>
+          )}
           <div className="sm:col-span-2"><Textarea label="Observações" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         </div>
       </Modal>

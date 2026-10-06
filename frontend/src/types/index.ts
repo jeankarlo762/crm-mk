@@ -123,6 +123,9 @@ export interface Customer {
   phone: string | null
   document: string | null
   mrrValue: number
+  setupFee: number
+  active: boolean
+  churnedAt: string | null
   notes: string | null
   arenahubTenantId: string | null
   createdAt: string

@@ -29,6 +29,7 @@ model User {
   ticketsAssigned SupportTicket[]        @relation("TicketAssignee")
   ticketsCreated  SupportTicket[]        @relation("TicketCreator")
   ticketMessages  SupportTicketMessage[]
+  contractsCreated Contract[]
 }
 
 // Refresh tokens guardados (hash SHA-256) para sobreviver a deploys e permitir revogação no logout.
@@ -87,6 +88,7 @@ model Lead {
   activities Activity[]
   tasks      Task[]
   prospect   Prospect? // origem na Prospecção, quando o lead veio de lá
+  contracts  Contract[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -137,10 +139,17 @@ model Customer {
   phone       String?
   document    String?
   mrrValue    Decimal  @default(0)
+  // Financeiro: taxa de implantação (receita única, contada na data em que virou cliente) e situação da
+  // assinatura. Cliente inativo (cancelou) sai do MRR mas continua no histórico; churnedAt marca quando saiu.
+  setupFee    Decimal  @default(0)
+  active      Boolean  @default(true)
+  churnedAt   DateTime?
   notes       String?
   // Id do tenant (arena) no ArenaHub: liga os tickets de suporte que chegam de lá a este cliente.
   arenahubTenantId String? @unique
   tickets     SupportTicket[]
+  contracts   Contract[]
+  paymentAccount CustomerPaymentAccount?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -454,4 +463,80 @@ model ApiUsage {
   updatedAt DateTime @updatedAt
 
   @@index([provider])
+}
+
+// ─── Módulo Financeiro (portado do Super Admin do ArenaHub) ───────────────────────────────────────
+
+// Contrato de prestação de serviço gerado para um cliente (ou para um lead em negociação).
+// Fluxo: DRAFT (rascunho) -> SENT (enviado p/ assinatura via ZapSign) -> SIGNED (assinado). CANCELLED encerra.
+// Os dados do cliente são copiados para o contrato no momento da criação (o documento é um retrato).
+model Contract {
+  id             String    @id @default(cuid())
+  customerId     String?
+  customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  leadId         String?
+  lead           Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  clientName     String
+  clientDocument String? // CPF/CNPJ
+  clientEmail    String? // e-mail que recebe o link de assinatura
+  clientPhone    String?
+  clientAddress  String?
+  title          String    @default("Contrato de Prestação de Serviço")
+  serviceObject  String? // objeto do contrato
+  monthlyValue   Decimal   @default(0)
+  setupFee       Decimal   @default(0)
+  paymentDay     Int? // dia do mês de vencimento (1-31)
+  startDate      DateTime?
+  durationMonths Int? // vigência em meses
+  bodyText       String? // cláusulas (vazio = modelo padrão do código)
+  notes          String?
+  status         String    @default("DRAFT")
+  signed         Boolean   @default(false)
+  signedAt       DateTime?
+  zapsignToken   String? // token do documento no ZapSign
+  signUrl        String? // link de assinatura do cliente
+  signedPdfUrl   String? // PDF assinado (retornado pelo ZapSign)
+  createdById    String?
+  createdBy      User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([customerId])
+  @@index([leadId])
+  @@index([status])
+  @@index([zapsignToken])
+  @@index([createdAt])
+}
+
+// Configuração global do ZapSign (assinatura eletrônica). Token e segredo do webhook gravados criptografados.
+model ZapSignConfig {
+  id               String   @id @default("default")
+  apiTokenEnc      String?
+  webhookSecretEnc String? // segredo do path do webhook (autentica o remetente)
+  sandbox          Boolean  @default(false)
+  active           Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}
+
+// Configuração global do Asaas (pagamentos): API key da conta raiz da MK, criptografada.
+model AsaasConfig {
+  id        String   @id @default("default")
+  apiKeyEnc String?
+  sandbox   Boolean  @default(true)
+  active    Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+// Subconta Asaas de um cliente, criada pela conta raiz da MK. A apiKey da subconta (devolvida uma única vez)
+// fica criptografada. status: PENDING | ACTIVE | ERROR
+model CustomerPaymentAccount {
+  customerId     String   @id
+  customer       Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  asaasAccountId String?
+  asaasApiKeyEnc String?
+  asaasWalletId  String?
+  status         String   @default("PENDING")
+  lastError      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }

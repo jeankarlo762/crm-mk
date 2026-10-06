@@ -13,6 +13,8 @@ const updateSchema = z.object({
   phone: optionalText(40),
   document: optionalText(40),
   mrrValue: moneyField.optional(),
+  setupFee: moneyField.optional(),
+  active: z.boolean().optional(),
   notes: optionalText(LIMITS.long),
   arenahubTenantId: optionalText(64),
 })
@@ -24,7 +26,7 @@ const customerInclude = {
 type CustomerWithRels = Prisma.CustomerGetPayload<{ include: typeof customerInclude }>
 
 function serialize(c: CustomerWithRels) {
-  return { ...c, mrrValue: Number(c.mrrValue) }
+  return { ...c, mrrValue: Number(c.mrrValue), setupFee: Number(c.setupFee) }
 }
 
 export async function customerRoutes(app: FastifyInstance) {
@@ -54,10 +56,14 @@ export async function customerRoutes(app: FastifyInstance) {
     const input = updateSchema.parse(request.body)
     const existing = await prisma.customer.findFirst({
       where: { id, ...(isRestricted(request) && { lead: { ownerId: request.user.id } }) },
-      select: { id: true },
+      select: { id: true, active: true },
     })
     if (!existing) throw httpError(404, 'Cliente não encontrado')
-    const customer = await prisma.customer.update({ where: { id }, data: input, include: customerInclude })
+    // Situação da assinatura é decisão de gestão (sai do MRR): vendedor não altera.
+    if (input.active !== undefined && isRestricted(request)) throw httpError(403, 'Só gerente ou administrador altera a situação do cliente')
+    // churnedAt registra quando o cliente cancelou; reativar limpa a marca.
+    const churn = input.active === undefined || input.active === existing.active ? {} : { churnedAt: input.active ? null : new Date() }
+    const customer = await prisma.customer.update({ where: { id }, data: { ...input, ...churn }, include: customerInclude })
     return reply.send(serialize(customer))
   })
 }
