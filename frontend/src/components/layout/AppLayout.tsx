@@ -6,15 +6,11 @@ import { useAuth } from '../../hooks/useAuth'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { navGroups } from '../../config/modules'
 
+/** Marca do Grupo MK (public/logo.svg) sobre um quadro branco, para ler bem na barra escura. */
 function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
   return (
-    <div className={cn('bg-orange-500 rounded-lg flex items-center justify-center shrink-0', size === 'md' ? 'w-8 h-8' : 'w-6 h-6 rounded-md')}>
-      <span
-        className={cn('font-black italic text-white leading-none', size === 'md' ? 'text-sm' : 'text-[10px]')}
-        style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' }}
-      >
-        MK
-      </span>
+    <div className={cn('bg-white rounded-lg flex items-center justify-center shrink-0', size === 'md' ? 'w-8 h-8 p-1' : 'w-6 h-6 p-0.5 rounded-md')}>
+      <img src="/logo.svg" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
     </div>
   )
 }

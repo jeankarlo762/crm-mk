@@ -49,13 +49,8 @@ export default function LoginPage() {
       <div className="relative w-full max-w-sm">
         {/* Logo */}
         <div className="flex flex-col items-center gap-3 mb-10">
-          <div className="w-14 h-14 bg-orange-500 rounded-2xl flex items-center justify-center shadow-lg shadow-orange-500/30">
-            <span
-              className="font-black italic text-2xl text-white leading-none"
-              style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif' }}
-            >
-              MK
-            </span>
+          <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center shadow-lg shadow-red-900/40 p-3">
+            <img src="/logo.svg" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
           </div>
           <div className="text-center">
             <h1 className="text-white font-bold text-xl tracking-tight">CRM Grupo MK</h1>
