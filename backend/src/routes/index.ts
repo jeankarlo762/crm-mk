@@ -1,0 +1,22 @@
+import { FastifyInstance } from 'fastify'
+import { authRoutes } from './auth.routes'
+import { userRoutes } from './users.routes'
+import { stageRoutes } from './stages.routes'
+import { leadRoutes } from './leads.routes'
+import { taskRoutes } from './tasks.routes'
+import { customerRoutes } from './customers.routes'
+import { dashboardRoutes } from './dashboard.routes'
+
+// Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
+// (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
+export async function registerRoutes(app: FastifyInstance) {
+  app.register(authRoutes, { prefix: '/api/auth' })
+  app.register(userRoutes, { prefix: '/api/users' })
+
+  // ── Módulo Comercial ──
+  app.register(stageRoutes, { prefix: '/api/commercial/stages' })
+  app.register(leadRoutes, { prefix: '/api/commercial/leads' })
+  app.register(taskRoutes, { prefix: '/api/commercial/tasks' })
+  app.register(customerRoutes, { prefix: '/api/commercial/customers' })
+  app.register(dashboardRoutes, { prefix: '/api/commercial/dashboard' })
+}

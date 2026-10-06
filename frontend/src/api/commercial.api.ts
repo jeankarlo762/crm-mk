@@ -1,0 +1,127 @@
+import api from './axios'
+import type {
+  Activity, ActivityType, Customer, DashboardData, Lead, LeadDetail, LeadInput, Stage, StageKind, Task,
+} from '../types'
+
+const base = '/commercial'
+
+// ── Funil ────────────────────────────────────────────────────────────────────
+export async function listStages(): Promise<Stage[]> {
+  const { data } = await api.get<Stage[]>(`${base}/stages`)
+  return data
+}
+
+export async function createStage(input: { name: string; color?: string; kind?: StageKind }): Promise<Stage> {
+  const { data } = await api.post<Stage>(`${base}/stages`, input)
+  return data
+}
+
+export async function updateStage(id: string, input: { name?: string; color?: string; kind?: StageKind }): Promise<Stage> {
+  const { data } = await api.patch<Stage>(`${base}/stages/${id}`, input)
+  return data
+}
+
+export async function reorderStages(ids: string[]): Promise<Stage[]> {
+  const { data } = await api.put<Stage[]>(`${base}/stages/reorder`, { ids })
+  return data
+}
+
+export async function deleteStage(id: string): Promise<void> {
+  await api.delete(`${base}/stages/${id}`)
+}
+
+// ── Leads ────────────────────────────────────────────────────────────────────
+export interface LeadFilters {
+  q?: string
+  stageId?: string
+  ownerId?: string
+  source?: string
+  archived?: boolean
+}
+
+export async function listLeads(filters: LeadFilters = {}): Promise<Lead[]> {
+  const params: Record<string, string> = {}
+  if (filters.q) params.q = filters.q
+  if (filters.stageId) params.stageId = filters.stageId
+  if (filters.ownerId) params.ownerId = filters.ownerId
+  if (filters.source) params.source = filters.source
+  if (filters.archived) params.archived = 'true'
+  const { data } = await api.get<Lead[]>(`${base}/leads`, { params })
+  return data
+}
+
+export async function getLead(id: string): Promise<LeadDetail> {
+  const { data } = await api.get<LeadDetail>(`${base}/leads/${id}`)
+  return data
+}
+
+export async function createLead(input: LeadInput): Promise<Lead> {
+  const { data } = await api.post<Lead>(`${base}/leads`, input)
+  return data
+}
+
+export async function updateLead(id: string, input: Partial<LeadInput>): Promise<Lead> {
+  const { data } = await api.patch<Lead>(`${base}/leads/${id}`, input)
+  return data
+}
+
+export async function changeLeadStage(id: string, stageId: string, lostReason?: string): Promise<Lead> {
+  const { data } = await api.patch<Lead>(`${base}/leads/${id}/stage`, { stageId, lostReason })
+  return data
+}
+
+export async function addActivity(id: string, type: Exclude<ActivityType, 'STAGE_CHANGE'>, content: string): Promise<Activity> {
+  const { data } = await api.post<Activity>(`${base}/leads/${id}/activities`, { type, content })
+  return data
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  await api.delete(`${base}/leads/${id}`)
+}
+
+// ── Tarefas ──────────────────────────────────────────────────────────────────
+export async function listTasks(params: { status?: 'open' | 'done' | 'all'; mine?: boolean } = {}): Promise<Task[]> {
+  const { data } = await api.get<Task[]>(`${base}/tasks`, {
+    params: { status: params.status ?? 'open', mine: params.mine ? 'true' : 'false' },
+  })
+  return data
+}
+
+export async function createTask(input: {
+  title: string
+  dueAt: string
+  leadId?: string | null
+  assigneeId?: string | null
+}): Promise<Task> {
+  const { data } = await api.post<Task>(`${base}/tasks`, input)
+  return data
+}
+
+export async function updateTask(id: string, input: { title?: string; dueAt?: string; done?: boolean }): Promise<Task> {
+  const { data } = await api.patch<Task>(`${base}/tasks/${id}`, input)
+  return data
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await api.delete(`${base}/tasks/${id}`)
+}
+
+// ── Clientes ─────────────────────────────────────────────────────────────────
+export async function listCustomers(q?: string): Promise<Customer[]> {
+  const { data } = await api.get<Customer[]>(`${base}/customers`, { params: q ? { q } : {} })
+  return data
+}
+
+export async function updateCustomer(
+  id: string,
+  input: Partial<Pick<Customer, 'name' | 'contactName' | 'email' | 'phone' | 'document' | 'mrrValue' | 'notes'>>,
+): Promise<Customer> {
+  const { data } = await api.patch<Customer>(`${base}/customers/${id}`, input)
+  return data
+}
+
+// ── Dashboard ────────────────────────────────────────────────────────────────
+export async function getDashboard(days: number): Promise<DashboardData> {
+  const { data } = await api.get<DashboardData>(`${base}/dashboard/commercial`, { params: { days } })
+  return data
+}

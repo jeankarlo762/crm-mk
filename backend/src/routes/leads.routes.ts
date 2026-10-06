@@ -1,0 +1,247 @@
+import { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import { Prisma } from '@prisma/client'
+import { prisma } from '../config/database'
+import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
+import { httpError } from '../utils/errors'
+
+// "" vira null; undefined continua undefined (não sobrescreve em PATCH).
+const text = z.string().trim().nullish().transform((v) => (v === undefined ? undefined : v || null))
+const emailField = z
+  .union([z.string().trim().email('Email inválido'), z.literal(''), z.null()])
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v || null))
+const dateField = z
+  .string()
+  .nullish()
+  .refine((v) => !v || !Number.isNaN(new Date(v).getTime()), 'Data inválida')
+  .transform((v) => (v === undefined ? undefined : v ? new Date(v) : null))
+
+const leadShape = {
+  name: z.string().trim().min(1, 'Nome obrigatório'),
+  contactName: text,
+  email: emailField,
+  phone: text,
+  document: text,
+  city: text,
+  state: text,
+  source: text,
+  segment: text,
+  value: z.coerce.number().min(0, 'Valor inválido'),
+  notes: text,
+  stageId: z.string().min(1),
+  ownerId: z.string().nullish(),
+  expectedCloseAt: dateField,
+}
+
+const createSchema = z.object({
+  ...leadShape,
+  value: leadShape.value.default(0),
+  stageId: leadShape.stageId.optional(),
+})
+const updateSchema = z.object({ ...leadShape, archived: z.boolean() }).partial()
+
+const listQuery = z.object({
+  q: z.string().trim().optional(),
+  stageId: z.string().optional(),
+  ownerId: z.string().optional(),
+  source: z.string().optional(),
+  archived: z.enum(['true', 'false']).default('false'),
+  limit: z.coerce.number().int().min(1).max(2000).default(1000),
+})
+
+const activitySchema = z.object({
+  type: z.enum(['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']),
+  content: z.string().trim().min(1, 'Descreva a atividade'),
+})
+const stageChangeSchema = z.object({
+  stageId: z.string().min(1),
+  lostReason: z.string().trim().optional(),
+})
+
+const leadInclude = {
+  stage: true,
+  owner: { select: { id: true, name: true } },
+  _count: { select: { tasks: { where: { done: false } } } },
+} satisfies Prisma.LeadInclude
+
+type LeadWithRels = Prisma.LeadGetPayload<{ include: typeof leadInclude }>
+
+function serialize(lead: LeadWithRels) {
+  const { _count, value, ...rest } = lead
+  return { ...rest, value: Number(value), openTasks: _count.tasks }
+}
+
+function scope(request: FastifyRequest): Prisma.LeadWhereInput {
+  return isRestricted(request) ? { ownerId: request.user.id } : {}
+}
+
+async function findScoped(request: FastifyRequest, id: string) {
+  const lead = await prisma.lead.findFirst({ where: { id, ...scope(request) }, include: leadInclude })
+  if (!lead) throw httpError(404, 'Lead não encontrado')
+  return lead
+}
+
+export async function leadRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', authenticate)
+
+  app.get('/', async (request, reply) => {
+    const q = listQuery.parse(request.query)
+    const where: Prisma.LeadWhereInput = {
+      archived: q.archived === 'true',
+      ...(q.stageId && { stageId: q.stageId }),
+      ...(q.ownerId && { ownerId: q.ownerId }),
+      ...(q.source && { source: q.source }),
+      ...(q.q && {
+        OR: [
+          { name: { contains: q.q, mode: 'insensitive' } },
+          { contactName: { contains: q.q, mode: 'insensitive' } },
+          { email: { contains: q.q, mode: 'insensitive' } },
+          { phone: { contains: q.q } },
+          { document: { contains: q.q } },
+        ],
+      }),
+      ...scope(request),
+    }
+    const leads = await prisma.lead.findMany({
+      where, include: leadInclude, orderBy: { updatedAt: 'desc' }, take: q.limit,
+    })
+    return reply.send(leads.map(serialize))
+  })
+
+  app.post('/', async (request, reply) => {
+    const input = createSchema.parse(request.body)
+
+    const stage = input.stageId
+      ? await prisma.stage.findUnique({ where: { id: input.stageId } })
+      : await prisma.stage.findFirst({ orderBy: { position: 'asc' } })
+    if (!stage) throw httpError(400, 'Etapa inválida')
+    if (stage.kind !== 'OPEN') throw httpError(400, 'Um novo lead deve entrar numa etapa em aberto')
+
+    // Vendedor só cria leads para si mesmo.
+    const ownerId = isRestricted(request) ? request.user.id : (input.ownerId ?? request.user.id)
+
+    const lead = await prisma.lead.create({
+      data: {
+        name: input.name,
+        contactName: input.contactName ?? null,
+        email: input.email ?? null,
+        phone: input.phone ?? null,
+        document: input.document ?? null,
+        city: input.city ?? null,
+        state: input.state ?? null,
+        source: input.source ?? null,
+        segment: input.segment ?? null,
+        value: input.value,
+        notes: input.notes ?? null,
+        expectedCloseAt: input.expectedCloseAt ?? null,
+        stageId: stage.id,
+        ownerId,
+        activities: { create: { type: 'NOTE', userId: request.user.id, content: 'Lead criado' } },
+      },
+      include: leadInclude,
+    })
+    return reply.status(201).send(serialize(lead))
+  })
+
+  app.get('/:id', async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const lead = await findScoped(request, id)
+    const [activities, tasks] = await Promise.all([
+      prisma.activity.findMany({
+        where: { leadId: id },
+        orderBy: { createdAt: 'desc' },
+        include: { user: { select: { id: true, name: true } } },
+      }),
+      prisma.task.findMany({
+        where: { leadId: id },
+        orderBy: [{ done: 'asc' }, { dueAt: 'asc' }],
+        include: { assignee: { select: { id: true, name: true } } },
+      }),
+    ])
+    return reply.send({ ...serialize(lead), activities, tasks })
+  })
+
+  app.patch('/:id', async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const input = updateSchema.parse(request.body)
+    await findScoped(request, id)
+
+    // Vendedor não reatribui o lead para outra pessoa.
+    if (input.ownerId !== undefined && isRestricted(request) && input.ownerId !== request.user.id) {
+      throw httpError(403, 'Apenas gerentes podem reatribuir leads')
+    }
+    // A etapa só muda por /:id/stage (que registra histórico e regras de ganho/perda).
+    const { stageId: _ignored, ...data } = input
+
+    const lead = await prisma.lead.update({ where: { id }, data, include: leadInclude })
+    return reply.send(serialize(lead))
+  })
+
+  app.patch('/:id/stage', async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const { stageId, lostReason } = stageChangeSchema.parse(request.body)
+    const current = await findScoped(request, id)
+    if (current.stageId === stageId) return reply.send(serialize(current))
+
+    const target = await prisma.stage.findUnique({ where: { id: stageId } })
+    if (!target) throw httpError(404, 'Etapa não encontrada')
+    if (target.kind === 'LOST' && !lostReason) throw httpError(400, 'Informe o motivo da perda')
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.lead.update({
+        where: { id },
+        data: {
+          stageId: target.id,
+          stageChangedAt: new Date(),
+          lostReason: target.kind === 'LOST' ? lostReason : null,
+        },
+      })
+      await tx.activity.create({
+        data: {
+          leadId: id,
+          userId: request.user.id,
+          type: 'STAGE_CHANGE',
+          content: `${current.stage.name} → ${target.name}${target.kind === 'LOST' ? ` · Motivo: ${lostReason}` : ''}`,
+        },
+      })
+      // Ganho vira cliente (idempotente: reabrir e ganhar de novo não duplica).
+      if (target.kind === 'WON') {
+        await tx.customer.upsert({
+          where: { leadId: id },
+          update: {},
+          create: {
+            leadId: id,
+            name: updated.name,
+            contactName: updated.contactName,
+            email: updated.email,
+            phone: updated.phone,
+            document: updated.document,
+            mrrValue: updated.value,
+          },
+        })
+      }
+    })
+
+    return reply.send(serialize(await findScoped(request, id)))
+  })
+
+  app.post('/:id/activities', async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    const input = activitySchema.parse(request.body)
+    await findScoped(request, id)
+    const activity = await prisma.activity.create({
+      data: { leadId: id, userId: request.user.id, ...input },
+      include: { user: { select: { id: true, name: true } } },
+    })
+    // Dá movimento ao lead na listagem (ordenada por updatedAt).
+    await prisma.lead.update({ where: { id }, data: { updatedAt: new Date() } })
+    return reply.status(201).send(activity)
+  })
+
+  app.delete('/:id', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (request, reply) => {
+    const { id } = z.object({ id: z.string() }).parse(request.params)
+    await prisma.lead.delete({ where: { id } })
+    return reply.send({ success: true })
+  })
+}
