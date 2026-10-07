@@ -10,7 +10,7 @@ import { navGroups } from '../../config/modules'
 function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
   return (
     <div className={cn('bg-white rounded-lg flex items-center justify-center shrink-0', size === 'md' ? 'w-8 h-8 p-1' : 'w-6 h-6 p-0.5 rounded-md')}>
-      <img src="/logo.svg" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
+      <img src="/logo.png" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
     </div>
   )
 }

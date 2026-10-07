@@ -50,7 +50,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="flex flex-col items-center gap-3 mb-10">
           <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center shadow-lg shadow-red-900/40 p-3">
-            <img src="/logo.svg" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
+            <img src="/logo.png" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
           </div>
           <div className="text-center">
             <h1 className="text-white font-bold text-xl tracking-tight">CRM Grupo MK</h1>
