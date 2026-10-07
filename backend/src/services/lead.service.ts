@@ -14,6 +14,7 @@ import { extractInstagramHandle } from './site-kind.service'
 import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.service'
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 import { AREAS, AREA_LABEL, type Area } from '../utils/validation'
+import { inferState, type StateSource } from './geo-uf.service'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
 export { phoneFields } // movido para phone.service (a fila também usa)
@@ -461,7 +462,8 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
       city: p.city,
-      state: p.state,
+      // UF: a informada na busca ("Tubarão - SC") ou, sem ela, descoberta pelo endereço do Google / tabela do IBGE.
+      state: p.state ?? inferState({ city: p.city, address: p.endereco, addressComponents: p.addressComponents }),
     })),
   })
 
@@ -516,7 +518,7 @@ export async function importLeads(input: ImportLeadsInput) {
 
   if (toCreate.length > 0) {
     await prisma.prospect.createMany({
-      data: toCreate.map((row) => ({ ...row, ...phoneFields(null, row.whatsapp), whatsapp: row.whatsapp, nichoId: input.nichoId })),
+      data: toCreate.map((row) => ({ ...row, ...phoneFields(null, row.whatsapp), whatsapp: row.whatsapp, nichoId: input.nichoId, state: (row as StateSource).state ?? inferState(row as StateSource) })),
     })
     // Classificação de presença digital roda em background.
     const criados = await prisma.prospect.findMany({

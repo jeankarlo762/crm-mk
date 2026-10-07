@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Search, Sparkles, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, Sparkles, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight, MapPinned,
+} from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
@@ -255,6 +256,20 @@ export default function ProspeccaoPage() {
   }
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current) }, [])
   useEffect(() => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }, [activeId])
+
+  const [preenchendoUf, setPreenchendoUf] = useState(false)
+  async function handlePreencherEstados() {
+    setPreenchendoUf(true)
+    try {
+      const r = await leadApi.preencherEstados()
+      toast.success(r.scanned === 0 ? 'Todos os prospects já têm estado' : `Estado preenchido em ${r.filled} de ${r.scanned} prospect(s)${r.unresolved ? ` · ${r.unresolved} sem resposta (cidade com nome repetido ou desconhecida)` : ''}`)
+      if (activeId) await loadLeads(activeId)
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Erro ao preencher os estados')
+    } finally {
+      setPreenchendoUf(false)
+    }
+  }
 
   async function handleEnriquecer() {
     if (!active) return
@@ -653,6 +668,15 @@ export default function ProspeccaoPage() {
                 className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Retomar enriquecimento
+              </button>
+              <button
+                type="button"
+                onClick={handlePreencherEstados}
+                disabled={preenchendoUf}
+                title="Descobre a UF dos prospects sem estado pelo endereço do Google ou pela cidade (tabela do IBGE)"
+                className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {preenchendoUf ? <Spinner size="sm" /> : <MapPinned size={15} />} Preencher estados
               </button>
               <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={selectClass} aria-label="Ordenar por">
                 {(Object.keys(ORDEM_LABEL) as Ordem[]).map((o) => <option key={o} value={o}>Ordem: {ORDEM_LABEL[o]}</option>)}

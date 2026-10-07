@@ -203,6 +203,12 @@ export async function reverificarLead(id: string): Promise<void> {
 
 // Botão "Enriquecer" da aba: busca web + health check + score em segundo plano.
 export interface EnriquecerResultado { enfileirados: number; buscaConfigurada: boolean; details?: DetailsResumo }
+/** Preenche a UF dos prospects sem estado (endereço do Google / tabela do IBGE pela cidade). */
+export async function preencherEstados(): Promise<{ scanned: number; filled: number; unresolved: number }> {
+  const res = await api.post<{ scanned: number; filled: number; unresolved: number }>('/commercial/prospects/preencher-estados')
+  return res.data
+}
+
 export async function enriquecerNicho(nichoId: string): Promise<EnriquecerResultado> {
   const res = await api.post<EnriquecerResultado>('/commercial/prospects/enriquecer', { nichoId })
   return res.data

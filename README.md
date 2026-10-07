@@ -175,6 +175,13 @@ Scripts operacionais também portados: `db:reconcile-quota`, `db:reprocess-score
 **Atenção com o Baileys**: é WhatsApp Web não oficial; o número pode ser bloqueado pelo WhatsApp. Só uma instância do
 backend pode rodar (a sessão e o loop de envio ficam em memória).
 
+### Estado (UF) das arenas
+
+Quando a busca não informa a UF ("Tubarão" em vez de "Tubarão - SC"), o backend descobre: componentes de endereço do
+Google → endereço formatado → tabela de municípios do IBGE pelo nome da cidade (`src/data/municipios-uf.ts`, só quando
+o nome existe em uma única UF; "Bom Jesus" e afins ficam sem UF até o endereço resolver). Roda na inserção, no boot
+(prospects antigos) e pelo botão **Preencher estados** da Prospecção.
+
 ### Alinhamento com o funil de vendas
 
 - Toda campanha tem **área** (MK Arena, MK Core ou MK Growth) e **responsável** obrigatórios. Quem recebe a mensagem

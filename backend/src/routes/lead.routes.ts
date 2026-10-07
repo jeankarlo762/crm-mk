@@ -1,3 +1,4 @@
+import { backfillProspectStates } from '../services/geo-uf.service'
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import multipart from '@fastify/multipart'
 import ExcelJS from 'exceljs'
@@ -169,6 +170,11 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   // Consumo das APIs externas vs. orçamento interno (Google/Tavily/Meta) + chamadas poupadas.
+  // Preenche a UF dos prospects que estão sem ela (endereço do Google / tabela do IBGE pela cidade).
+  app.post('/preencher-estados', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await backfillProspectStates())
+  })
+
   app.get('/consumo', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await leadService.getConsumo())
   })
