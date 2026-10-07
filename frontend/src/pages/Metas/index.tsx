@@ -191,7 +191,18 @@ export default function MetasPage() {
       else await api.createGoal(payload)
       toast.success(editing ? 'Meta atualizada' : 'Meta criada')
       setFormOpen(false)
-      await load(true)
+      // Mostra a meta salva: se o período ou o vendedor dela ficam fora dos filtros atuais, ajusta os filtros
+      // (senão ela some da lista e parece que a meta não foi criada).
+      const today = fmtDay(new Date())
+      const nextPeriod: GoalPeriodFilter = payload.periodEnd < today ? 'past' : payload.periodStart > today ? 'upcoming' : 'current'
+      const hiddenByOwner = !!ownerFilter && ownerFilter !== (payload.ownerId ?? 'team')
+      if (nextPeriod !== period || hiddenByOwner) {
+        setPeriod(nextPeriod)
+        if (hiddenByOwner) setOwnerFilter('')
+        toast(`Mostrando metas ${PERIOD_OPTIONS.find((o) => o.value === nextPeriod)?.label.toLowerCase()}`, { icon: 'ℹ️' })
+      } else {
+        await load(true)
+      }
     } catch (err) {
       toast.error(errMsg(err) ?? 'Não foi possível salvar a meta')
     } finally {
