@@ -283,6 +283,23 @@ export async function pauseCampaign(id: string) {
 // WhatsApp, e evita derrubar a conexão). Reconsulta o status da campanha no
 // banco a cada volta, então uma pausa pedida por outra request para o loop
 // dentro de, no máximo, um ciclo de delay.
+// WhatsApp caiu no meio da campanha (ou ainda está reconectando após um reinício): espera um pouco e, se não voltar,
+// pausa a campanha SEM consumir a fila. Antes, cada destinatário era marcado FAILED e nunca mais reenviado.
+const WA_WAIT_MS = 60_000
+const WA_POLL_MS = 2_000
+async function whatsappReady(baileys: typeof import('./baileys.service')): Promise<boolean> {
+  const deadline = Date.now() + WA_WAIT_MS
+  for (;;) {
+    if (baileys.getInfo(CAMPAIGN_WA_KEY).status === 'connected') return true
+    if (Date.now() >= deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, WA_POLL_MS))
+  }
+}
+async function pauseForDisconnectedWhatsApp(campaignId: string): Promise<void> {
+  console.warn(`[Campaign] WhatsApp desconectado: campanha ${campaignId} pausada (os destinatários pendentes foram preservados; reconecte e retome)`)
+  await prisma.campaign.updateMany({ where: { id: campaignId, status: 'RUNNING' }, data: { status: 'PAUSED' } })
+}
+
 async function dispatchLoop(campaignId: string): Promise<void> {
   for (;;) {
     const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } })
@@ -327,7 +344,10 @@ async function dispatchLoop(campaignId: string): Promise<void> {
     })
 
     const baileys = await import('./baileys.service')
+    if (!(await whatsappReady(baileys))) { await pauseForDisconnectedWhatsApp(campaignId); return }
     const result = await baileys.sendMessage(CAMPAIGN_WA_KEY, recipient.phone, message)
+    // Caiu entre a checagem e o envio: não é falha do destinatário. Mantém na fila e pausa.
+    if (!result.ok && result.error?.startsWith('WhatsApp não conectado')) { await pauseForDisconnectedWhatsApp(campaignId); return }
 
     await prisma.campaignRecipient.update({
       where: { id: recipient.id },

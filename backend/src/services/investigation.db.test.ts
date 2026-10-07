@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 
 const URL = process.env.TEST_DATABASE_URL
 const mocks = vi.hoisted(() => ({ searchPlaces: vi.fn(), sendMessage: vi.fn() }))
-vi.mock('./baileys.service', () => ({ sendMessage: mocks.sendMessage }))
+vi.mock('./baileys.service', () => ({ sendMessage: mocks.sendMessage, getInfo: () => ({ status: 'connected', qr: null }), onIncomingMessage: () => {} }))
 vi.mock('./places.service', async (orig) => ({ ...(await orig<typeof import('./places.service')>()), searchPlaces: mocks.searchPlaces }))
 vi.mock('../config/database', async () => {
   const { PrismaClient } = await import('@prisma/client')
