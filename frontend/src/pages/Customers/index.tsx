@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Search } from 'lucide-react'
+import { Archive, Search } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { useAuthStore } from '../../store/auth.store'
 import { PageHeader } from '../../components/layout/AppLayout'
@@ -23,6 +23,9 @@ export default function CustomersPage() {
   const [editing, setEditing] = useState<Customer | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', setupFee: '0', active: true, notes: '', arenahubTenantId: '' })
   const [saving, setSaving] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [archiveReason, setArchiveReason] = useState('')
+  const [archiveBusy, setArchiveBusy] = useState(false)
   const canManage = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
 
   useEffect(() => {
@@ -95,6 +98,22 @@ export default function CustomersPage() {
     }
   }
 
+  async function confirmArchive() {
+    if (!editing) return
+    setArchiveBusy(true)
+    try {
+      await api.archiveCustomer(editing.id, archiveReason)
+      toast.success('Cliente arquivado')
+      setArchiving(false)
+      setEditing(null)
+      await load()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível arquivar')
+    } finally {
+      setArchiveBusy(false)
+    }
+  }
+
   const mrrTotal = customers.filter((c) => c.active).reduce((sum, c) => sum + c.mrrValue, 0)
 
   return (
@@ -146,6 +165,11 @@ export default function CustomersPage() {
         size="lg"
         footer={
           <>
+            {canManage && (
+              <Button variant="secondary" className="mr-auto" onClick={() => { setArchiveReason(''); setArchiving(true) }} disabled={saving}>
+                <Archive size={15} className="mr-1.5" />Arquivar
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setEditing(null)} disabled={saving}>Cancelar</Button>
             <Button onClick={save} loading={saving} disabled={!form.name.trim()}>Salvar</Button>
           </>
@@ -170,6 +194,24 @@ export default function CustomersPage() {
           )}
           <div className="sm:col-span-2"><Textarea label="Observações" rows={3} value={form.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         </div>
+      </Modal>
+
+      <Modal
+        open={archiving}
+        onClose={() => setArchiving(false)}
+        title="Arquivar cliente"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setArchiving(false)} disabled={archiveBusy}>Cancelar</Button>
+            <Button onClick={() => void confirmArchive()} loading={archiveBusy}>Arquivar</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-fg mb-3">
+          <strong>{editing?.name}</strong> sai desta lista e vai para <em>Clientes arquivados</em>. O cliente é inativado
+          {editing?.active ? ' (sai do MRR e conta como cancelamento no Financeiro)' : ''}. Dá para desarquivar depois.
+        </p>
+        <Textarea label="Motivo (opcional)" rows={2} placeholder="Ex.: contrato encerrado, cadastro duplicado" value={archiveReason} onChange={(e) => setArchiveReason(e.target.value)} />
       </Modal>
     </>
   )

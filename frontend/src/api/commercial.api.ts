@@ -120,8 +120,18 @@ export async function deleteTask(id: string): Promise<void> {
 }
 
 // ── Clientes ─────────────────────────────────────────────────────────────────
-export async function listCustomers(q?: string): Promise<Customer[]> {
-  const { data } = await api.get<Customer[]>(`${base}/customers`, { params: q ? { q } : {} })
+export async function listCustomers(q?: string, archived = false): Promise<Customer[]> {
+  const { data } = await api.get<Customer[]>(`${base}/customers`, { params: { ...(q ? { q } : {}), ...(archived ? { archived: 'true' } : {}) } })
+  return data
+}
+
+export async function archiveCustomer(id: string, reason?: string): Promise<Customer> {
+  const { data } = await api.post<Customer>(`${base}/customers/${id}/archive`, { reason: reason?.trim() || null })
+  return data
+}
+
+export async function unarchiveCustomer(id: string): Promise<Customer> {
+  const { data } = await api.post<Customer>(`${base}/customers/${id}/unarchive`)
   return data
 }
 

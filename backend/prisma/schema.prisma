@@ -168,6 +168,10 @@ model Customer {
   setupFee    Decimal  @default(0)
   active      Boolean  @default(true)
   churnedAt   DateTime?
+  // Arquivado: sai da lista de Clientes (vai para Clientes arquivados) e fica inativo. Se o arquivamento inativou o
+  // cliente, churnedAt == archivedAt, e é isso que permite reativar ao desarquivar sem mexer em quem já tinha cancelado antes.
+  archivedAt     DateTime?
+  archiveReason  String?
   notes       String?
   // Id do tenant (arena) no ArenaHub: liga os tickets de suporte que chegam de lá a este cliente.
   arenahubTenantId String? @unique
@@ -188,6 +192,8 @@ model Customer {
   paymentAccount CustomerPaymentAccount?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@index([archivedAt])
 }
 
 // ─── Suporte ─────────────────────────────────────────────────────────────────

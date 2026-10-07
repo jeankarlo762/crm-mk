@@ -128,6 +128,8 @@ export interface Customer {
   setupFee: number
   active: boolean
   churnedAt: string | null
+  archivedAt: string | null
+  archiveReason: string | null
   notes: string | null
   arenahubTenantId: string | null
   createdAt: string

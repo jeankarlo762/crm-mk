@@ -13,6 +13,7 @@ import PipelinePage from './pages/Pipeline'
 import LeadsPage from './pages/Leads'
 import TasksPage from './pages/Tasks'
 import CustomersPage from './pages/Customers'
+import ClientesArquivadosPage from './pages/ClientesArquivados'
 import ProspeccaoPage from './pages/Prospeccao'
 import CampanhasPage from './pages/Campanhas'
 import MetasPage from './pages/Metas'
@@ -87,6 +88,7 @@ export default function App() {
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/tarefas" element={<TasksPage />} />
           <Route path="/clientes" element={<CustomersPage />} />
+          <Route path="/clientes/arquivados" element={<ClientesArquivadosPage />} />
           <Route path="/prospeccao" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ProspeccaoPage /></RequireAuth>} />
           <Route path="/campanhas" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><CampanhasPage /></RequireAuth>} />
           <Route path="/metas" element={<MetasPage />} />
