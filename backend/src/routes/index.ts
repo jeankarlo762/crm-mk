@@ -15,6 +15,7 @@ import { onboardingRoutes } from './onboarding.routes'
 import { briefingPublicRoutes } from './briefing-public.routes'
 import { financialAdminRoutes, financialRoutes } from './financial.routes'
 import { zapsignWebhookRoutes } from './zapsign-webhook.routes'
+import { reportRoutes } from './reports.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -33,6 +34,9 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
   app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
   app.register(campaignRoutes, { prefix: '/api/commercial/campaigns' })
+
+  // ── Módulo Relatórios (ADMIN/MANAGER) ──
+  app.register(reportRoutes, { prefix: '/api/reports' })
 
   // ── Módulo Suporte ──
   app.register(supportRoutes, { prefix: '/api/support' })

@@ -28,6 +28,29 @@ interface TenantWaState {
 // Uma conexão de WhatsApp por tenant (arena), isoladas entre si.
 const tenants = new Map<string, TenantWaState>()
 
+// Mensagens RECEBIDAS (de contatos, 1:1): quem se interessa (ex.: relatório de respostas da campanha) se registra aqui.
+// O handler recebe só o telefone (dígitos) de quem escreveu — nunca o texto.
+type IncomingHandler = (tenantId: string, phoneDigits: string) => void | Promise<void>
+const incomingHandlers: IncomingHandler[] = []
+export function onIncomingMessage(handler: IncomingHandler): void {
+  incomingHandlers.push(handler)
+}
+
+// Telefone de quem escreveu. Contas novas chegam como @lid: o número vem em remoteJidAlt ou no mapa LID→número do Baileys.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function senderPhone(sock: any, key: { remoteJid?: string | null; remoteJidAlt?: string | null }): Promise<string | null> {
+  const isPhoneJid = (j?: string | null) => !!j && j.endsWith('@s.whatsapp.net')
+  if (isPhoneJid(key.remoteJidAlt)) return key.remoteJidAlt!.split('@')[0].split(':')[0]
+  if (isPhoneJid(key.remoteJid)) return key.remoteJid!.split('@')[0].split(':')[0]
+  if (key.remoteJid?.endsWith('@lid')) {
+    try {
+      const pn: string | null | undefined = await sock?.signalRepository?.lidMapping?.getPNForLID?.(key.remoteJid)
+      if (pn) return pn.split('@')[0].split(':')[0]
+    } catch { /* sem mapeamento: não dá para atribuir */ }
+  }
+  return null
+}
+
 function getState(tenantId: string): TenantWaState {
   let s = tenants.get(tenantId)
   if (!s) {
@@ -130,6 +153,19 @@ export async function connect(tenantId: string): Promise<void> {
   s.sock = sock
 
   sock.ev.on('creds.update', saveCreds)
+
+  sock.ev.on('messages.upsert', async (ev: { type?: string; messages?: Array<{ key: { fromMe?: boolean | null; remoteJid?: string | null; remoteJidAlt?: string | null }; message?: unknown }> }) => {
+    if (ev.type !== 'notify' || incomingHandlers.length === 0) return
+    for (const m of ev.messages ?? []) {
+      // Só conversa 1:1 recebida (ignora o que a própria conta enviou, grupos, status e mensagens de protocolo).
+      if (m.key.fromMe || !m.message || !m.key.remoteJid || m.key.remoteJid.endsWith('@g.us') || m.key.remoteJid === 'status@broadcast') continue
+      const phone = await senderPhone(sock, m.key)
+      if (!phone) continue
+      for (const h of incomingHandlers) {
+        try { await h(tenantId, phone) } catch (err) { console.error('[WhatsApp] Erro ao processar mensagem recebida:', err) }
+      }
+    }
+  })
 
   sock.ev.on('connection.update', async (update: { connection?: string; lastDisconnect?: { error: unknown }; qr?: string }) => {
     const { connection, lastDisconnect, qr } = update

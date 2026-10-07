@@ -418,10 +418,15 @@ model CampaignRecipient {
   sentAt      DateTime?
   error       String?
   skipReason  String?
+  // Resposta do contato no WhatsApp da campanha (capturada ao receber a mensagem; não guarda o texto).
+  repliedAt    DateTime?
+  lastReplyAt  DateTime?
+  replyCount   Int       @default(0)
   createdAt   DateTime  @default(now())
 
   @@index([campaignId])
   @@index([campaignId, status])
+  @@index([status, sentAt])
 }
 
 // Sessão do WhatsApp (Baileys) persistida no banco. tenantId é a chave da sessão ("campaign-broadcast").

@@ -4,6 +4,7 @@ import { prisma } from '../config/database'
 import { CreateCampaignInput, UpdateCampaignInput } from '../schemas/campaign.schema'
 import { compareLeads } from './lead.service'
 import { renderCampaignMessage } from '../utils/campaign-variables'
+import { startReplyTracking } from './campaign-replies.service'
 
 // Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
 // do resto do sistema — ver baileys.service.ts — mas isolada num "tenant"
@@ -375,3 +376,6 @@ prisma.campaign
     }
   })
   .catch(() => { /* tabela ainda não migrada — ignora */ })
+
+// Registra quem responde às mensagens da campanha (alimenta o módulo de Relatórios).
+startReplyTracking()

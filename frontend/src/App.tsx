@@ -16,6 +16,7 @@ import CustomersPage from './pages/Customers'
 import ProspeccaoPage from './pages/Prospeccao'
 import CampanhasPage from './pages/Campanhas'
 import MetasPage from './pages/Metas'
+import RelatoriosPage from './pages/Relatorios'
 import SuportePage from './pages/Suporte'
 import SuporteClientesPage from './pages/SuporteClientes'
 import BriefingsPage from './pages/Briefings'
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="/prospeccao" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ProspeccaoPage /></RequireAuth>} />
           <Route path="/campanhas" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><CampanhasPage /></RequireAuth>} />
           <Route path="/metas" element={<MetasPage />} />
+          <Route path="/relatorios" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><RelatoriosPage /></RequireAuth>} />
           <Route path="/suporte" element={<SuportePage />} />
           <Route path="/suporte/clientes" element={<SuporteClientesPage />} />
           <Route path="/suporte/briefings" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><BriefingsPage /></RequireAuth>} />
