@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   Megaphone, Plus, Play, Pause, Trash2, X, CheckCircle2, Loader2, XCircle,
-  QrCode, Clock, Users, Send, Copy, Pencil,
+  QrCode, Clock, Users, Send, Copy, Pencil, Sparkles,
 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Spinner } from '../../components/ui/Spinner'
@@ -20,6 +20,7 @@ import type { Campaign, CampaignDetail, CampaignStatus, RecipientStatus, WhatsAp
 import type { Nicho, StatusContato } from '../../api/lead.api'
 import { AREA_LABEL, AREA_OPTIONS, AREA_PILL, isArea, type Area } from '../../config/areas'
 import { useResponsaveis } from '../Prospeccao/parts/shared'
+import { OBJECTIVE_OPTIONS, VARIABLE_OPTIONS, generateVariations, previewMessage, unknownVariables, type CampaignObjective } from './messageTemplates'
 
 const PROSPECT_STATUS_LABEL: Record<StatusContato, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
@@ -157,7 +158,7 @@ function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
 }
 
 // ── Formulário de nova campanha (ou cópia de uma existente via `duplicateFrom`) ──
-interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; estado?: string; cidade?: string }
+interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; estado?: string; cidade?: string; leadIds?: string[] }
 
 function NewCampaignModal({
   open, duplicateFrom, editing, prefill, onClose, onCreated,
@@ -180,6 +181,16 @@ function NewCampaignModal({
   const [limite, setLimite] = useState('0')
   const [publico, setPublico] = useState<'todos' | 'sem_site'>('todos')
   const [saving, setSaving] = useState(false)
+  // Seleção individual vinda da Prospecção. Em campanha já criada com seleção (editing.selecionados) a lista fica travada.
+  const [leadIds, setLeadIds] = useState<string[]>([])
+  const selectionLocked = !!editing?.selecionados && leadIds.length === 0
+  const selectionMode = leadIds.length > 0 || selectionLocked
+  // Gerador de variações + variáveis
+  const [objective, setObjective] = useState<CampaignObjective>('site')
+  const [detalhe, setDetalhe] = useState('')
+  const [genOpen, setGenOpen] = useState(false)
+  const messageRefs = useRef<(HTMLTextAreaElement | null)[]>([])
+  const lastFocused = useRef(0)
   // Cidade da campanha copiada: só dá pra aplicar depois que a lista de cidades do nicho carrega.
   const pendingCidade = useRef<string | null>(null)
   const pendingEstado = useRef<string | null>(null)
@@ -204,6 +215,8 @@ function NewCampaignModal({
       pendingCidade.current = prefill?.cidade ?? null
       pendingEstado.current = prefill?.estado ?? null
     }
+    setLeadIds(!editing && !duplicateFrom ? prefill?.leadIds ?? [] : [])
+    setGenOpen(false); setDetalhe('')
     setEstado('')
     setCidade('')
   }, [open, duplicateFrom, editing, prefill])
@@ -254,6 +267,25 @@ function NewCampaignModal({
     if (messages.length >= 20) return
     setMessages((prev) => [...prev, ''])
   }
+  // Insere a variável na posição do cursor da variação em foco (ou no fim da última usada).
+  function insertVariable(key: string) {
+    const i = Math.min(lastFocused.current, messages.length - 1)
+    const token = `{{${key}}}`
+    const el = messageRefs.current[i]
+    const current = messages[i] ?? ''
+    const start = el?.selectionStart ?? current.length
+    const end = el?.selectionEnd ?? current.length
+    const next = `${current.slice(0, start)}${token}${current.slice(end)}`.slice(0, 1000)
+    updateMessage(i, next)
+    requestAnimationFrame(() => { el?.focus(); const pos = start + token.length; el?.setSelectionRange(pos, pos) })
+  }
+  function handleGenerate() {
+    const generated = generateVariations(objective, detalhe)
+    const hasContent = messages.some((m) => m.trim())
+    setMessages(generated)
+    setGenOpen(false)
+    toast.success(hasContent ? '3 variações geradas no lugar das anteriores. Revise e ajuste como quiser.' : '3 variações geradas. Revise e ajuste como quiser.')
+  }
   function removeMessage(i: number) {
     setMessages((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))
   }
@@ -264,6 +296,8 @@ function NewCampaignModal({
     if (!area) { toast.error('Informe a área da campanha (MK Arena, MK Core ou MK Growth)'); return }
     if (!responsavelId) { toast.error('Informe o responsável pela campanha'); return }
     if (cleanMessages.length === 0) { toast.error('Informe ao menos uma mensagem'); return }
+    const badVar = cleanMessages.flatMap(unknownVariables)
+    if (badVar.length) { toast.error(`Variável desconhecida: ${[...new Set(badVar)].map((v) => `{{${v}}}`).join(', ')}`); return }
     const delay = Number(delaySec) || 0
     if (delay < 1) { toast.error('Delay deve ser de ao menos 1 segundo'); return }
     const limiteNum = Number(limite)
@@ -273,6 +307,7 @@ function NewCampaignModal({
     try {
       const payload = {
         name: name.trim(), area, responsavelId, messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
+        ...(leadIds.length ? { prospectIds: leadIds } : {}),
       }
       if (editing) await campaignApi.updateCampaign(editing.id, payload)
       else await campaignApi.createCampaign(payload)
@@ -305,6 +340,18 @@ function NewCampaignModal({
             Esta campanha já enviou mensagens: o alvo e os destinatários ficam travados. Você pode mudar nome, mensagens e delay.
           </p>
         )}
+        {selectionMode && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-orange-300 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 px-3 py-2">
+            <p className="text-xs text-fg">
+              {selectionLocked
+                ? 'Esta campanha usa leads escolhidos individualmente na Prospecção. A lista de destinatários continua a mesma; você pode mudar nome, mensagens e delay.'
+                : <><strong>{leadIds.length} lead(s) selecionado(s) individualmente</strong> na Prospecção. Só eles recebem a campanha (leads sem WhatsApp são ignorados). Status, nicho, estado, cidade e limite não se aplicam.</>}
+            </p>
+            {!selectionLocked && (
+              <button type="button" onClick={() => setLeadIds([])} className="text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline shrink-0">Usar filtros</button>
+            )}
+          </div>
+        )}
         <Input label="Nome da campanha" value={name} onChange={(e) => setName(e.target.value)} placeholder="ex: Reativação setembro" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -325,28 +372,28 @@ function NewCampaignModal({
           </p>
           <Select
             label="Enviar para prospects com status"
-            disabled={targetLocked}
+            disabled={targetLocked || selectionMode}
             value={targetStatus}
             onChange={(e) => setTargetStatus(e.target.value as StatusContato)}
             options={PROSPECT_STATUS_OPTIONS.map((s) => ({ value: s, label: PROSPECT_STATUS_LABEL[s] }))}
           />
           <Select
             label="Nicho"
-            disabled={targetLocked}
+            disabled={targetLocked || selectionMode}
             value={nichoId}
             onChange={(e) => setNichoId(e.target.value)}
             options={[{ value: '', label: 'Todos os nichos' }, ...nichos.map((n) => ({ value: n.id, label: n.nome }))]}
           />
           <Select
             label="Estado"
-            disabled={targetLocked}
+            disabled={targetLocked || selectionMode}
             value={estado}
             onChange={(e) => setEstado(e.target.value)}
             options={[{ value: '', label: 'Todos os estados' }, ...estados.map((uf) => ({ value: uf, label: uf }))]}
           />
           <Select
             label="Cidade"
-            disabled={targetLocked}
+            disabled={targetLocked || selectionMode}
             value={cidade}
             onChange={(e) => setCidade(e.target.value)}
             options={[{ value: '', label: 'Todas as cidades' }, ...cidades.map((c) => ({ value: c, label: c }))]}
@@ -361,10 +408,50 @@ function NewCampaignModal({
           <p className="text-xs text-fg-muted">
             Cada destinatário recebe uma dessas mensagens, escolhida ao acaso — ex.: "Oi", "Opa", "Olá".
           </p>
+          <div className="rounded-lg border border-border bg-surface-hover/50 p-3 flex flex-col gap-3">
+            <button type="button" onClick={() => setGenOpen((o) => !o)} className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700">
+              <Sparkles size={14} /> {genOpen ? 'Fechar gerador' : 'Criar 3 variações pela necessidade do cliente'}
+            </button>
+            {genOpen && (
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {OBJECTIVE_OPTIONS.map((o) => (
+                    <button
+                      key={o.value} type="button" onClick={() => setObjective(o.value)}
+                      className={cn('text-left rounded-lg border px-3 py-2 transition-colors', objective === o.value ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-border bg-surface hover:bg-surface-hover')}
+                    >
+                      <span className="block text-sm font-semibold text-fg">{o.label}</span>
+                      <span className="block text-xs text-fg-muted">{o.hint}</span>
+                    </button>
+                  ))}
+                </div>
+                <label className="flex flex-col gap-1 text-xs font-medium text-fg">Detalhe da necessidade (opcional)
+                  <textarea
+                    value={detalhe} onChange={(e) => setDetalhe(e.target.value)} rows={2} maxLength={200}
+                    placeholder="ex.: Estamos com condição especial de lançamento este mês"
+                    className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  />
+                </label>
+                <div className="flex items-center gap-2">
+                  <Button onClick={handleGenerate}><Sparkles size={14} /> Gerar 3 variações</Button>
+                  <span className="text-xs text-fg-muted">Substitui as variações atuais. Você pode editar depois.</span>
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-fg-muted">Variáveis (clique para inserir):</span>
+              {VARIABLE_OPTIONS.map((v) => (
+                <button key={v.key} type="button" title={`${v.label} — ex.: ${v.example}`} onClick={() => insertVariable(v.key)}
+                  className="text-xs font-mono rounded-md border border-border bg-surface px-2 py-0.5 text-fg hover:bg-surface-hover">{`{{${v.key}}}`}</button>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-col gap-2">
             {messages.map((msg, i) => (
-              <div key={i} className="flex items-start gap-2">
+              <div key={i} className="flex flex-wrap items-start gap-2">
                 <textarea
+                  ref={(el) => { messageRefs.current[i] = el }}
+                  onFocus={() => { lastFocused.current = i }}
                   value={msg}
                   onChange={(e) => updateMessage(i, e.target.value)}
                   placeholder={`Variação ${i + 1}`}
@@ -372,6 +459,13 @@ function NewCampaignModal({
                   maxLength={1000}
                   className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
                 />
+                {msg.includes('{{') && (
+                  <p className="basis-full text-xs text-fg-muted -mt-1 pl-1">
+                    {unknownVariables(msg).length
+                      ? <span className="text-tone-red-fg">Variável desconhecida: {unknownVariables(msg).map((v) => `{{${v}}}`).join(', ')}</span>
+                      : <>Prévia: {previewMessage(msg)}</>}
+                  </p>
+                )}
                 {messages.length > 1 && (
                   <button
                     type="button"
@@ -397,7 +491,7 @@ function NewCampaignModal({
         </div>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-fg">Público
-          <select value={publico} disabled={targetLocked} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
+          <select value={publico} disabled={targetLocked || selectionLocked} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
             <option value="todos">Todos os leads com esse status de contato</option>
             <option value="sem_site">Só quem não tem site (decisão confirmada)</option>
           </select>
@@ -417,7 +511,7 @@ function NewCampaignModal({
 
         <Input
           label="Limite de envios (0 a 5000)"
-          disabled={targetLocked}
+          disabled={targetLocked || selectionMode}
           type="number" min={0} max={5000} step={1}
           value={limite} onChange={(e) => setLimite(e.target.value)}
         />
@@ -533,23 +627,30 @@ export default function CampanhaPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [prefill, setPrefill] = useState<CampaignPrefill | null>(null)
 
-  // Vindo da Prospecção: ?nichoId=&cidade=&status=&leads=. Filtros pré-preenchem o alvo;
-  // a seleção individual (leads) ainda não é suportada pela campanha.
+  // Vindo da Prospecção: ?selecionados=N (ids no sessionStorage) e/ou ?nichoId=&cidade=&status=.
+  // Com seleção individual, só os leads escolhidos entram; sem ela, os filtros pré-preenchem o alvo.
   useEffect(() => {
     if (searchParams.size === 0) return
     const status = searchParams.get('status')
+    let leadIds: string[] | undefined
+    if (searchParams.get('selecionados')) {
+      try {
+        const raw = JSON.parse(sessionStorage.getItem('campanha:leadIds') ?? '[]')
+        if (Array.isArray(raw)) leadIds = raw.filter((v): v is string => typeof v === 'string' && v.length > 0).slice(0, 5000)
+        sessionStorage.removeItem('campanha:leadIds')
+      } catch { /* ignora */ }
+    }
     const found: CampaignPrefill = {
       targetStatus: PROSPECT_STATUS_OPTIONS.find((s) => s === status),
       nichoId: searchParams.get('nichoId') || undefined,
       estado: searchParams.get('estado') || undefined,
       cidade: searchParams.get('cidade') || undefined,
+      leadIds: leadIds?.length ? leadIds : undefined,
     }
-    const applied = !!(found.targetStatus || found.nichoId || found.estado || found.cidade)
+    const applied = !!(found.leadIds || found.targetStatus || found.nichoId || found.estado || found.cidade)
     if (applied) { setPrefill(found); setDuplicateFrom(null); setEditing(null); setFormOpen(true) }
-    if (searchParams.get('leads')) {
-      toast(applied
-        ? 'Seleção individual ainda não é suportada. Campanha aberta com os filtros da Prospecção.'
-        : 'Seleção individual ainda não é suportada e não havia filtros a aplicar. Campanha aberta normalmente.', { id: 'prospeccao-campanha' })
+    if (searchParams.get('selecionados') && !found.leadIds) {
+      toast.error('Não foi possível carregar a seleção de leads. Selecione de novo na Prospecção.', { id: 'prospeccao-campanha' })
     }
     setSearchParams({}, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps

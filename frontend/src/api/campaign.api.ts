@@ -23,6 +23,7 @@ export interface Campaign {
   estado: string | null
   cidade: string | null
   limite: number | null
+  selecionados?: boolean // true: leads escolhidos um a um na Prospecção (filtros não valem)
   publico?: string // 'todos' | 'sem_site' | 'legacy_unverified' (campanha antiga, público ainda não revisado)
   // Área do Grupo MK que faz a campanha e responsável: os prospects contatados herdam os dois.
   area: Area | null
@@ -93,6 +94,7 @@ export async function createCampaign(data: {
   cidade?: string | null
   limite: number
   delaySec: number
+  prospectIds?: string[] // seleção individual vinda da Prospecção (ignora status/nicho/estado/cidade/limite)
   publico?: 'todos' | 'sem_site' // 'sem_site': só decisão de ausência de site com confiança mínima (UNKNOWN/CONFLICT nunca entram)
 }): Promise<CampaignDetail> {
   const res = await api.post<CampaignDetail>('/commercial/campaigns', data)

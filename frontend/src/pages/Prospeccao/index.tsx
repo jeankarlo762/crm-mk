@@ -373,10 +373,12 @@ export default function ProspeccaoPage() {
     }
   }
 
-  // Leva pra Campanha com os filtros atuais; a seleção individual (leads) ainda não é aplicada lá.
+  // Leva pra Campanha os leads selecionados (até 5000), guardados no sessionStorage porque não cabem na URL.
+  // Os filtros atuais seguem na URL só como contexto (nicho/estado/cidade/status).
   function openCampaign() {
     const params = new URLSearchParams()
-    params.set('leads', [...selected].slice(0, 50).join(','))
+    try { sessionStorage.setItem('campanha:leadIds', JSON.stringify([...selected].slice(0, 5000))) } catch { /* sem storage: abre sem a seleção */ }
+    params.set('selecionados', String(Math.min(selected.size, 5000)))
     if (activeId) params.set('nichoId', activeId)
     if (filters.estado) params.set('estado', filters.estado)
     if (filters.cidade) params.set('cidade', filters.cidade)

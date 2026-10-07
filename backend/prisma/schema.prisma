@@ -389,6 +389,8 @@ model Campaign {
   limite        Int?
   // todos | sem_site | legacy_unverified. 'sem_site' reavalia a elegibilidade de cada lead NO MOMENTO do envio.
   publico       String              @default("legacy_unverified")
+  // true = leads escolhidos um a um na Prospecção (os filtros acima não valem; a lista de destinatários é a seleção).
+  selecionados  Boolean             @default(false)
   // Área do Grupo MK que está fazendo a campanha (MK_ARENA | MK_CORE | MK_GROWTH) e usuário responsável:
   // os prospects contatados herdam os dois (quando ainda não tinham) e o lead do funil nasce com eles.
   area          String?

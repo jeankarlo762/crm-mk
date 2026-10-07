@@ -3,6 +3,7 @@ import { noWebsiteEligibility } from './no-website-eligibility.service'
 import { prisma } from '../config/database'
 import { CreateCampaignInput, UpdateCampaignInput } from '../schemas/campaign.schema'
 import { compareLeads } from './lead.service'
+import { renderCampaignMessage } from '../utils/campaign-variables'
 
 // Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
 // do resto do sistema — ver baileys.service.ts — mas isolada num "tenant"
@@ -95,8 +96,28 @@ function displayName(p: { contactName: string | null; arenaName: string }): stri
   return p.contactName?.trim() || p.arenaName
 }
 
+const RECIPIENT_SELECT = { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true, websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true } as const
+
+// Seleção individual (vinda da Prospecção): entram só os leads escolhidos que têm WhatsApp. Status/nicho/estado/cidade/limite não valem.
+async function selectChosenRecipients(input: CreateCampaignInput) {
+  const ids = [...new Set(input.prospectIds ?? [])]
+  let found = await prisma.prospect.findMany({
+    where: { id: { in: ids }, whatsapp: { not: null }, NOT: { whatsapp: '' } },
+    select: RECIPIENT_SELECT,
+  })
+  if (input.publico === 'sem_site') found = found.filter((l) => eligibleForNoWebsiteCampaign(l))
+  if (found.length === 0) {
+    throw Object.assign(new Error(`Nenhum dos ${ids.length} lead(s) selecionado(s) pode receber a campanha (sem WhatsApp${input.publico === 'sem_site' ? ' ou sem decisão de "sem site" confirmada' : ''})`), { statusCode: 400 })
+  }
+  // Mantém a ordem em que o usuário selecionou.
+  const order = new Map(ids.map((id, i) => [id, i]))
+  found.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+  return { nicho: null, prospects: found }
+}
+
 // Resolve o nicho e os leads que entram na campanha para um alvo (status/nicho/estado/cidade/limite).
 async function selectRecipients(input: CreateCampaignInput) {
+  if (input.prospectIds?.length) return selectChosenRecipients(input)
   const nicho = input.nichoId
     ? await prisma.nicho.findUnique({ where: { id: input.nichoId }, select: { id: true, nome: true } })
     : null
@@ -111,7 +132,7 @@ async function selectRecipients(input: CreateCampaignInput) {
       ...(input.estado ? { state: input.estado } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
-    select: { id: true, whatsapp: true, phoneE164: true, contactName: true, arenaName: true, leadScore: true, avaliacao: true, numAvaliacoes: true, websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true },
+    select: RECIPIENT_SELECT,
   })
   if (input.publico === 'sem_site') found = found.filter((l) => eligibleForNoWebsiteCampaign(l))
   if (found.length === 0) {
@@ -142,11 +163,12 @@ export async function createCampaign(input: CreateCampaignInput) {
       responsavelId: input.responsavelId,
       messages: JSON.stringify(input.messages),
       targetStatus: input.targetStatus,
+      selecionados: !!input.prospectIds?.length,
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
-      estado: input.estado ?? null,
-      cidade: input.cidade ?? null,
-      limite: input.limite > 0 ? input.limite : null,
+      estado: input.prospectIds?.length ? null : input.estado ?? null,
+      cidade: input.prospectIds?.length ? null : input.cidade ?? null,
+      limite: !input.prospectIds?.length && input.limite > 0 ? input.limite : null,
       publico: input.publico,
       // Delay único: as colunas min/max continuam no banco (campanhas antigas usam
       // intervalo aleatório), mas as novas gravam o mesmo valor nas duas.
@@ -183,7 +205,8 @@ export async function updateCampaign(id: string, input: UpdateCampaignInput) {
     delayMaxSec: input.delaySec,
   }
 
-  if (processed > 0) {
+  // Campanha de seleção individual editada sem nova seleção: a lista de destinatários continua a mesma.
+  if (processed > 0 || (campaign.selecionados && !input.prospectIds?.length)) {
     await prisma.campaign.update({ where: { id }, data: common })
   } else {
     const { nicho, prospects } = await selectRecipients(input)
@@ -194,11 +217,12 @@ export async function updateCampaign(id: string, input: UpdateCampaignInput) {
         data: {
           ...common,
           targetStatus: input.targetStatus,
+          selecionados: !!input.prospectIds?.length,
           nichoId: nicho?.id ?? null,
           nichoNome: nicho?.nome ?? null,
-          estado: input.estado ?? null,
-          cidade: input.cidade ?? null,
-          limite: input.limite > 0 ? input.limite : null,
+          estado: input.prospectIds?.length ? null : input.estado ?? null,
+          cidade: input.prospectIds?.length ? null : input.cidade ?? null,
+          limite: !input.prospectIds?.length && input.limite > 0 ? input.limite : null,
           publico: input.publico,
           recipients: { create: prospects.map(toRecipientRow) },
         },
@@ -276,13 +300,15 @@ async function dispatchLoop(campaignId: string): Promise<void> {
       return
     }
 
+    // Dados atuais do lead: alimentam as variáveis da mensagem ({{nome}}, {{cidade}}...) e a checagem "só sem site".
+    const lead = recipient.prospectId
+      ? await prisma.prospect.findUnique({ where: { id: recipient.prospectId }, select: { arenaName: true, contactName: true, city: true, state: true, status: true, websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true } })
+      : null
+
     // Campanha "só sem site": a classificação pode ter perdido a validade DEPOIS da inclusão (evidência vencida, candidato novo,
     // reinvestigação em andamento). Reavalia no momento do envio; quem perdeu a elegibilidade é ignorado COM motivo registrado,
     // sem apagar o destinatário (histórico da campanha preservado).
     if (campaign.publico === 'sem_site') {
-      const lead = recipient.prospectId
-        ? await prisma.prospect.findUnique({ where: { id: recipient.prospectId }, select: { websiteStatus: true, websiteConfidence: true, websiteOutcome: true, websiteValidUntil: true, classifierVersion: true, websiteCoverage: true, investigationState: true } })
-        : null
       const verdict = lead ? noWebsiteEligibility(lead) : { eligible: false, reasons: ['LEAD_REMOVED'] as string[] }
       if (!verdict.eligible) {
         await prisma.campaignRecipient.update({ where: { id: recipient.id }, data: { status: 'SKIPPED', skipReason: `ELEGIBILIDADE_PERDIDA: ${verdict.reasons.join(',')}`.slice(0, 300) } })
@@ -291,7 +317,13 @@ async function dispatchLoop(campaignId: string): Promise<void> {
     }
 
     const messages: string[] = JSON.parse(campaign.messages)
-    const message = messages[Math.floor(Math.random() * messages.length)]
+    const template = messages[Math.floor(Math.random() * messages.length)]
+    const message = renderCampaignMessage(template, {
+      nome: lead?.arenaName ?? recipient.name,
+      contato: lead?.contactName,
+      cidade: lead?.city,
+      estado: lead?.state,
+    })
 
     const baileys = await import('./baileys.service')
     const result = await baileys.sendMessage(CAMPAIGN_WA_KEY, recipient.phone, message)
@@ -308,10 +340,12 @@ async function dispatchLoop(campaignId: string): Promise<void> {
 
     // Só avança se o lead ainda está no status que a campanha mirava — não
     // sobrescreve uma mudança manual feita depois da criação da campanha.
-    const next = NEXT_CONTATO[campaign.targetStatus]
-    if (result.ok && next && recipient.prospectId) {
+    // Seleção individual: cada lead avança a partir do status em que ele está (os escolhidos podem estar em status diferentes).
+    const fromStatus = campaign.selecionados ? lead?.status : campaign.targetStatus
+    const next = fromStatus ? NEXT_CONTATO[fromStatus] : undefined
+    if (result.ok && next && recipient.prospectId && fromStatus) {
       await prisma.prospect.updateMany({
-        where: { id: recipient.prospectId, status: campaign.targetStatus },
+        where: { id: recipient.prospectId, status: fromStatus },
         data: { status: next },
       })
     }
