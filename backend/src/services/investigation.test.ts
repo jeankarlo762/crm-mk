@@ -111,9 +111,9 @@ describe('cache, retomada e limites', () => {
 
   it('retoma sem repetir etapas aproveitáveis: 2ª execução com as evidências da 1ª só faz o que faltou', async () => {
     let n = 0
-    const t = setup({ search: async () => { n++; if (n === 2) return { status: 'BLOCKED', block: { code: 'WINDOW_D', detail: 'TAVILY sem orçamento (D: 1/1)', retryAt: new Date(Date.now() + 3600_000) } }; return { status: 'OK', data: [], fromCache: false, collectedAt: new Date(), outcome: 'NEGATIVE' } } })
+    const t = setup({ search: async () => { n++; if (n === 2) return { status: 'BLOCKED', block: { code: 'WINDOW_M', detail: 'TAVILY sem orçamento (M: 1/1)', retryAt: new Date(Date.now() + 3600_000) } }; return { status: 'OK', data: [], fromCache: false, collectedAt: new Date(), outcome: 'NEGATIVE' } } })
     const first = await t.run()
-    expect(first.blocked.map((b) => b.code)).toEqual(['WINDOW_D'])
+    expect(first.blocked.map((b) => b.code)).toEqual(['WINDOW_M'])
     expect(first.resolution.decision.status).toBe('UNKNOWN') // cota esgotada ≠ sem site
     expect(first.exhausted).toBe(false)
     const t2 = setup()
@@ -172,10 +172,10 @@ describe('andamento (separado da decisão)', () => {
     expect(progressFrom(run({ outcome: 'FINAL', status: 'PROBABLY_NO_WEBSITE' }), 3, NOW)).toMatchObject({ state: 'DONE', nextAction: null, nextRunAt: null, attempts: 0 })
   })
   it('cota esgotada → WAITING_QUOTA acordando no fim da janela, com o motivo (≠ revisão manual)', () => {
-    const p = progressFrom(run({ blocked: [b('WINDOW_D', { retryAt: new Date('2026-10-06T00:00:00Z') })] }), 0, NOW)
+    const p = progressFrom(run({ blocked: [b('WINDOW_M', { retryAt: new Date('2026-10-06T00:00:00Z') })] }), 0, NOW)
     expect(p).toMatchObject({ state: 'WAITING_QUOTA', attempts: 0 })
     expect(p.nextRunAt?.toISOString()).toBe('2026-10-06T00:00:00.000Z')
-    expect(p.waitReason).toContain('WINDOW_D')
+    expect(p.waitReason).toContain('WINDOW_M')
   })
   it('erro técnico/rate limit → WAITING_RETRY com backoff exponencial e tentativas; esgotadas → MANUAL_REVIEW', () => {
     const rand = () => 0.5 // jitter neutro (1.0x)

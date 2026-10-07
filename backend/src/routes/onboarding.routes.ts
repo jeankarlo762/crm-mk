@@ -43,7 +43,8 @@ export async function onboardingRoutes(app: FastifyInstance) {
 
   app.post('/onboarding/:id/briefings', async (request, reply) => {
     const { id } = idParam.parse(request.params)
-    const { type } = sendBriefingSchema.parse(request.body)
+    const { type, resend } = sendBriefingSchema.parse(request.body)
+    if (resend) return reply.status(201).send(await onboarding.resendBriefing(id, type, request.user.id))
     return reply.status(201).send(await briefing.sendBriefing(id, type, request.user.id))
   })
 

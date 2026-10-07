@@ -86,7 +86,7 @@ export async function getBusinessDiscovery(rawUsername: string): Promise<Busines
   }
 }
 
-// Consulta com cache persistente (por @), dedupe e reserva atômica (hora/dia). Conta inexistente/pessoal → found:false (NEGATIVE).
+// Consulta com cache persistente (por @), dedupe e reserva atômica (hora). Conta inexistente/pessoal → found:false (NEGATIVE).
 export async function getBusinessDiscoveryGuarded(rawUsername: string, opts: { run?: QuotaRun; refresh?: boolean } = {}): Promise<GuardedResult<{ found: boolean; data: BusinessDiscoveryResult | null }>> {
   const username = normalizeUsername(rawUsername)
   return guardedCall<{ found: boolean; data: BusinessDiscoveryResult | null }>({

@@ -276,7 +276,7 @@ export async function getQuota() {
   return { usadas: agg._sum.numChamadas ?? 0, limite: env.GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET ?? null }
 }
 
-// Consumo das APIs externas (hoje/mês/hora) contra o orçamento interno + chamadas poupadas por cache/short-circuit/cota.
+// Consumo das APIs externas (mês/hora) contra o orçamento interno + chamadas poupadas por cache/short-circuit/cota.
 export async function getConsumo() {
   return { ...(await getUsage()), integracoes: await listProviderStates() }
 }

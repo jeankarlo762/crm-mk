@@ -34,7 +34,9 @@ export function errorHandler(error: FastifyError | Error, request: FastifyReques
   }
 
   if (codes[statusCode]) {
-    reply.status(statusCode).send({ error: true, message: error.message, code: codes[statusCode] })
+    // `errors` (lista por campo, ex.: validação do briefing) é repassado ao corpo quando o erro o traz.
+    const errors = (error as { errors?: unknown }).errors
+    reply.status(statusCode).send({ error: true, message: error.message, code: codes[statusCode], ...(errors !== undefined && { errors }) })
     return
   }
 

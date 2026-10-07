@@ -1,6 +1,6 @@
 // Componentes simples e autocontidos da página pública (tema claro fixo,
 // independente do tema escuro do CRM).
-import { ButtonHTMLAttributes, InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { ReactNode, ButtonHTMLAttributes, InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { Loader2 } from 'lucide-react'
 
 const CONTROL =
@@ -9,12 +9,20 @@ const CONTROL =
 
 function join(...c: (string | undefined | false)[]) { return c.filter(Boolean).join(' ') }
 
+export function ErrorText({ children }: { children: ReactNode }) {
+  return <p role="alert" data-field-error="true" className="text-xs text-red-600">{children}</p>
+}
+
+export function WarnText({ children }: { children: ReactNode }) {
+  return <p className="text-xs text-amber-700">{children}</p>
+}
+
 export function Input({ label, error, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label?: string; error?: string }) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
       {label && <label className="text-sm font-medium text-gray-700">{label}</label>}
-      <input className={join(CONTROL, error && 'border-red-500', className)} {...props} />
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      <input className={join(CONTROL, error && 'border-red-500', className)} aria-invalid={error ? true : undefined} {...props} />
+      {error && <ErrorText>{error}</ErrorText>}
     </div>
   )
 }
@@ -28,15 +36,16 @@ export function Textarea({ label, className, ...props }: TextareaHTMLAttributes<
   )
 }
 
-export function Select({ label, options, placeholder, className, ...props }:
-  SelectHTMLAttributes<HTMLSelectElement> & { label?: string; options: { value: string; label: string }[]; placeholder?: string }) {
+export function Select({ label, options, placeholder, className, error, ...props }:
+  SelectHTMLAttributes<HTMLSelectElement> & { label?: string; error?: string; options: { value: string; label: string }[]; placeholder?: string }) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
       {label && <label className="text-sm font-medium text-gray-700">{label}</label>}
-      <select className={join(CONTROL, className)} {...props}>
+      <select className={join(CONTROL, error && 'border-red-500', className)} aria-invalid={error ? true : undefined} {...props}>
         {placeholder && <option value="" disabled>{placeholder}</option>}
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
+      {error && <ErrorText>{error}</ErrorText>}
     </div>
   )
 }

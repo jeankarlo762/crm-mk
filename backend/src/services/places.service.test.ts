@@ -127,7 +127,7 @@ describe('searchPlaces: orçamento e SKU', () => {
   })
 
   it('retry sem orçamento: a 2ª tentativa NÃO chama o Google', async () => {
-    mocks.reserve.mockResolvedValueOnce({ ok: true }).mockResolvedValue({ ok: false, code: 'WINDOW_D', detail: 'sem orçamento', retryAt: null })
+    mocks.reserve.mockResolvedValueOnce({ ok: true }).mockResolvedValue({ ok: false, code: 'WINDOW_H', detail: 'sem orçamento', retryAt: null })
     let n = 0
     vi.stubGlobal('fetch', async () => { n++; return new Response('x', { status: 503 }) })
     await expect(searchPlaces('Arena', 'Tubarão - SC', { stats: newSearchStats() })).rejects.toMatchObject({ statusCode: 429 })

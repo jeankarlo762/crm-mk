@@ -7,7 +7,7 @@ vi.mock('../config/database', () => ({ prisma: {} }))
 import { env } from '../config/env'
 import { reconcileQuotaConfig, remainingBudget, reserve, setQuotaStore, MemoryQuotaStore, QuotaRun, getUsage, configBlock, currentBlock, _resetQuotaForTests, type QuotaStore } from './api-quota.service'
 
-const KEYS = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'META'].flatMap((p) => ['HOURLY', 'DAILY', 'MONTHLY'].map((w) => `${p}_${w}_BUDGET`))
+const KEYS = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'META'].flatMap((p) => ['HOURLY', 'MONTHLY'].map((w) => `${p}_${w}_BUDGET`))
 function budgets(b: Record<string, number>, safety = 0) {
   for (const k of KEYS) (env as Record<string, unknown>)[k] = undefined
   Object.assign(env, b, { API_QUOTA_SAFETY_PERCENT: safety, GOOGLE_TEXT_SEARCH_PRO_EXTERNAL_RESERVED: 0, TAVILY_EXTERNAL_RESERVED: 0, API_OPERATION_BUDGETS: undefined, API_QUOTA_ALLOW_ABOVE_DOCUMENTED_CAP: 'false' })
@@ -26,11 +26,21 @@ describe('api-quota: configuração obrigatória', () => {
     }
   })
 
-  it('Meta exige hora E dia; só um deles não basta', async () => {
+  it('Meta exige apenas o limite por hora; só o mensal (opcional) não basta', async () => {
+    budgets({ META_MONTHLY_BUDGET: 100 })
+    const r = await reserve('META', T)
+    expect(r.ok).toBe(false)
+    if (!r.ok) { expect(r.code).toBe('NOT_CONFIGURED'); expect(r.detail).toContain('META_HOURLY_BUDGET'); expect(r.detail).not.toContain('DAILY') }
     budgets({ META_HOURLY_BUDGET: 10 })
-    expect((await reserve('META', T)).ok).toBe(false)
-    budgets({ META_HOURLY_BUDGET: 10, META_DAILY_BUDGET: 50 })
     expect((await reserve('META', T)).ok).toBe(true)
+  })
+
+  it('API_OPERATION_BUDGETS com janela diária (D) é inválido: a janela diária não existe mais', async () => {
+    budgets({ TAVILY_MONTHLY_BUDGET: 100 })
+    ;(env as Record<string, unknown>).API_OPERATION_BUDGETS = JSON.stringify({ 'TAVILY:SEARCH_BASIC': { D: 2 } })
+    const r = await reserve('TAVILY', T)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.code).toBe('INVALID_CONFIG')
   })
 
   it('orçamento acima da franquia gratuita documentada bloqueia; só libera com a flag explícita', async () => {
@@ -59,7 +69,7 @@ describe('api-quota: configuração obrigatória', () => {
   })
 })
 
-describe('api-quota: reserva atômica e fronteiras H/D/M', () => {
+describe('api-quota: reserva atômica e fronteiras H/M', () => {
   let store: MemoryQuotaStore
   beforeEach(() => { _resetQuotaForTests(); store = new MemoryQuotaStore(); setQuotaStore(store); pause.current = null; vi.useFakeTimers() })
   afterEach(() => vi.useRealTimers())
@@ -80,36 +90,40 @@ describe('api-quota: reserva atômica e fronteiras H/D/M', () => {
   })
 
   it('workers concorrentes (30 ao mesmo tempo) nunca passam do teto', async () => {
-    budgets({ TAVILY_MONTHLY_BUDGET: 100, TAVILY_DAILY_BUDGET: 10 })
+    budgets({ TAVILY_MONTHLY_BUDGET: 10 })
     const rs = await Promise.all(Array.from({ length: 30 }, () => reserve('TAVILY', T)))
     expect(rs.filter((r) => r.ok)).toHaveLength(10)
   })
 
-  it('hora: bloqueia no teto, informa quando volta e destrava exatamente na virada da hora (dia segue contando)', async () => {
-    budgets({ META_HOURLY_BUDGET: 3, META_DAILY_BUDGET: 5 })
+  it('Meta só com HOURLY opera: bloqueia ao passar do teto horário, informa quando volta e destrava na virada da hora', async () => {
+    budgets({ META_HOURLY_BUDGET: 3 }) // sem mensal e sem diário: a hora é a única janela
     vi.setSystemTime(new Date('2026-10-05T10:59:59.000Z'))
     for (let i = 0; i < 3; i++) expect((await reserve('META', T)).ok).toBe(true)
     const blocked = await reserve('META', T)
     expect(blocked.ok).toBe(false)
     if (!blocked.ok) { expect(blocked.code).toBe('WINDOW_H'); expect(blocked.retryAt?.toISOString()).toBe('2026-10-05T11:00:00.000Z') }
     vi.setSystemTime(new Date('2026-10-05T11:00:00.000Z'))
-    expect((await reserve('META', T)).ok).toBe(true)
-    expect((await reserve('META', T)).ok).toBe(true) // 5º do dia
-    const day = await reserve('META', T)
-    expect(day.ok).toBe(false)
-    if (!day.ok) { expect(day.code).toBe('WINDOW_D'); expect(day.retryAt?.toISOString()).toBe('2026-10-06T00:00:00.000Z') }
-  })
-
-  it('dia: virada da meia-noite UTC zera o dia; a hora também é nova', async () => {
-    budgets({ META_HOURLY_BUDGET: 2, META_DAILY_BUDGET: 2 })
-    vi.setSystemTime(new Date('2026-10-05T23:59:59.000Z'))
-    await reserve('META', T); await reserve('META', T)
+    for (let i = 0; i < 3; i++) expect((await reserve('META', T)).ok).toBe(true) // a tentativa negada não consumiu; sem teto diário
     expect((await reserve('META', T)).ok).toBe(false)
-    vi.setSystemTime(new Date('2026-10-06T00:00:00.000Z'))
-    expect((await reserve('META', T)).ok).toBe(true)
+    const u = await getUsage()
+    expect(Object.keys(u.usage.META.janelas)).toEqual(['H', 'M'])
+    expect(u.usage.META.janelas.H).toMatchObject({ usado: 3, orcamento: 3 })
+    expect(u.usage.META.janelas.M.orcamento).toBeNull()
   })
 
-  it('mês: o teto mensal vale mesmo com dia livre; reabre no 1º dia do mês seguinte', async () => {
+  it('TAVILY_DAILY_BUDGET no ambiente não tem efeito (a janela diária não existe mais)', async () => {
+    budgets({ TAVILY_MONTHLY_BUDGET: 100 })
+    ;(env as Record<string, unknown>).TAVILY_DAILY_BUDGET = 1
+    try {
+      for (let i = 0; i < 5; i++) expect((await reserve('TAVILY', T)).ok).toBe(true)
+      const u = await getUsage()
+      expect(Object.keys(u.usage.TAVILY.janelas)).toEqual(['H', 'M'])
+      expect(u.usage.TAVILY.janelas.M.usado).toBe(5)
+      expect(configBlock('TAVILY')).toBeNull()
+    } finally { delete (env as Record<string, unknown>).TAVILY_DAILY_BUDGET }
+  })
+
+  it('mês: reabre no 1º dia do mês seguinte e informa quando', async () => {
     budgets({ TAVILY_MONTHLY_BUDGET: 2 })
     vi.setSystemTime(new Date('2026-10-31T23:59:59.000Z'))
     expect((await reserve('TAVILY', T)).ok).toBe(true)
@@ -122,25 +136,25 @@ describe('api-quota: reserva atômica e fronteiras H/D/M', () => {
   })
 
   it('bloqueio por UMA janela não consome as outras (checa tudo, depois contabiliza)', async () => {
-    budgets({ TAVILY_MONTHLY_BUDGET: 100, TAVILY_DAILY_BUDGET: 1 })
+    budgets({ TAVILY_MONTHLY_BUDGET: 100, TAVILY_HOURLY_BUDGET: 1 })
     vi.setSystemTime(new Date('2026-10-05T10:00:00.000Z'))
     await reserve('TAVILY', T)
-    await reserve('TAVILY', T) // bloqueada pelo dia
+    await reserve('TAVILY', T) // bloqueada pela hora
     const u = await getUsage()
-    expect(u.usage.TAVILY.janelas.D.usado).toBe(1)
+    expect(u.usage.TAVILY.janelas.H.usado).toBe(1)
     expect(u.usage.TAVILY.janelas.M.usado).toBe(1) // o mês NÃO foi incrementado pela tentativa negada
   })
 
   it('limite por execução: a execução para no teto sem gastar o orçamento do banco, e devolve só o slot da execução se o banco negar', async () => {
-    budgets({ TAVILY_MONTHLY_BUDGET: 100, TAVILY_DAILY_BUDGET: 2 })
+    budgets({ TAVILY_MONTHLY_BUDGET: 100, TAVILY_HOURLY_BUDGET: 2 })
     const run = new QuotaRun('t', { TAVILY: 3 })
     expect((await reserve('TAVILY', { ...T, run })).ok).toBe(true)
     expect((await reserve('TAVILY', { ...T, run })).ok).toBe(true)
-    expect((await reserve('TAVILY', { ...T, run })).ok).toBe(false) // banco nega (dia=2): slot da execução volta
+    expect((await reserve('TAVILY', { ...T, run })).ok).toBe(false) // banco nega (hora=2): slot da execução volta
     expect(run.usedOf('TAVILY')).toBe(2)
     const run2 = new QuotaRun('t2', { TAVILY: 1 })
     const outro = await reserve('TAVILY', { ...T, run: run2 })
-    expect(outro.ok).toBe(false) // dia já está no teto
+    expect(outro.ok).toBe(false) // hora já está no teto
     budgets({ TAVILY_MONTHLY_BUDGET: 100 })
     const run3 = new QuotaRun('t3', { TAVILY: 1 })
     expect((await reserve('TAVILY', { ...T, run: run3 })).ok).toBe(true)
@@ -151,7 +165,7 @@ describe('api-quota: reserva atômica e fronteiras H/D/M', () => {
 
   it('teto por operação: SEARCH_BASIC limitado sem afetar outra operação do mesmo provedor', async () => {
     budgets({ TAVILY_MONTHLY_BUDGET: 100 })
-    ;(env as Record<string, unknown>).API_OPERATION_BUDGETS = JSON.stringify({ 'TAVILY:SEARCH_BASIC': { D: 2 } })
+    ;(env as Record<string, unknown>).API_OPERATION_BUDGETS = JSON.stringify({ 'TAVILY:SEARCH_BASIC': { H: 2 } })
     expect((await reserve('TAVILY', T)).ok).toBe(true)
     expect((await reserve('TAVILY', T)).ok).toBe(true)
     const r = await reserve('TAVILY', T)
@@ -213,8 +227,8 @@ describe('api-quota: ciclo de reset configurado por provedor (nada presumido)', 
     r = await reserve('TAVILY', T); expect(r.ok).toBe(false)
     cycle('TAVILY', 'ANCHOR_DAY:31'); r = await reserve('TAVILY', T); expect(r.ok).toBe(false) // só 1-28
     cycle('TAVILY', 'FIXED', 'Marte/Olympus'); r = await reserve('TAVILY', T); expect(r.ok).toBe(false)
-    budgets({ META_HOURLY_BUDGET: 5, META_DAILY_BUDGET: 50 }); cycle('META', 'ANCHOR_DAY:5')
-    r = await reserve('META', { operation: 'BUSINESS_DISCOVERY' }); expect(r.ok).toBe(false) // âncora mensal não existe para hora/dia
+    budgets({ META_HOURLY_BUDGET: 5 }); cycle('META', 'ANCHOR_DAY:5')
+    r = await reserve('META', { operation: 'BUSINESS_DISCOVERY' }); expect(r.ok).toBe(false) // âncora mensal não existe para a hora
   })
 
   it('FIXED com fuso: o mês vira à meia-noite LOCAL (America/Sao_Paulo = 03:00Z), não à meia-noite UTC', async () => {
@@ -251,7 +265,7 @@ describe('api-quota: ciclo de reset configurado por provedor (nada presumido)', 
   })
 
   it('ROLLING por hora (Meta): 60 minutos móveis, não a hora cheia', async () => {
-    budgets({ META_HOURLY_BUDGET: 2, META_DAILY_BUDGET: 100 }); cycle('META', 'ROLLING')
+    budgets({ META_HOURLY_BUDGET: 2 }); cycle('META', 'ROLLING')
     const m = { operation: 'BUSINESS_DISCOVERY' }
     at('2026-10-01T10:00:30Z'); expect((await reserve('META', m)).ok).toBe(true); expect((await reserve('META', m)).ok).toBe(true)
     at('2026-10-01T10:59:59Z'); expect((await reserve('META', m)).ok).toBe(false) // virou a hora cheia? não: ainda dentro dos 60 min
@@ -259,10 +273,10 @@ describe('api-quota: ciclo de reset configurado por provedor (nada presumido)', 
   })
 
   it('30 reservas simultâneas em limite móvel: exatamente o teto passa (soma de baldes sob concorrência)', async () => {
-    budgets({ TAVILY_MONTHLY_BUDGET: 5, TAVILY_DAILY_BUDGET: 4 }); cycle('TAVILY', 'ROLLING')
+    budgets({ TAVILY_MONTHLY_BUDGET: 5, TAVILY_HOURLY_BUDGET: 4 }); cycle('TAVILY', 'ROLLING')
     at('2026-10-10T10:00:00Z')
     const rs = await Promise.all(Array.from({ length: 30 }, () => reserve('TAVILY', T)))
-    expect(rs.filter((r) => r.ok)).toHaveLength(4) // a janela de 24h (4) é a mais apertada
+    expect(rs.filter((r) => r.ok)).toHaveLength(4) // a janela de 60 min (4) é a mais apertada
   })
 
   it('projeto compartilhado exige consumo externo explícito; informado, é descontado do mensal', async () => {
@@ -369,14 +383,14 @@ describe('api-quota: mudança de ciclo NÃO zera o consumo (CONFIG_CHANGED até 
     expect(rs.filter((x) => x.ok)).toHaveLength(1)
   })
 
-  it('Meta (hora+dia): mudança de ciclo exige as DUAS janelas na reconciliação', async () => {
-    budgets({ META_HOURLY_BUDGET: 5, META_DAILY_BUDGET: 50 })
+  it('Meta (só hora): mudança de ciclo exige o consumo da janela horária na reconciliação', async () => {
+    budgets({ META_HOURLY_BUDGET: 5 })
     const m = { operation: 'BUSINESS_DISCOVERY' }
     expect((await reserve('META', m)).ok).toBe(true)
     cycle('META', 'ROLLING')
     expect((await reserve('META', m)).ok).toBe(false)
-    await expect(reconcileQuotaConfig('META', { H: 1 }, 'x')).rejects.toThrow(/D/)
-    await reconcileQuotaConfig('META', { H: 1, D: 1 }, 'x')
+    await expect(reconcileQuotaConfig('META', {}, 'x')).rejects.toThrow(/cada janela obrigatória \(H\)/)
+    await reconcileQuotaConfig('META', { H: 1 }, 'x')
     expect((await reserve('META', m)).ok).toBe(true)
   })
 })

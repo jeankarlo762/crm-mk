@@ -2,7 +2,7 @@
 // CONFIG_CHANGED até isto). Nada é presumido: informe o consumo do ciclo ATUAL de cada janela obrigatória, conferido no
 // console do provedor, e uma nota (quem/onde/quando). O contador nunca diminui; o ciclo anterior fica em ApiQuotaConfig.history.
 //   tsx prisma/reconcile-quota.ts --provider TAVILY --used M=700 --note "Maria, console Tavily, 2026-10-10"
-//   tsx prisma/reconcile-quota.ts --provider META --used H=12 --used D=140 --note "..."
+//   tsx prisma/reconcile-quota.ts --provider META --used H=12 --note "..."
 import 'dotenv/config'
 import { reconcileQuotaConfig, PROVIDERS, type Provider, type Window } from '../src/services/api-quota.service'
 import { prisma } from '../src/config/database'

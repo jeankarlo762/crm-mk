@@ -6,10 +6,10 @@ import { getConsumo, retomarIntegracao, type Consumo } from '../../../api/lead.a
 import { useClickOutside } from './shared'
 
 const NOME: Record<string, string> = { GOOGLE_TEXT_SEARCH_PRO: 'Google Text Search Pro', GOOGLE_PLACE_DETAILS_ENTERPRISE: 'Google Place Details Enterprise', TAVILY: 'Tavily', META: 'Instagram (Meta)' }
-const JANELA: Record<string, string> = { H: 'hora', D: 'dia', M: 'mês' }
+const JANELA: Record<string, string> = { H: 'hora', M: 'mês' }
 const BLOQUEIO: Record<string, string> = {
   NOT_CONFIGURED: 'Orçamento não configurado', ABOVE_DOCUMENTED_CAP: 'Orçamento acima da franquia gratuita', INVALID_CONFIG: 'Configuração inválida', PROVIDER_PAUSED: 'Pausado (credencial inválida)',
-  WINDOW_H: 'Sem saldo nesta hora', WINDOW_D: 'Sem saldo hoje', WINDOW_M: 'Sem saldo neste mês', OPERATION_LIMIT: 'Teto da operação atingido', RUN_LIMIT: 'Teto desta execução atingido', STORE_ERROR: 'Contador indisponível (bloqueado por segurança)', CONFIG_CHANGED: 'Ciclo de cota alterado: reconciliar consumo',
+  WINDOW_H: 'Sem saldo nesta hora', WINDOW_M: 'Sem saldo neste mês', OPERATION_LIMIT: 'Teto da operação atingido', RUN_LIMIT: 'Teto desta execução atingido', STORE_ERROR: 'Contador indisponível (bloqueado por segurança)', CONFIG_CHANGED: 'Ciclo de cota alterado: reconciliar consumo',
 }
 
 // Consumo local das APIs externas (orçamento INTERNO, não o limite do provedor) e bloqueios, com o motivo.
@@ -48,7 +48,7 @@ export function ConsumoPanel() {
                   <span className="text-sm font-semibold text-fg min-w-0">{NOME[k]}</span>
                   {p.bloqueio ? <span className="shrink-0 text-[11px] font-medium rounded-full px-2 py-0.5 bg-tone-amber-solid/15 text-tone-amber-fg">{BLOQUEIO[p.bloqueio.code] ?? p.bloqueio.code}</span> : <span className="shrink-0 text-[11px] font-medium rounded-full px-2 py-0.5 bg-tone-green-solid/15 text-tone-green-fg">Ativo</span>}
                 </div>
-                {(['H', 'D', 'M'] as const).filter((w) => p.janelas[w].orcamento != null).map((w) => (
+                {(['H', 'M'] as const).filter((w) => p.janelas[w].orcamento != null).map((w) => (
                   <p key={w} className="text-xs text-fg-muted tabular-nums">Por {JANELA[w]}: {p.janelas[w].usado} de {p.janelas[w].efetivo} (saldo {p.janelas[w].saldo}){p.janelas[w].proximoReset ? ` · próximo reset ${new Date(p.janelas[w].proximoReset as string).toLocaleString('pt-BR')}` : ''}</p>
                 ))}
                 {p.capGratuitoDocumentado && <p className="text-[11px] text-fg-muted">Franquia gratuita documentada: {p.capGratuitoDocumentado}/mês</p>}

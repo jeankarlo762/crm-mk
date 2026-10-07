@@ -80,6 +80,16 @@ export async function moveStage(customerId: string, stage: OnboardingStage, user
   return updated
 }
 
+/** Gera um novo link do briefing (com as respostas anteriores preenchidas). Se a configuração falhou, o card volta a aguardar o cliente. */
+export async function resendBriefing(customerId: string, type: 'CADASTRO' | 'CONFIGURACAO', userId: string) {
+  const req = await briefing.sendBriefing(customerId, type, userId, true)
+  if (type === 'CONFIGURACAO') {
+    const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { onboardingStage: true } })
+    if (c?.onboardingStage === 'CONFIGURACAO') await setStage(customerId, 'BRIEFING_CONFIG', { provisionError: null })
+  }
+  return req
+}
+
 export async function scheduleDelivery(customerId: string, at: Date, meetLink: string | null) {
   const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })
   if (!c) throw httpError(404, 'Cliente não encontrado')

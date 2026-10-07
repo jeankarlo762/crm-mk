@@ -2,7 +2,7 @@
 // configuráveis — NÃO são os limites reais do provedor (esses o provedor aplica; aqui só travamos antes).
 //
 // Garantias:
-//  - reserva ATÔMICA no banco compartilhado (ApiUsage): hora, dia, mês (e operação) são checados e incrementados na
+//  - reserva ATÔMICA no banco compartilhado (ApiUsage): hora, mês (e operação) são checados e incrementados na
 //    mesma transação com SELECT ... FOR UPDATE; workers/instâncias concorrentes não passam do teto;
 //  - toda tentativa externa (inclusive retry) reserva; NÃO existe devolução: após erro não há garantia de que o provedor
 //    não contabilizou a chamada;
@@ -22,14 +22,14 @@ import type { SourceState } from './website-types'
 
 export type { SourceState }
 export type Provider = 'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'META'
-export type Window = 'H' | 'D' | 'M'
+export type Window = 'H' | 'M'
 export const PROVIDERS: Provider[] = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'META']
 // Credencial/pausa por autenticação: as duas operações do Google usam a MESMA chave, então pausam juntas.
 export const pauseKeyOf = (p: Provider): string => (p.startsWith('GOOGLE_') ? 'GOOGLE_PLACES' : p)
-export const WINDOWS: Window[] = ['H', 'D', 'M']
+export const WINDOWS: Window[] = ['H', 'M']
 
-// Janelas sem as quais o provedor não opera. Google/Tavily: franquia mensal; Meta: limite por hora e por dia.
-export const REQUIRED_WINDOWS: Record<Provider, Window[]> = { GOOGLE_TEXT_SEARCH_PRO: ['M'], GOOGLE_PLACE_DETAILS_ENTERPRISE: ['M'], TAVILY: ['M'], META: ['H', 'D'] }
+// Janelas sem as quais o provedor não opera. Google/Tavily: franquia mensal; Meta: limite por hora.
+export const REQUIRED_WINDOWS: Record<Provider, Window[]> = { GOOGLE_TEXT_SEARCH_PRO: ['M'], GOOGLE_PLACE_DETAILS_ENTERPRISE: ['M'], TAVILY: ['M'], META: ['H'] }
 
 // Operação (SKU/endpoint) realmente usada. Google: descoberta só com campos Pro; telefone/website/nota/avaliações só no Details Enterprise.
 export const OPERATIONS = {
@@ -55,8 +55,8 @@ export const LIMITATIONS = [
 
 type Budgets = Partial<Record<Window, number>>
 const GOOGLE_ENV = {
-  GOOGLE_TEXT_SEARCH_PRO: () => ({ b: { H: env.GOOGLE_TEXT_SEARCH_PRO_HOURLY_BUDGET, D: env.GOOGLE_TEXT_SEARCH_PRO_DAILY_BUDGET, M: env.GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET }, ext: env.GOOGLE_TEXT_SEARCH_PRO_EXTERNAL_RESERVED, pn: env.GOOGLE_TEXT_SEARCH_PRO_PRIOR_USAGE, pu: env.GOOGLE_TEXT_SEARCH_PRO_PRIOR_USAGE_UNTIL }),
-  GOOGLE_PLACE_DETAILS_ENTERPRISE: () => ({ b: { H: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_HOURLY_BUDGET, D: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_DAILY_BUDGET, M: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_MONTHLY_BUDGET }, ext: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_EXTERNAL_RESERVED, pn: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_PRIOR_USAGE, pu: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_PRIOR_USAGE_UNTIL }),
+  GOOGLE_TEXT_SEARCH_PRO: () => ({ b: { H: env.GOOGLE_TEXT_SEARCH_PRO_HOURLY_BUDGET, M: env.GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET }, ext: env.GOOGLE_TEXT_SEARCH_PRO_EXTERNAL_RESERVED, pn: env.GOOGLE_TEXT_SEARCH_PRO_PRIOR_USAGE, pu: env.GOOGLE_TEXT_SEARCH_PRO_PRIOR_USAGE_UNTIL }),
+  GOOGLE_PLACE_DETAILS_ENTERPRISE: () => ({ b: { H: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_HOURLY_BUDGET, M: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_MONTHLY_BUDGET }, ext: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_EXTERNAL_RESERVED, pn: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_PRIOR_USAGE, pu: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_PRIOR_USAGE_UNTIL }),
 } as const
 const isGoogle = (p: Provider): p is keyof typeof GOOGLE_ENV => p in GOOGLE_ENV
 
@@ -64,8 +64,8 @@ export function budgetsOf(provider: Provider): Budgets {
   const e = env
   if (isGoogle(provider)) return GOOGLE_ENV[provider]().b
   const b = {
-    TAVILY: { H: e.TAVILY_HOURLY_BUDGET, D: e.TAVILY_DAILY_BUDGET, M: e.TAVILY_MONTHLY_BUDGET },
-    META: { H: e.META_HOURLY_BUDGET, D: e.META_DAILY_BUDGET, M: e.META_MONTHLY_BUDGET },
+    TAVILY: { H: e.TAVILY_HOURLY_BUDGET, M: e.TAVILY_MONTHLY_BUDGET },
+    META: { H: e.META_HOURLY_BUDGET, M: e.META_MONTHLY_BUDGET },
   }
   return b[provider]
 }
@@ -95,7 +95,7 @@ export function effectiveLimit(provider: Provider, w: Window, limit: number, now
 export function cycleOf(provider: Provider): { ok: true; value: CycleConfig } | { ok: false; error: string } {
   const [reset, tz] = isGoogle(provider) ? [env.GOOGLE_PLACES_QUOTA_RESET, env.GOOGLE_PLACES_QUOTA_TZ] : provider === 'TAVILY' ? [env.TAVILY_QUOTA_RESET, env.TAVILY_QUOTA_TZ] : [env.META_QUOTA_RESET, env.META_QUOTA_TZ]
   const c = parseCycle(reset, tz)
-  if (c.ok && provider === 'META' && c.value.mode === 'ANCHOR_DAY') return { ok: false, error: 'ANCHOR_DAY só vale para janela mensal; a Meta usa hora/dia (FIXED ou ROLLING)' }
+  if (c.ok && provider === 'META' && c.value.mode === 'ANCHOR_DAY') return { ok: false, error: 'ANCHOR_DAY só vale para janela mensal; a Meta usa hora (FIXED ou ROLLING)' }
   return c
 }
 
@@ -113,7 +113,7 @@ export function operationBudgets(): { ok: true; value: Record<string, Budgets> }
   }
 }
 
-export type BlockCode = 'NOT_CONFIGURED' | 'ABOVE_DOCUMENTED_CAP' | 'INVALID_CONFIG' | 'PROVIDER_PAUSED' | 'WINDOW_H' | 'WINDOW_D' | 'WINDOW_M' | 'OPERATION_LIMIT' | 'RUN_LIMIT' | 'STORE_ERROR' | 'CONFIG_CHANGED'
+export type BlockCode = 'NOT_CONFIGURED' | 'ABOVE_DOCUMENTED_CAP' | 'INVALID_CONFIG' | 'PROVIDER_PAUSED' | 'WINDOW_H' | 'WINDOW_M' | 'OPERATION_LIMIT' | 'RUN_LIMIT' | 'STORE_ERROR' | 'CONFIG_CHANGED'
 export interface Block { code: BlockCode; detail: string; retryAt: Date | null }
 export type ReserveResult = { ok: true } | ({ ok: false } & Block)
 
@@ -137,7 +137,7 @@ export function configBlock(provider: Provider): Block | null {
   const b = budgetsOf(provider)
   const missing = REQUIRED_WINDOWS[provider].filter((w) => b[w] == null)
   if (missing.length) {
-    return { code: 'NOT_CONFIGURED', detail: `${provider}: orçamento obrigatório ausente (${missing.map((w) => `${provider}_${{ H: 'HOURLY', D: 'DAILY', M: 'MONTHLY' }[w]}_BUDGET`).join(', ')}). Provedor bloqueado até configurar.`, retryAt: null }
+    return { code: 'NOT_CONFIGURED', detail: `${provider}: orçamento obrigatório ausente (${missing.map((w) => `${provider}_${{ H: 'HOURLY', M: 'MONTHLY' }[w]}_BUDGET`).join(', ')}). Provedor bloqueado até configurar.`, retryAt: null }
   }
   const cyc = cycleOf(provider)
   if (!cyc.ok) {

@@ -49,7 +49,7 @@ interface CardProps {
   onDragStart: (id: string) => void
   onDragEnd: () => void
   onMove: (card: OnboardingCard, stage: OnboardingStage) => void
-  onSendBriefing: (card: OnboardingCard, type: BriefingType) => void
+  onSendBriefing: (card: OnboardingCard, type: BriefingType, resend?: boolean) => void
   onProvision: (card: OnboardingCard) => void
   onShowLogins: (card: OnboardingCard) => void
   onSchedule: (card: OnboardingCard) => void
@@ -135,6 +135,16 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
               <Send size={14} /> Enviar briefing
             </Button>
           ))}
+        {(card.stage === 'CADASTRO' || card.stage === 'BRIEFING_CONFIG') && briefing && (
+          <Button size="sm" variant="secondary" onClick={() => a.onSendBriefing(card, briefingType, true)} loading={busy}>
+            <RefreshCw size={14} /> Reenviar briefing
+          </Button>
+        )}
+        {card.stage === 'CONFIGURACAO' && card.provisionError && (
+          <Button size="sm" variant="secondary" onClick={() => a.onSendBriefing(card, 'CONFIGURACAO', true)} loading={busy}>
+            <Send size={14} /> Reenviar briefing
+          </Button>
+        )}
         {card.stage === 'CONTRATO' && (
           <Link to="/contratos" className="inline-flex items-center gap-1.5 text-xs text-orange-600 hover:underline py-1">
             <FileText size={14} /> Abrir contratos <ExternalLink size={12} />
@@ -262,11 +272,11 @@ export default function SuporteClientesPage() {
     }
   }
 
-  async function onSendBriefing(card: OnboardingCard, type: BriefingType) {
+  async function onSendBriefing(card: OnboardingCard, type: BriefingType, resend = false) {
     setBusy(card.id, true)
     try {
-      const b = await sendBriefing(card.id, type)
-      await copyText(briefingLink(b.token), 'Briefing criado e link copiado')
+      const b = await sendBriefing(card.id, type, resend)
+      await copyText(briefingLink(b.token), resend ? 'Novo link copiado (respostas anteriores já preenchidas)' : 'Briefing criado e link copiado')
       await load(true)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Não foi possível enviar o briefing')

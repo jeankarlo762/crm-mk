@@ -233,7 +233,7 @@ export interface ConsumoJanela { usado: number; orcamento: number | null; efetiv
 export interface ConsumoProvedor {
   configurado: boolean
   bloqueio: { code: string; detail: string; retryAt: string | null } | null
-  janelas: Record<'H' | 'D' | 'M', ConsumoJanela>
+  janelas: Record<'H' | 'M', ConsumoJanela>
   capGratuitoDocumentado: number | null
   nota?: string
 }

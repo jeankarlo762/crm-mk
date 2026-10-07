@@ -1,19 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { CheckCircle, ClipboardList, Link2Off, WifiOff } from 'lucide-react'
-import toast, { Toaster } from 'react-hot-toast'
-import { getPublicBriefing, submitPublicBriefing, type PublicBriefing } from '../../api/onboarding.api'
-import { DynamicForm } from './DynamicForm'
+import { Toaster } from 'react-hot-toast'
+import { getPublicBriefing, type PublicBriefing } from '../../api/onboarding.api'
+import { Wizard } from './Wizard'
 import { Button } from './ui'
-import type { BriefingAnswers } from './types'
 
 type Phase = 'loading' | 'notFound' | 'error' | 'form' | 'submitted' | 'done'
-
-function errMsg(err: unknown): string | undefined {
-  return err && typeof err === 'object' && 'response' in err
-    ? (err as { response?: { data?: { message?: string } } }).response?.data?.message
-    : undefined
-}
 
 function Shell({ children }: { children: ReactNode }) {
   return (
@@ -41,7 +34,6 @@ export default function BriefingPublicPage() {
   const { token } = useParams<{ token: string }>()
   const [phase, setPhase] = useState<Phase>('loading')
   const [data, setData] = useState<PublicBriefing | null>(null)
-  const [submitting, setSubmitting] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
@@ -54,22 +46,6 @@ export default function BriefingPublicPage() {
       })
       .catch((err) => setPhase(err?.response?.status === 404 ? 'notFound' : 'error'))
   }, [token, retryKey])
-
-  async function handleSubmit(answers: BriefingAnswers) {
-    if (!token) return
-    setSubmitting(true)
-    try {
-      await submitPublicBriefing(token, answers as Record<string, unknown>)
-      setPhase('done')
-      window.scrollTo({ top: 0 })
-    } catch (err) {
-      const status = (err as { response?: { status?: number } })?.response?.status
-      if (status === 409) { setPhase('submitted'); return }
-      toast.error(errMsg(err) ?? 'Erro ao enviar as respostas. Tente novamente.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   if (phase === 'loading') {
     return (
@@ -110,9 +86,15 @@ export default function BriefingPublicPage() {
         <p className="text-sm text-white/80">{data.name}</p>
       </header>
 
-      <main className="max-w-xl mx-auto px-4 py-6">
-        <DynamicForm template={{ name: data.name, fields: data.fields }} submitting={submitting} onSubmit={handleSubmit} />
-      </main>
+      {token && (
+        <Wizard
+          key={`${token}-${retryKey}`}
+          token={token}
+          data={data}
+          onDone={() => { setPhase('done'); window.scrollTo({ top: 0 }) }}
+          onAlreadySubmitted={() => setPhase('submitted')}
+        />
+      )}
 
       <footer className="border-t border-gray-200 py-5 text-center">
         <p className="text-xs text-gray-400">Grupo MK</p>

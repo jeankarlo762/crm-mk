@@ -2,11 +2,11 @@
 // O que NÃO sabemos do provedor (fuso, dia de cobrança, se o limite é móvel) vem da configuração e deve ser conferido no
 // console do provedor; configuração ausente ou incompatível BLOQUEIA o provedor (ver api-quota.configBlock).
 //
-//  FIXED             hora: UTC; dia/mês: calendário no fuso configurado
+//  FIXED             hora: UTC; mês: calendário no fuso configurado
 //  ANCHOR_DAY:<n>    mês de cobrança que reinicia no dia n (1-28), 00:00 no fuso configurado (só janela mensal)
-//  ROLLING           limite móvel. Política conservadora: o consumo é somado em baldes finos (minuto/hora/dia UTC) dos
-//                    últimos 60 min / 24 h / 30 dias, e nada é liberado antes de o balde sair da soma.
-export type Window = 'H' | 'D' | 'M'
+//  ROLLING           limite móvel. Política conservadora: o consumo é somado em baldes finos (minuto/dia UTC) dos
+//                    últimos 60 min / 30 dias, e nada é liberado antes de o balde sair da soma.
+export type Window = 'H' | 'M'
 export type CycleMode = 'FIXED' | 'ANCHOR_DAY' | 'ROLLING'
 export interface CycleConfig { mode: CycleMode; anchorDay?: number; tz: string }
 
@@ -51,19 +51,15 @@ const iso = (d: Date) => d.toISOString()
 
 export function windowSpec(c: CycleConfig, w: Window, now: Date): WindowSpec {
   if (c.mode === 'ROLLING') {
-    const step = w === 'H' ? 60_000 : w === 'D' ? 3600_000 : 86_400_000
-    const count = w === 'H' ? 60 : w === 'D' ? 24 : 30
-    const slice = w === 'H' ? 16 : w === 'D' ? 13 : 10 // minuto | hora | dia (UTC)
+    const step = w === 'H' ? 60_000 : 86_400_000
+    const count = w === 'H' ? 60 : 30
+    const slice = w === 'H' ? 16 : 10 // minuto | dia (UTC)
     const cur = Math.floor(now.getTime() / step) * step
     const keys = Array.from({ length: count }, (_, i) => iso(new Date(cur - i * step)).slice(0, slice))
-    return { key: keys[0], checkKeys: keys, end: new Date(cur + step), cycle: `ROLLING(${count}×${w === 'H' ? 'min' : w === 'D' ? 'h' : 'dia'})` }
+    return { key: keys[0], checkKeys: keys, end: new Date(cur + step), cycle: `ROLLING(${count}×${w === 'H' ? 'min' : 'dia'})` }
   }
   if (w === 'H') return { key: iso(now).slice(0, 13), end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours() + 1)), cycle: 'FIXED(hora UTC)' }
   const p = zonedParts(now, c.tz)
-  if (w === 'D') {
-    const next = new Date(Date.UTC(p.y, p.m - 1, p.d + 1))
-    return { key: `${p.y}-${pad(p.m)}-${pad(p.d)}`, end: zonedMidnightUtc(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), c.tz), cycle: `FIXED(dia ${c.tz})` }
-  }
   if (c.mode === 'ANCHOR_DAY') {
     const a = c.anchorDay as number
     const startMonth = p.d >= a ? new Date(Date.UTC(p.y, p.m - 1, 1)) : new Date(Date.UTC(p.y, p.m - 2, 1))

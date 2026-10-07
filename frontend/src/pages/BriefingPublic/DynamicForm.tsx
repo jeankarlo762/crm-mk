@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react'
-import { Plus, Trash2, CheckCircle } from 'lucide-react'
-import toast from 'react-hot-toast'
-import { Button, Input, Select, Textarea } from './ui'
+import { Plus, Trash2 } from 'lucide-react'
+import { Button, ErrorText, Input, Select, Textarea, WarnText } from './ui'
+import { getWarnings, isEffectivelyRequired, normalizeCouponCode, timeRangeOk, type FieldIssues, type FormErrors } from './validation'
 import type { BriefingField } from '../../api/onboarding.api'
 import {
-  WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX, PUBLIC_SLUG_REGEX, formatPhone, formatCNPJ,
+  WEEKDAY_LABELS as WEEKDAY_SHORT, ROLE_LABELS, EMAIL_REGEX, COUPON_CODE_REGEX, formatPhone, formatCNPJ,
   BriefingAnswers, BriefingCourtItem, BriefingBusinessHourItem, BriefingPaymentFeeItem, BriefingBarProductItem,
   BriefingUserItem, BriefingTimePeriodItem, BriefingCouponItem, BriefingBusinessInfo, BriefingPaymentMethod,
 } from './types'
@@ -33,7 +32,7 @@ function defaultPaymentFees(): BriefingPaymentFeeItem[] {
   return PAYMENT_METHODS.map((method) => ({ method, feePercent: 0 }))
 }
 
-function buildInitialValues(template: BriefingFormTemplate): Record<string, unknown> {
+export function buildInitialValues(template: BriefingFormTemplate): Record<string, unknown> {
   const values: Record<string, unknown> = {}
   for (const field of template.fields) {
     switch (field.fieldType) {
@@ -71,11 +70,11 @@ function validUserRow(u: BriefingUserItem): boolean {
 }
 
 function validTimePeriodRow(p: BriefingTimePeriodItem): boolean {
-  return !!p.startTime && !!p.endTime && p.startTime < p.endTime
+  return timeRangeOk(p.startTime, p.endTime)
 }
 
 function validCouponRow(c: BriefingCouponItem): boolean {
-  return COUPON_CODE_REGEX.test(c.code?.trim() ?? '') && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
+  return COUPON_CODE_REGEX.test(normalizeCouponCode(c.code)) && Number(c.discountPercent) > 0 && Number(c.discountPercent) <= 100
 }
 
 // Checagem client-side leve — o dígito verificador do CNPJ e o formato do
@@ -91,49 +90,10 @@ function validBusinessInfo(b: BriefingBusinessInfo | undefined): boolean {
     && (b.document ?? '').replace(/\D/g, '').length === 14
 }
 
-function isRequiredFilled(field: BriefingField, value: unknown): boolean {
-  switch (field.fieldType) {
-    case 'TEXT':
-    case 'TEXTAREA':
-      return typeof value === 'string' && value.trim().length > 0
-    case 'NUMBER':
-      return typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))
-    case 'SELECT':
-      return typeof value === 'string' && value !== ''
-    case 'MULTISELECT':
-      return Array.isArray(value) && value.length > 0
-    case 'BOOLEAN':
-      return value === true || value === false
-    case 'DATE':
-      return typeof value === 'string' && value !== ''
-    case 'COURTS_LIST':
-      return Array.isArray(value) && (value as BriefingCourtItem[]).some(validCourtRow)
-    case 'BAR_PRODUCTS':
-      return Array.isArray(value) && (value as BriefingBarProductItem[]).some(validProductRow)
-    case 'BUSINESS_HOURS':
-    case 'PAYMENT_FEES':
-      return true // grade fixa — sempre considerada preenchida
-    case 'USERS':
-      return Array.isArray(value) && (value as BriefingUserItem[]).some(validUserRow)
-    case 'TIME_PERIODS':
-      return Array.isArray(value) && (value as BriefingTimePeriodItem[]).some(validTimePeriodRow)
-    case 'COUPONS':
-      return Array.isArray(value) && (value as BriefingCouponItem[]).some(validCouponRow)
-    case 'BAR_CATEGORIES':
-      return Array.isArray(value) && (value as string[]).some((c) => c.trim().length > 0)
-    case 'BUSINESS_INFO':
-      return validBusinessInfo(value as BriefingBusinessInfo | undefined)
-    case 'PUBLIC_SLUG':
-      return typeof value === 'string' && PUBLIC_SLUG_REGEX.test(value.trim().toLowerCase()) && value.trim().length >= 3
-    default:
-      return true
-  }
-}
-
 // Monta o payload final { [fieldId]: valor } no mesmo shape esperado pelo
 // backend (submitBriefingSchema + validateFieldValue em briefing.service.ts).
 // Campos vazios/opcionais não entram no objeto.
-function buildAnswers(template: BriefingFormTemplate, values: Record<string, unknown>): BriefingAnswers {
+export function buildAnswers(template: BriefingFormTemplate, values: Record<string, unknown>): BriefingAnswers {
   const answers: BriefingAnswers = {}
   for (const field of template.fields) {
     const raw = values[field.id]
@@ -225,7 +185,7 @@ function buildAnswers(template: BriefingFormTemplate, values: Record<string, unk
       }
       case 'COUPONS': {
         const rows = ((raw as BriefingCouponItem[]) ?? []).filter(validCouponRow).map((c) => ({
-          code: c.code.trim().toUpperCase(),
+          code: normalizeCouponCode(c.code),
           discountPercent: Number(c.discountPercent) || 0,
           ...(c.description?.trim() ? { description: c.description.trim() } : {}),
           ...(c.minAmount != null && String(c.minAmount) !== '' ? { minAmount: Number(c.minAmount) } : {}),
@@ -268,10 +228,8 @@ function buildAnswers(template: BriefingFormTemplate, values: Record<string, unk
   return answers
 }
 
-// Usuários é sempre obrigatório (ao menos 1), como no ArenaHub.
-function isEffectivelyRequired(field: BriefingField): boolean {
-  return field.required || field.fieldType === 'USERS'
-}
+type ItemErrors = Record<string, string>
+interface RowProps<T> { value: T; onChange: (v: T) => void; errors?: ItemErrors; warnings?: ItemErrors }
 
 function MultiSelectField({ options, value, onChange }: { options: string[]; value: string[]; onChange: (v: string[]) => void }) {
   function toggle(opt: string) {
@@ -324,7 +282,7 @@ function BooleanField({ value, onChange }: { value: boolean | undefined; onChang
   )
 }
 
-function CourtsListField({ value, onChange }: { value: BriefingCourtItem[]; onChange: (v: BriefingCourtItem[]) => void }) {
+function CourtsListField({ value, onChange, errors }: RowProps<BriefingCourtItem[]>) {
   function update(idx: number, patch: Partial<BriefingCourtItem>) {
     onChange(value.map((c, i) => (i === idx ? { ...c, ...patch } : c)))
   }
@@ -341,16 +299,16 @@ function CourtsListField({ value, onChange }: { value: BriefingCourtItem[]; onCh
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-400">Quadra {idx + 1}</span>
             {value.length > 1 && (
-              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover quadra">
+              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover quadra" aria-label={`Remover quadra ${idx + 1}`}>
                 <Trash2 size={15} />
               </button>
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Nome" value={c.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Quadra 1" />
-            <Input label="Tipo" value={c.type} onChange={(e) => update(idx, { type: e.target.value })} placeholder="Society, Beach Tennis..." />
-            <Input label="Preço por horário (R$)" type="number" min={0} step="0.01" value={c.pricePerSlot} onChange={(e) => update(idx, { pricePerSlot: Number(e.target.value) })} />
-            <Input label="Duração do horário (min)" type="number" min={1} value={c.slotMinutes} onChange={(e) => update(idx, { slotMinutes: Number(e.target.value) })} />
+            <Input label="Nome" value={c.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Quadra 1" error={errors?.[`${idx}.name`]} />
+            <Input label="Tipo" value={c.type} onChange={(e) => update(idx, { type: e.target.value })} placeholder="Society, Beach Tennis..." error={errors?.[`${idx}.type`]} />
+            <Input label="Preço por horário (R$)" type="number" min={0} step="0.01" value={c.pricePerSlot} onChange={(e) => update(idx, { pricePerSlot: Number(e.target.value) })} error={errors?.[`${idx}.pricePerSlot`]} />
+            <Input label="Duração do horário (min)" type="number" min={1} value={c.slotMinutes} onChange={(e) => update(idx, { slotMinutes: Number(e.target.value) })} error={errors?.[`${idx}.slotMinutes`]} />
             <div className="col-span-2">
               <Input
                 label="Capacidade (opcional)"
@@ -358,6 +316,7 @@ function CourtsListField({ value, onChange }: { value: BriefingCourtItem[]; onCh
                 min={1}
                 value={c.capacity ?? ''}
                 onChange={(e) => update(idx, { capacity: e.target.value === '' ? undefined : Number(e.target.value) })}
+                error={errors?.[`${idx}.capacity`]}
               />
             </div>
           </div>
@@ -368,14 +327,14 @@ function CourtsListField({ value, onChange }: { value: BriefingCourtItem[]; onCh
   )
 }
 
-function BusinessHoursField({ value, onChange }: { value: BriefingBusinessHourItem[]; onChange: (v: BriefingBusinessHourItem[]) => void }) {
+function BusinessHoursField({ value, onChange, errors }: RowProps<BriefingBusinessHourItem[]>) {
   function update(day: number, patch: Partial<BriefingBusinessHourItem>) {
     onChange(value.map((h) => (h.dayOfWeek === day ? { ...h, ...patch } : h)))
   }
   return (
     <div className="flex flex-col gap-2">
-      {value.map((h) => (
-        <div key={h.dayOfWeek} className="flex items-center gap-3 p-2.5 rounded-xl border border-gray-200 flex-wrap">
+      {value.map((h, idx) => (
+        <div key={h.dayOfWeek} className={cn('flex items-center gap-3 p-2.5 rounded-xl border flex-wrap', errors?.[`${idx}.closeTime`] || errors?.[`${idx}.bufferMinutes`] ? 'border-red-400' : 'border-gray-200')}>
           <label className="flex items-center gap-2 w-36 shrink-0 cursor-pointer">
             <input type="checkbox" checked={h.active} onChange={(e) => update(h.dayOfWeek, { active: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
             <span className="text-sm text-gray-700">{DAY_NAMES[h.dayOfWeek]}</span>
@@ -392,6 +351,7 @@ function BusinessHoursField({ value, onChange }: { value: BriefingBusinessHourIt
                 step={5}
                 value={h.bufferMinutes}
                 onChange={(e) => update(h.dayOfWeek, { bufferMinutes: Math.max(0, Number(e.target.value) || 0) })}
+                aria-label={`Intervalo entre reservas em minutos, ${DAY_NAMES[h.dayOfWeek]}`}
                 title="Intervalo entre reservas (min)"
                 className="w-16 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm"
               />
@@ -400,37 +360,42 @@ function BusinessHoursField({ value, onChange }: { value: BriefingBusinessHourIt
           ) : (
             <span className="text-xs text-gray-400">Fechado</span>
           )}
+          {(errors?.[`${idx}.closeTime`] || errors?.[`${idx}.bufferMinutes`]) && (
+            <div className="basis-full"><ErrorText>{errors?.[`${idx}.closeTime`] ?? errors?.[`${idx}.bufferMinutes`]}</ErrorText></div>
+          )}
         </div>
       ))}
     </div>
   )
 }
 
-function PaymentFeesField({ value, onChange }: { value: BriefingPaymentFeeItem[]; onChange: (v: BriefingPaymentFeeItem[]) => void }) {
+function PaymentFeesField({ value, onChange, errors }: RowProps<BriefingPaymentFeeItem[]>) {
   function update(method: string, feePercent: number) {
     onChange(value.map((f) => (f.method === method ? { ...f, feePercent } : f)))
   }
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {value.map((f) => (
-        <div key={f.method} className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-gray-200">
+      {value.map((f, idx) => (
+        <div key={f.method} className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-2.5 rounded-xl border', errors?.[`${idx}.feePercent`] ? 'border-red-400' : 'border-gray-200')}>
           <span className="text-sm text-gray-700">{METHOD_LABELS[f.method]}</span>
           <div className="relative w-24">
             <input
               type="number" min={0} max={100} step={0.1}
               value={f.feePercent}
               onChange={(e) => update(f.method, Number(e.target.value))}
+              aria-label={`Taxa de ${METHOD_LABELS[f.method]} em porcentagem`}
               className="w-full pr-6 py-1.5 pl-2 text-sm rounded-lg border border-gray-300 bg-white text-right"
             />
             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">%</span>
           </div>
+          {errors?.[`${idx}.feePercent`] && <div className="basis-full"><ErrorText>{errors[`${idx}.feePercent`]}</ErrorText></div>}
         </div>
       ))}
     </div>
   )
 }
 
-function BarProductsField({ value, onChange }: { value: BriefingBarProductItem[]; onChange: (v: BriefingBarProductItem[]) => void }) {
+function BarProductsField({ value, onChange, errors, categories }: RowProps<BriefingBarProductItem[]> & { categories: string[] }) {
   function update(idx: number, patch: Partial<BriefingBarProductItem>) {
     onChange(value.map((p, i) => (i === idx ? { ...p, ...patch } : p)))
   }
@@ -446,15 +411,29 @@ function BarProductsField({ value, onChange }: { value: BriefingBarProductItem[]
         <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-400">Produto {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover produto">
+            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover produto" aria-label={`Remover produto ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Nome" value={p.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Água mineral" />
-            <Input label="Categoria (opcional)" value={p.category ?? ''} onChange={(e) => update(idx, { category: e.target.value || undefined })} placeholder="Bebidas" />
-            <Input label="Preço de venda (R$)" type="number" min={0} step="0.01" value={p.price} onChange={(e) => update(idx, { price: Number(e.target.value) })} />
-            <Input label="Custo (R$)" type="number" min={0} step="0.01" value={p.costPrice} onChange={(e) => update(idx, { costPrice: Number(e.target.value) })} />
+            <Input label="Nome" value={p.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Água mineral" error={errors?.[`${idx}.name`]} />
+            {categories.length > 0 ? (
+              <Select
+                label="Categoria (opcional)"
+                value={p.category ?? ''}
+                onChange={(e) => update(idx, { category: e.target.value || undefined })}
+                options={[
+                  { value: '', label: 'Sem categoria' },
+                  ...categories.map((c) => ({ value: c, label: c })),
+                  ...(p.category && !categories.some((c) => c.toLowerCase() === p.category!.trim().toLowerCase()) ? [{ value: p.category, label: `${p.category} (não existe)` }] : []),
+                ]}
+                error={errors?.[`${idx}.category`]}
+              />
+            ) : (
+              <Input label="Categoria (opcional)" value={p.category ?? ''} onChange={(e) => update(idx, { category: e.target.value || undefined })} placeholder="Bebidas" error={errors?.[`${idx}.category`]} />
+            )}
+            <Input label="Preço de venda (R$)" type="number" min={0} step="0.01" value={p.price} onChange={(e) => update(idx, { price: Number(e.target.value) })} error={errors?.[`${idx}.price`]} />
+            <Input label="Custo (R$)" type="number" min={0} step="0.01" value={p.costPrice} onChange={(e) => update(idx, { costPrice: Number(e.target.value) })} error={errors?.[`${idx}.costPrice`]} />
           </div>
         </div>
       ))}
@@ -464,7 +443,7 @@ function BarProductsField({ value, onChange }: { value: BriefingBarProductItem[]
   )
 }
 
-function UsersField({ value, onChange }: { value: BriefingUserItem[]; onChange: (v: BriefingUserItem[]) => void }) {
+function UsersField({ value, onChange, errors }: RowProps<BriefingUserItem[]>) {
   function update(idx: number, patch: Partial<BriefingUserItem>) {
     onChange(value.map((u, i) => (i === idx ? { ...u, ...patch } : u)))
   }
@@ -482,17 +461,18 @@ function UsersField({ value, onChange }: { value: BriefingUserItem[]; onChange: 
           <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-gray-400">Usuário {idx + 1}</span>
-              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover usuário">
+              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover usuário" aria-label={`Remover usuário ${idx + 1}`}>
                 <Trash2 size={15} />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Input label="Nome" value={u.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Nome completo" />
+              <Input label="Nome" value={u.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Nome completo" error={errors?.[`${idx}.name`]} />
               <Select
                 label="Cargo"
                 options={(['ADMIN', 'OPERATOR'] as const).map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
                 value={u.role}
                 onChange={(e) => update(idx, { role: e.target.value as 'ADMIN' | 'OPERATOR' })}
+                error={errors?.[`${idx}.role`]}
               />
               <div className="col-span-2">
                 <Input
@@ -501,7 +481,7 @@ function UsersField({ value, onChange }: { value: BriefingUserItem[]; onChange: 
                   value={u.email}
                   onChange={(e) => update(idx, { email: e.target.value })}
                   placeholder="usuario@suaarena.com"
-                  error={emailInvalid ? 'E-mail inválido' : undefined}
+                  error={errors?.[`${idx}.email`] ?? (emailInvalid ? 'E-mail inválido' : undefined)}
                 />
               </div>
             </div>
@@ -514,7 +494,7 @@ function UsersField({ value, onChange }: { value: BriefingUserItem[]; onChange: 
   )
 }
 
-function TimePeriodsField({ value, onChange }: { value: BriefingTimePeriodItem[]; onChange: (v: BriefingTimePeriodItem[]) => void }) {
+function TimePeriodsField({ value, onChange, errors, warnings }: RowProps<BriefingTimePeriodItem[]>) {
   function update(idx: number, patch: Partial<BriefingTimePeriodItem>) {
     onChange(value.map((p, i) => (i === idx ? { ...p, ...patch } : p)))
   }
@@ -535,13 +515,13 @@ function TimePeriodsField({ value, onChange }: { value: BriefingTimePeriodItem[]
         <div key={idx} className="flex flex-col gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-400">Faixa {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover faixa">
+            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover faixa" aria-label={`Remover faixa ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Início" type="time" value={p.startTime} onChange={(e) => update(idx, { startTime: e.target.value })} />
-            <Input label="Fim" type="time" value={p.endTime} onChange={(e) => update(idx, { endTime: e.target.value })} />
+            <Input label="Início" type="time" value={p.startTime} onChange={(e) => update(idx, { startTime: e.target.value })} error={errors?.[`${idx}.startTime`]} />
+            <Input label="Fim" type="time" value={p.endTime} onChange={(e) => update(idx, { endTime: e.target.value })} error={errors?.[`${idx}.endTime`]} />
           </div>
           <Input label="Nome da faixa (opcional)" value={p.label ?? ''} onChange={(e) => update(idx, { label: e.target.value })} placeholder="Ex: Horário mais desejado" />
           <div>
@@ -566,9 +546,10 @@ function TimePeriodsField({ value, onChange }: { value: BriefingTimePeriodItem[]
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Valor do horário (R$, opcional)" type="number" min={0} step="0.01" value={p.price ?? ''} onChange={(e) => update(idx, { price: e.target.value === '' ? undefined : Number(e.target.value) })} />
-            <Input label="Valor promocional (R$, opcional)" type="number" min={0} step="0.01" value={p.promoPrice ?? ''} onChange={(e) => update(idx, { promoPrice: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            <Input label="Valor do horário (R$, opcional)" type="number" min={0} step="0.01" value={p.price ?? ''} onChange={(e) => update(idx, { price: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.price`]} />
+            <Input label="Valor promocional (R$, opcional)" type="number" min={0} step="0.01" value={p.promoPrice ?? ''} onChange={(e) => update(idx, { promoPrice: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.promoPrice`]} />
           </div>
+          {warnings?.[`${idx}.promoPrice`] && !errors?.[`${idx}.promoPrice`] && <WarnText>{warnings[`${idx}.promoPrice`]}</WarnText>}
           <label className="flex items-center gap-2 cursor-pointer select-none">
             <input type="checkbox" checked={!!p.premium} onChange={(e) => update(idx, { premium: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
             <span className="text-sm text-gray-700">Horário mais desejado (destaque)</span>
@@ -581,7 +562,7 @@ function TimePeriodsField({ value, onChange }: { value: BriefingTimePeriodItem[]
   )
 }
 
-function CouponsField({ value, onChange }: { value: BriefingCouponItem[]; onChange: (v: BriefingCouponItem[]) => void }) {
+function CouponsField({ value, onChange, errors }: RowProps<BriefingCouponItem[]>) {
   function update(idx: number, patch: Partial<BriefingCouponItem>) {
     onChange(value.map((c, i) => (i === idx ? { ...c, ...patch } : c)))
   }
@@ -597,7 +578,7 @@ function CouponsField({ value, onChange }: { value: BriefingCouponItem[]; onChan
         <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-gray-400">Cupom {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover cupom">
+            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover cupom" aria-label={`Remover cupom ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -608,13 +589,13 @@ function CouponsField({ value, onChange }: { value: BriefingCouponItem[]; onChan
               onChange={(e) => update(idx, { code: e.target.value.toUpperCase().replace(/\s+/g, '') })}
               placeholder="BEMVINDO10"
               className="font-mono uppercase"
+              error={errors?.[`${idx}.code`]}
             />
-            <Input label="Desconto (%)" type="number" min={1} max={100} value={c.discountPercent} onChange={(e) => update(idx, { discountPercent: Number(e.target.value) })} />
-            <Input label="Valor mínimo (R$, opcional)" type="number" min={0} step="0.01" value={c.minAmount ?? ''} onChange={(e) => update(idx, { minAmount: e.target.value === '' ? undefined : Number(e.target.value) })} />
-            <Input label="Limite de usos (opcional)" type="number" min={1} value={c.maxUses ?? ''} onChange={(e) => update(idx, { maxUses: e.target.value === '' ? undefined : Number(e.target.value) })} />
-            <div className="col-span-2">
-              <Input label="Expira em (opcional)" type="date" value={c.expiresAt ?? ''} onChange={(e) => update(idx, { expiresAt: e.target.value || undefined })} />
-            </div>
+            <Input label="Desconto (%)" type="number" min={1} max={100} value={c.discountPercent} onChange={(e) => update(idx, { discountPercent: Number(e.target.value) })} error={errors?.[`${idx}.discountPercent`]} />
+            <Input label="Valor mínimo (R$, opcional)" type="number" min={0} step="0.01" value={c.minAmount ?? ''} onChange={(e) => update(idx, { minAmount: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.minAmount`]} />
+            <Input label="Desconto máximo (R$, opcional)" type="number" min={0} step="0.01" value={c.maxDiscount ?? ''} onChange={(e) => update(idx, { maxDiscount: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.maxDiscount`]} />
+            <Input label="Limite de usos (opcional)" type="number" min={1} value={c.maxUses ?? ''} onChange={(e) => update(idx, { maxUses: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.maxUses`]} />
+            <Input label="Expira em (opcional)" type="date" value={c.expiresAt ?? ''} onChange={(e) => update(idx, { expiresAt: e.target.value || undefined })} error={errors?.[`${idx}.expiresAt`]} />
           </div>
         </div>
       ))}
@@ -624,7 +605,7 @@ function CouponsField({ value, onChange }: { value: BriefingCouponItem[]; onChan
   )
 }
 
-function BarCategoriesField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+function BarCategoriesField({ value, onChange, errors }: RowProps<string[]>) {
   function update(idx: number, v: string) {
     onChange(value.map((c, i) => (i === idx ? v : c)))
   }
@@ -637,14 +618,19 @@ function BarCategoriesField({ value, onChange }: { value: string[]; onChange: (v
   return (
     <div className="flex flex-col gap-2">
       {value.map((cat, idx) => (
-        <div key={idx} className="flex items-center gap-2">
-          <input
-            value={cat}
-            onChange={(e) => update(idx, e.target.value)}
-            placeholder="Bebidas, Lanches, Acessórios..."
-            className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-          />
-          <button type="button" onClick={() => remove(idx)} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 size={14} /></button>
+        <div key={idx} className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <input
+              value={cat}
+              onChange={(e) => update(idx, e.target.value)}
+              placeholder="Bebidas, Lanches, Acessórios..."
+              aria-label={`Categoria ${idx + 1}`}
+              aria-invalid={errors?.[`${idx}`] ? true : undefined}
+              className={cn('flex-1 rounded-lg border bg-white px-3 py-2 text-base sm:text-sm', errors?.[`${idx}`] ? 'border-red-500' : 'border-gray-300')}
+            />
+            <button type="button" onClick={() => remove(idx)} className="p-1.5 text-gray-400 hover:text-red-600" aria-label={`Remover categoria ${idx + 1}`}><Trash2 size={14} /></button>
+          </div>
+          {errors?.[`${idx}`] && <ErrorText>{errors[`${idx}`]}</ErrorText>}
         </div>
       ))}
       <Button type="button" variant="secondary" size="sm" onClick={add} className="self-start"><Plus size={14} /> Adicionar categoria</Button>
@@ -653,7 +639,7 @@ function BarCategoriesField({ value, onChange }: { value: string[]; onChange: (v
   )
 }
 
-function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; onChange: (v: BriefingBusinessInfo) => void }) {
+function BusinessInfoField({ value, onChange, errors }: RowProps<BriefingBusinessInfo>) {
   function update(patch: Partial<BriefingBusinessInfo>) {
     onChange({ ...value, ...patch })
   }
@@ -662,46 +648,48 @@ function BusinessInfoField({ value, onChange }: { value: BriefingBusinessInfo; o
   const documentInvalid = documentDigits !== '' && documentDigits.length !== 14
   return (
     <div className="grid grid-cols-2 gap-2">
-      <Input label="Nome da arena" value={value.arenaName} onChange={(e) => update({ arenaName: e.target.value })} placeholder="Nome do seu espaço esportivo" />
-      <Input label="Nome do dono" value={value.ownerName} onChange={(e) => update({ ownerName: e.target.value })} placeholder="Nome completo do responsável legal" />
-      <Input label="Razão social" value={value.legalName} onChange={(e) => update({ legalName: e.target.value })} placeholder="Nome registrado no CNPJ" />
+      <Input label="Nome da arena" error={errors?.arenaName} value={value.arenaName} onChange={(e) => update({ arenaName: e.target.value })} placeholder="Nome do seu espaço esportivo" />
+      <Input label="Nome do dono" error={errors?.ownerName} value={value.ownerName} onChange={(e) => update({ ownerName: e.target.value })} placeholder="Nome completo do responsável legal" />
+      <Input label="Razão social" error={errors?.legalName} value={value.legalName} onChange={(e) => update({ legalName: e.target.value })} placeholder="Nome registrado no CNPJ" />
       <Input
         label="CNPJ"
         value={value.document ?? ''}
         onChange={(e) => update({ document: formatCNPJ(e.target.value) })}
         placeholder="00.000.000/0000-00"
-        error={documentInvalid ? 'CNPJ deve ter 14 dígitos' : undefined}
+        error={errors?.document ?? (documentInvalid ? 'CNPJ deve ter 14 dígitos' : undefined)}
       />
-      <Input label="Nome do contato" value={value.contactName} onChange={(e) => update({ contactName: e.target.value })} placeholder="Quem vamos falar no dia a dia" />
+      <Input label="Nome do contato" error={errors?.contactName} value={value.contactName} onChange={(e) => update({ contactName: e.target.value })} placeholder="Quem vamos falar no dia a dia" />
       <Input
         label="E-mail"
         type="email"
         value={value.email}
         onChange={(e) => update({ email: e.target.value })}
         placeholder="voce@email.com"
-        error={emailInvalid ? 'E-mail inválido' : undefined}
+        error={errors?.email ?? (emailInvalid ? 'E-mail inválido' : undefined)}
       />
-      <Input label="Telefone 1" type="tel" value={value.phone} onChange={(e) => update({ phone: formatPhone(e.target.value) })} placeholder="(11) 99999-9999" />
+      <Input label="Telefone 1" type="tel" error={errors?.phone} value={value.phone} onChange={(e) => update({ phone: formatPhone(e.target.value) })} placeholder="(11) 99999-9999" />
       <Input label="Telefone 2 (opcional)" type="tel" value={value.phone2 ?? ''} onChange={(e) => update({ phone2: formatPhone(e.target.value) })} placeholder="(11) 99999-9999" />
       <Input label="Endereço (opcional)" value={value.address ?? ''} onChange={(e) => update({ address: e.target.value })} />
     </div>
   )
 }
 
-function FieldRenderer({ field, value, error, onChange }: { field: BriefingField; value: unknown; error?: string; onChange: (v: unknown) => void }) {
+function FieldRenderer({ field, value, issues, categories, onChange }: { field: BriefingField; value: unknown; issues?: FieldIssues; categories: string[]; onChange: (v: unknown) => void }) {
   const options = parseOptions(field)
+  const items = issues?.items
+  const warnings = getWarnings(field, value)
 
   return (
     <div className="flex flex-col gap-1.5">
       <div>
         <label className="text-sm font-semibold text-gray-800">
-          {field.label}{(field.required || field.fieldType === 'USERS') && <span className="text-orange-500"> *</span>}
+          {field.label}{isEffectivelyRequired(field) && <span className="text-orange-500"> *</span>}
         </label>
         {field.helpText && <p className="text-xs text-gray-400 mt-0.5">{field.helpText}</p>}
       </div>
 
       {field.fieldType === 'TEXT' && (
-        <Input value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="Digite aqui" />
+        <Input value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="Digite aqui" aria-label={field.label} />
       )}
       {field.fieldType === 'TEXTAREA' && (
         <Textarea value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} rows={4} placeholder="Digite aqui" />
@@ -727,28 +715,28 @@ function FieldRenderer({ field, value, error, onChange }: { field: BriefingField
         <Input type="date" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />
       )}
       {field.fieldType === 'COURTS_LIST' && (
-        <CourtsListField value={(value as BriefingCourtItem[]) ?? []} onChange={onChange} />
+        <CourtsListField errors={items} value={(value as BriefingCourtItem[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'BUSINESS_HOURS' && (
-        <BusinessHoursField value={(value as BriefingBusinessHourItem[]) ?? defaultBusinessHours()} onChange={onChange} />
+        <BusinessHoursField errors={items} value={(value as BriefingBusinessHourItem[]) ?? defaultBusinessHours()} onChange={onChange} />
       )}
       {field.fieldType === 'PAYMENT_FEES' && (
-        <PaymentFeesField value={(value as BriefingPaymentFeeItem[]) ?? defaultPaymentFees()} onChange={onChange} />
+        <PaymentFeesField errors={items} value={(value as BriefingPaymentFeeItem[]) ?? defaultPaymentFees()} onChange={onChange} />
       )}
       {field.fieldType === 'BAR_PRODUCTS' && (
-        <BarProductsField value={(value as BriefingBarProductItem[]) ?? []} onChange={onChange} />
+        <BarProductsField errors={items} categories={categories} value={(value as BriefingBarProductItem[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'USERS' && (
-        <UsersField value={(value as BriefingUserItem[]) ?? []} onChange={onChange} />
+        <UsersField errors={items} value={(value as BriefingUserItem[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'TIME_PERIODS' && (
-        <TimePeriodsField value={(value as BriefingTimePeriodItem[]) ?? []} onChange={onChange} />
+        <TimePeriodsField errors={items} warnings={warnings} value={(value as BriefingTimePeriodItem[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'COUPONS' && (
-        <CouponsField value={(value as BriefingCouponItem[]) ?? []} onChange={onChange} />
+        <CouponsField errors={items} value={(value as BriefingCouponItem[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'BAR_CATEGORIES' && (
-        <BarCategoriesField value={(value as string[]) ?? []} onChange={onChange} />
+        <BarCategoriesField errors={items} value={(value as string[]) ?? []} onChange={onChange} />
       )}
       {field.fieldType === 'BUSINESS_INFO' && (
         <BusinessInfoField
@@ -769,69 +757,31 @@ function FieldRenderer({ field, value, error, onChange }: { field: BriefingField
         </div>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {issues?.message && <ErrorText>{issues.message}</ErrorText>}
     </div>
   )
 }
 
 interface DynamicFormProps {
-  template: BriefingFormTemplate
-  submitting: boolean
-  onSubmit: (answers: BriefingAnswers) => void
+  fields: BriefingField[]
+  values: Record<string, unknown>
+  errors: FormErrors
+  categories: string[]
+  onChange: (fieldId: string, value: unknown) => void
 }
 
-// Formulário único com rolagem: cada pergunta vira um cartão; valida tudo no envio.
-export function DynamicForm({ template, submitting, onSubmit }: DynamicFormProps) {
-  const [values, setValues] = useState<Record<string, unknown>>(() => buildInitialValues(template))
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const refs = useRef<Record<string, HTMLDivElement | null>>({})
-
-  function setValue(fieldId: string, value: unknown) {
-    setValues((prev) => ({ ...prev, [fieldId]: value }))
-    setErrors((prev) => {
-      if (!prev[fieldId]) return prev
-      const next = { ...prev }
-      delete next[fieldId]
-      return next
-    })
+// Renderiza apenas os campos da etapa atual; o estado das respostas fica no componente pai (Wizard).
+export function DynamicForm({ fields, values, errors, categories, onChange }: DynamicFormProps) {
+  if (fields.length === 0) {
+    return <p className="text-sm text-gray-400 text-center py-8">Este formulário ainda não tem perguntas configuradas.</p>
   }
-
-  function handleSubmit() {
-    const nextErrors: Record<string, string> = {}
-    for (const field of template.fields) {
-      if (isEffectivelyRequired(field) && !isRequiredFilled(field, values[field.id])) {
-        nextErrors[field.id] = field.fieldType === 'USERS' ? 'Informe ao menos 1 usuário' : 'Campo obrigatório'
-      }
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors)
-      const first = template.fields.find((f) => nextErrors[f.id])
-      if (first) refs.current[first.id]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      toast.error('Preencha os campos obrigatórios destacados')
-      return
-    }
-    onSubmit(buildAnswers(template, values))
-  }
-
   return (
-    <div className="flex flex-col gap-4 pb-10">
-      {template.fields.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-8">Este formulário ainda não tem perguntas configuradas.</p>
-      ) : (
-        template.fields.map((field) => (
-          <div
-            key={field.id}
-            ref={(el) => { refs.current[field.id] = el }}
-            className="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 sm:p-5"
-          >
-            <FieldRenderer field={field} value={values[field.id]} error={errors[field.id]} onChange={(v) => setValue(field.id, v)} />
-          </div>
-        ))
-      )}
-
-      <Button onClick={handleSubmit} loading={submitting} disabled={template.fields.length === 0} className="w-full py-3 text-base shadow-lg shadow-orange-500/30">
-        <CheckCircle size={18} /> Enviar respostas
-      </Button>
+    <div className="flex flex-col gap-4">
+      {fields.map((field) => (
+        <div key={field.id} className="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 sm:p-5">
+          <FieldRenderer field={field} value={values[field.id]} issues={errors[field.id]} categories={categories} onChange={(v) => onChange(field.id, v)} />
+        </div>
+      ))}
     </div>
   )
 }

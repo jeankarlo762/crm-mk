@@ -36,7 +36,7 @@ export const templateInputSchema = z.object({
 })
 export const templateUpdateSchema = templateInputSchema.omit({ type: true }).partial()
 
-export const sendBriefingSchema = z.object({ type: z.enum(BRIEFING_TYPES) })
+export const sendBriefingSchema = z.object({ type: z.enum(BRIEFING_TYPES), resend: z.boolean().optional() })
 
 // Resposta pública: { [fieldId]: valor }, validada campo a campo contra o snapshot do envio.
 export const submitSchema = z.record(z.string().max(64), z.unknown())

@@ -81,7 +81,7 @@ export const scheduleDelivery = (id: string, scheduledDeliveryAt: string, delive
 export const provision = (id: string) => api.post<{ tenantId: string }>(`/support/onboarding/${id}/provision`).then((r) => r.data)
 export const getCredentials = (id: string) => api.get<Credential[]>(`/support/onboarding/${id}/credentials`).then((r) => r.data)
 export const listBriefings = (id: string) => api.get<BriefingRequest[]>(`/support/onboarding/${id}/briefings`).then((r) => r.data)
-export const sendBriefing = (id: string, type: BriefingType) => api.post<BriefingRequest>(`/support/onboarding/${id}/briefings`, { type }).then((r) => r.data)
+export const sendBriefing = (id: string, type: BriefingType, resend = false) => api.post<BriefingRequest>(`/support/onboarding/${id}/briefings`, resend ? { type, resend: true } : { type }).then((r) => r.data)
 
 export const listTemplates = () => api.get<BriefingTemplate[]>('/support/briefing-templates').then((r) => r.data)
 export const createTemplate = (b: BriefingTemplateInput) => api.post<BriefingTemplate>('/support/briefing-templates', b).then((r) => r.data)
@@ -93,6 +93,26 @@ export const briefingLink = (token: string) => `${window.location.origin}/briefi
 
 // Página pública: sem o interceptor de login (um 401 aqui não pode mandar o cliente ao /login).
 const publicApi = axios.create({ baseURL: api.defaults.baseURL, headers: { 'Content-Type': 'application/json' } })
-export interface PublicBriefing { type: BriefingType; status: 'PENDING' | 'SUBMITTED'; name: string; fields: BriefingField[]; customerName: string; answers: Record<string, unknown> | null }
+export interface PublicBriefing { type: BriefingType; status: 'PENDING' | 'SUBMITTED'; name: string; fields: BriefingField[]; customerName: string; answers: Record<string, unknown> | null; step: number | null; draftSavedAt?: string | null }
 export const getPublicBriefing = (token: string) => publicApi.get<PublicBriefing>(`/public/briefing/${token}`).then((r) => r.data)
 export const submitPublicBriefing = (token: string, answers: Record<string, unknown>) => publicApi.post(`/public/briefing/${token}`, answers).then((r) => r.data)
+
+/** Rascunho (salvamento automático). `step` = índice (base 0) da etapa atual do wizard. */
+export const saveBriefingDraft = (token: string, answers: Record<string, unknown>, step: number) =>
+  publicApi.put(`/public/briefing/${token}/draft`, { answers, step }).then((r) => r.data)
+
+/** Versão para saída da página (fetch com keepalive). Retorna false se nem foi possível disparar. */
+export function saveBriefingDraftKeepalive(token: string, answers: Record<string, unknown>, step: number): boolean {
+  try {
+    const base = String(api.defaults.baseURL ?? '').replace(/\/$/, '')
+    void fetch(`${base}/public/briefing/${encodeURIComponent(token)}/draft`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers, step }),
+      keepalive: true,
+    }).catch(() => undefined)
+    return true
+  } catch {
+    return false
+  }
+}
