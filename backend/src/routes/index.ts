@@ -8,8 +8,11 @@ import { customerRoutes } from './customers.routes'
 import { dashboardRoutes } from './dashboard.routes'
 import { leadRoutes as prospectRoutes, nichoRoutes } from './lead.routes'
 import { campaignRoutes } from './campaign.routes'
+import { goalRoutes } from './goals.routes'
 import { supportRoutes } from './support.routes'
 import { supportInboundRoutes } from './support-inbound.routes'
+import { onboardingRoutes } from './onboarding.routes'
+import { briefingPublicRoutes } from './briefing-public.routes'
 import { financialAdminRoutes, financialRoutes } from './financial.routes'
 import { zapsignWebhookRoutes } from './zapsign-webhook.routes'
 
@@ -25,6 +28,7 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(taskRoutes, { prefix: '/api/commercial/tasks' })
   app.register(customerRoutes, { prefix: '/api/commercial/customers' })
   app.register(dashboardRoutes, { prefix: '/api/commercial/dashboard' })
+  app.register(goalRoutes, { prefix: '/api/commercial/goals' })
   // Prospecção e campanhas de WhatsApp (portado do Super Admin do ArenaHub)
   app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
   app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
@@ -33,6 +37,8 @@ export async function registerRoutes(app: FastifyInstance) {
   // ── Módulo Suporte ──
   app.register(supportRoutes, { prefix: '/api/support' })
   app.register(supportInboundRoutes, { prefix: '/api/public/support' }) // ArenaHub → CRM, por chave de API
+  app.register(onboardingRoutes, { prefix: '/api/support' }) // Kanban de clientes + briefings
+  app.register(briefingPublicRoutes, { prefix: '/api/public/briefing' }) // link público do briefing
 
   // ── Módulo Financeiro ──
   app.register(financialRoutes, { prefix: '/api/financial' }) // visão geral + contratos (ADMIN/MANAGER)

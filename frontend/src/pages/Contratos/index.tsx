@@ -398,10 +398,10 @@ export default function ContratosPage() {
               <div className="flex flex-col gap-2">
                 {form.items.map((it, i) => (
                   <div key={i} className="grid grid-cols-12 gap-2 items-start">
-                    <div className="col-span-12 sm:col-span-4"><Input aria-label="Serviço" placeholder="Serviço" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
-                    <div className="col-span-12 sm:col-span-4"><Input aria-label="Descrição" placeholder="Descrição (opcional)" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></div>
-                    <div className="col-span-5 sm:col-span-2"><Select aria-label="Natureza" value={it.recurrence} onChange={(e) => setItem(i, { recurrence: e.target.value as ContractItem['recurrence'] })} options={[{ value: 'MONTHLY', label: RECURRENCE_LABEL.MONTHLY }, { value: 'ONE_TIME', label: RECURRENCE_LABEL.ONE_TIME }]} /></div>
-                    <div className="col-span-5 sm:col-span-1"><Input aria-label="Valor" type="number" step="0.01" min="0" value={it.value} onChange={(e) => setItem(i, { value: e.target.value })} /></div>
+                    <div className="col-span-12 sm:col-span-3"><Input aria-label="Serviço" placeholder="Serviço" value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
+                    <div className="col-span-12 sm:col-span-3"><Input aria-label="Descrição" placeholder="Descrição (opcional)" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></div>
+                    <div className="col-span-12 sm:col-span-2"><Select aria-label="Natureza" value={it.recurrence} onChange={(e) => setItem(i, { recurrence: e.target.value as ContractItem['recurrence'] })} options={[{ value: 'MONTHLY', label: RECURRENCE_LABEL.MONTHLY }, { value: 'ONE_TIME', label: RECURRENCE_LABEL.ONE_TIME }]} /></div>
+                    <div className="col-span-10 sm:col-span-3"><Input aria-label="Valor (R$)" icon={<span className="text-sm">R$</span>} type="number" inputMode="decimal" step="0.01" min="0" placeholder="0,00" className="text-right tabular-nums" value={it.value} onChange={(e) => setItem(i, { value: e.target.value })} /></div>
                     <div className="col-span-2 sm:col-span-1 flex justify-end"><button type="button" onClick={() => removeItem(i)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Remover"><X size={15} /></button></div>
                   </div>
                 ))}

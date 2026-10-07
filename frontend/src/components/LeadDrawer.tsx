@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import {
   X, Pencil, Archive, ArchiveRestore, Trash2, Phone, Mail, MessageCircle, Calendar, StickyNote,
-  ArrowRightLeft, Plus, Check, MapPin, User as UserIcon,
+  ArrowRightLeft, Plus, Check, MapPin, User as UserIcon, UserCog,
 } from 'lucide-react'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
@@ -16,10 +16,11 @@ import * as api from '../api/commercial.api'
 import { useAuthStore } from '../store/auth.store'
 import { errMsg } from '../utils/apiError'
 import { cn } from '../utils/cn'
+import { ownerOptions } from '../utils/owners'
 import {
   daysSince, formatCurrency, formatDateOnly, formatDateTime, formatPhone, timeAgo, toDateTimeInput, whatsappLink,
 } from '../utils/format'
-import { ACTIVITY_LABELS, type ActivityType, type LeadDetail, type Stage, type Task, type UserRef } from '../types'
+import { ACTIVITY_LABELS, type ActivityType, type LoggableActivityType, type LeadDetail, type Stage, type Task, type UserRef } from '../types'
 
 const ACTIVITY_ICONS: Record<ActivityType, typeof Phone> = {
   NOTE: StickyNote,
@@ -28,9 +29,10 @@ const ACTIVITY_ICONS: Record<ActivityType, typeof Phone> = {
   EMAIL: Mail,
   MEETING: Calendar,
   STAGE_CHANGE: ArrowRightLeft,
+  OWNER_CHANGE: UserCog,
 }
 
-const LOGGABLE: Array<Exclude<ActivityType, 'STAGE_CHANGE'>> = ['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']
+const LOGGABLE: LoggableActivityType[] = ['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']
 
 function isOverdue(task: Task): boolean {
   return !task.done && new Date(task.dueAt).getTime() < Date.now()
@@ -71,10 +73,11 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
   const [editOpen, setEditOpen] = useState(false)
   const [lostTarget, setLostTarget] = useState<Stage | null>(null)
   const [changingStage, setChangingStage] = useState(false)
+  const [changingOwner, setChangingOwner] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  const [actType, setActType] = useState<Exclude<ActivityType, 'STAGE_CHANGE'>>('NOTE')
+  const [actType, setActType] = useState<LoggableActivityType>('NOTE')
   const [actText, setActText] = useState('')
   const [savingAct, setSavingAct] = useState(false)
 
@@ -128,6 +131,20 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
       toast.error(errMsg(err) ?? 'Não foi possível mudar a etapa')
     } finally {
       setChangingStage(false)
+    }
+  }
+
+  async function changeOwner(ownerId: string) {
+    if (!lead || (lead.ownerId ?? '') === ownerId) return
+    setChangingOwner(true)
+    try {
+      await api.changeLeadOwner(lead.id, ownerId || null)
+      toast.success(ownerId ? 'Responsável atualizado' : 'Lead ficou sem responsável')
+      await refresh()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível trocar o responsável')
+    } finally {
+      setChangingOwner(false)
     }
   }
 
@@ -298,6 +315,18 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                   <p className="mt-2 text-xs text-tone-red-fg bg-tone-red-bg rounded-lg px-3 py-2">Motivo da perda: {lead.lostReason}</p>
                 )}
                 <p className="mt-2 text-xs text-fg-muted">Nesta etapa há {daysSince(lead.stageChangedAt)} dia(s).</p>
+                {canAssign && (
+                  <div className="mt-3">
+                    <Select
+                      label="Responsável"
+                      value={lead.ownerId ?? ''}
+                      disabled={changingOwner}
+                      onChange={(e) => void changeOwner(e.target.value)}
+                      options={ownerOptions(users, lead.owner)}
+                    />
+                    <p className="mt-1 text-xs text-fg-muted">Ao trocar, as tarefas em aberto do responsável anterior passam para o novo.</p>
+                  </div>
+                )}
               </div>
 
               {/* Dados */}
@@ -384,7 +413,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                           <li key={a.id} className="flex gap-3">
                             <div className={cn(
                               'w-7 h-7 rounded-full flex items-center justify-center shrink-0',
-                              a.type === 'STAGE_CHANGE' ? 'bg-tone-indigo-bg text-tone-indigo-fg' : 'bg-primary-soft text-primary-soft-fg',
+                              a.type === 'STAGE_CHANGE' || a.type === 'OWNER_CHANGE' ? 'bg-tone-indigo-bg text-tone-indigo-fg' : 'bg-primary-soft text-primary-soft-fg',
                             )}>
                               <Icon size={13} />
                             </div>

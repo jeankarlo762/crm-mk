@@ -31,6 +31,29 @@ model User {
   ticketMessages  SupportTicketMessage[]
   contractsCreated Contract[]
   campaigns       Campaign[]
+  goals           Goal[]     @relation("GoalOwner")
+  goalsCreated    Goal[]     @relation("GoalCreator")
+}
+
+// Metas do Comercial. metric: WON_VALUE (R$ ganhos) | WON_COUNT (negócios ganhos) | LEADS_CREATED | ACTIVITIES
+// (contatos registrados). ownerId nulo = meta da equipe toda. O progresso é calculado na hora a partir dos leads.
+model Goal {
+  id          String   @id @default(cuid())
+  title       String?
+  metric      String
+  target      Decimal
+  periodStart DateTime
+  periodEnd   DateTime
+  ownerId     String?
+  owner       User?    @relation("GoalOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation("GoalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([periodStart, periodEnd])
+  @@index([ownerId])
 }
 
 // Refresh tokens guardados (hash SHA-256) para sobreviver a deploys e permitir revogação no logout.
@@ -148,6 +171,18 @@ model Customer {
   notes       String?
   // Id do tenant (arena) no ArenaHub: liga os tickets de suporte que chegam de lá a este cliente.
   arenahubTenantId String? @unique
+  // Onboarding (Suporte > Clientes): CADASTRO → CONTRATO → BRIEFING_CONFIG → CONFIGURACAO → CONFIG_CONCLUIDA → ENTREGA → ATIVO
+  onboardingStage          String    @default("CADASTRO")
+  onboardingStageChangedAt DateTime  @default(now())
+  scheduledDeliveryAt      DateTime?
+  deliveryMeetLink         String?
+  deliveredAt              DateTime?
+  // Provisionamento da arena no ArenaHub (disparado ao entrar em CONFIGURACAO)
+  provisionedAt            DateTime?
+  provisionError           String?
+  // Logins gerados no provisionamento (JSON criptografado); só ADMIN/MANAGER consultam.
+  provisionCredentialsEnc  String?
+  briefingRequests BriefingRequest[]
   tickets     SupportTicket[]
   contracts   Contract[]
   paymentAccount CustomerPaymentAccount?
@@ -589,4 +624,44 @@ model ServiceCatalogItem {
   updatedAt    DateTime @updatedAt
 
   @@index([group, position])
+}
+
+
+// ─── Briefings (Suporte) ─────────────────────────────────────────────────────
+
+// type: CADASTRO (dados cadastrais do cliente) | CONFIGURACAO (ficha técnica que alimenta o provisionamento da arena).
+// fields: [{ id, label, helpText?, fieldType, options?, required }] — ver BRIEFING_FIELD_TYPES no backend.
+// Só um template ativo por type (garantido no service).
+model BriefingTemplate {
+  id        String   @id @default(cuid())
+  type      String
+  name      String
+  active    Boolean  @default(true)
+  fields    Json     @default("[]")
+  requests  BriefingRequest[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type, active])
+}
+
+// Um envio de briefing a um cliente: o token vira o link público (/briefing/:token).
+// templateSnapshot congela os campos no momento do envio (editar o template depois não quebra respostas).
+// status: PENDING | SUBMITTED
+model BriefingRequest {
+  id               String           @id @default(cuid())
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  templateId       String?
+  template         BriefingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  type             String
+  token            String           @unique
+  templateSnapshot Json
+  answers          Json?
+  status           String           @default("PENDING")
+  sentAt           DateTime         @default(now())
+  submittedAt      DateTime?
+  createdAt        DateTime         @default(now())
+
+  @@index([customerId, type])
 }

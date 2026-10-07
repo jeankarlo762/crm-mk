@@ -8,6 +8,7 @@ import { Button } from './ui/Button'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
+import { ownerOptions } from '../utils/owners'
 import * as api from '../api/commercial.api'
 import { errMsg } from '../utils/apiError'
 import { toDateInput } from '../utils/format'
@@ -94,7 +95,11 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
     try {
       let saved: Lead
       if (editing && lead) {
-        saved = await api.updateLead(lead.id, { ...payload, ...(canAssign && { ownerId: data.ownerId || null }) })
+        // Só manda o responsável se ele mudou: assim editar outro campo nunca
+        // apaga/troca o dono por acidente (ex.: lista de usuários ainda carregando).
+        const newOwner = data.ownerId || null
+        const ownerChanged = canAssign && newOwner !== (lead.ownerId ?? null)
+        saved = await api.updateLead(lead.id, { ...payload, ...(ownerChanged && { ownerId: newOwner }) })
         toast.success('Lead atualizado')
       } else {
         saved = await api.createLead({
@@ -162,7 +167,7 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
         {canAssign && (
           <Select
             label="Responsável"
-            options={[{ value: '', label: editing ? 'Sem responsável' : 'Eu mesmo' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+            options={ownerOptions(users, lead?.owner ?? null, editing ? 'Sem responsável' : 'Eu mesmo')}
             {...register('ownerId')}
           />
         )}

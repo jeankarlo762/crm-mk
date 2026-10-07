@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
 import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
+import { onContractSigned } from './onboarding.service'
 import { generateContractPdf, type ContractPdfInput } from './contract-pdf.service'
 import { createDocument, parseWebhook } from './zapsign.service'
 import { getSettings, isPlaceholderDocument } from './contract-settings.service'
@@ -185,6 +186,7 @@ export async function markSigned(id: string, userId: string) {
   if (c.status === 'CANCELLED') throw httpError(409, 'Contrato cancelado não pode ser marcado como assinado')
   const updated = await prisma.contract.update({ where: { id }, data: { status: 'SIGNED', signed: true, signedAt: new Date() }, include: contractInclude })
   audit('contract.signed', { contractId: id, userId, via: 'manual' })
+  await onContractSigned(updated.customerId)
   return serialize(updated)
 }
 
@@ -203,5 +205,6 @@ export async function handleWebhook(payload: unknown): Promise<{ handled: boolea
     data: { status: 'SIGNED', signed: true, signedAt: new Date(), ...(w.signedFileUrl ? { signedPdfUrl: w.signedFileUrl } : {}) },
   })
   audit('contract.signed', { contractId: contract.id, via: 'zapsign' })
+  await onContractSigned(contract.customerId)
   return { handled: true }
 }

@@ -67,7 +67,9 @@ export interface Lead {
   updatedAt: string
 }
 
-export type ActivityType = 'NOTE' | 'CALL' | 'WHATSAPP' | 'EMAIL' | 'MEETING' | 'STAGE_CHANGE'
+export type ActivityType = 'NOTE' | 'CALL' | 'WHATSAPP' | 'EMAIL' | 'MEETING' | 'STAGE_CHANGE' | 'OWNER_CHANGE'
+/** Tipos que o usuário registra à mão (os demais o sistema gera). */
+export type LoggableActivityType = Exclude<ActivityType, 'STAGE_CHANGE' | 'OWNER_CHANGE'>
 
 export interface Activity {
   id: string
@@ -183,4 +185,5 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   EMAIL: 'E-mail',
   MEETING: 'Reunião',
   STAGE_CHANGE: 'Mudança de etapa',
+  OWNER_CHANGE: 'Troca de responsável',
 }

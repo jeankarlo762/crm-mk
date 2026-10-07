@@ -97,7 +97,7 @@ export default function LeadsPage() {
             aria-label="Filtrar por responsável"
             value={ownerId}
             onChange={(e) => setOwnerId(e.target.value)}
-            options={[{ value: '', label: 'Todos os responsáveis' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+            options={[{ value: '', label: 'Todos os responsáveis' }, { value: 'none', label: 'Sem responsável' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
           />
         )}
         <Select

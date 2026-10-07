@@ -1,6 +1,6 @@
 import api from './axios'
 import type {
-  Activity, ActivityType, Customer, DashboardData, Lead, LeadDetail, LeadInput, Stage, StageKind, Task,
+  Activity, Customer, DashboardData, Lead, LeadDetail, LeadInput, LoggableActivityType, Stage, StageKind, Task,
 } from '../types'
 
 const base = '/commercial'
@@ -34,6 +34,7 @@ export async function deleteStage(id: string): Promise<void> {
 export interface LeadFilters {
   q?: string
   stageId?: string
+  /** id do usuário, ou 'none' para leads sem responsável */
   ownerId?: string
   source?: string
   archived?: boolean
@@ -65,12 +66,24 @@ export async function updateLead(id: string, input: Partial<LeadInput>): Promise
   return data
 }
 
+/** Troca o responsável do lead (null = sem responsável). Só gerente/admin. */
+export async function changeLeadOwner(id: string, ownerId: string | null): Promise<Lead> {
+  const { data } = await api.patch<Lead>(`${base}/leads/${id}/owner`, { ownerId })
+  return data
+}
+
+/** Atribui vários leads ao mesmo responsável. Só gerente/admin. */
+export async function bulkChangeLeadOwner(ids: string[], ownerId: string | null): Promise<{ updated: number }> {
+  const { data } = await api.patch<{ updated: number }>(`${base}/leads/bulk-owner`, { ids, ownerId })
+  return data
+}
+
 export async function changeLeadStage(id: string, stageId: string, lostReason?: string): Promise<Lead> {
   const { data } = await api.patch<Lead>(`${base}/leads/${id}/stage`, { stageId, lostReason })
   return data
 }
 
-export async function addActivity(id: string, type: Exclude<ActivityType, 'STAGE_CHANGE'>, content: string): Promise<Activity> {
+export async function addActivity(id: string, type: LoggableActivityType, content: string): Promise<Activity> {
   const { data } = await api.post<Activity>(`${base}/leads/${id}/activities`, { type, content })
   return data
 }
@@ -124,4 +137,56 @@ export async function updateCustomer(
 export async function getDashboard(days: number): Promise<DashboardData> {
   const { data } = await api.get<DashboardData>(`${base}/dashboard/commercial`, { params: { days } })
   return data
+}
+
+// ── Metas ────────────────────────────────────────────────────────────────────
+export type GoalMetric = 'WON_VALUE' | 'WON_COUNT' | 'LEADS_CREATED' | 'ACTIVITIES'
+export type GoalPeriodFilter = 'current' | 'past' | 'upcoming' | 'all'
+
+export interface Goal {
+  id: string
+  title: string | null
+  metric: GoalMetric
+  target: number
+  /** Valor atingido até agora, calculado pelo servidor a partir dos leads. */
+  current: number
+  percent: number
+  periodStart: string
+  periodEnd: string
+  status: 'UPCOMING' | 'ACTIVE' | 'ENDED'
+  ownerId: string | null
+  owner: { id: string; name: string } | null
+  notes: string | null
+  createdAt: string
+}
+
+export interface GoalInput {
+  title?: string | null
+  metric: GoalMetric
+  target: number
+  /** AAAA-MM-DD */
+  periodStart: string
+  periodEnd: string
+  /** null = meta da equipe */
+  ownerId?: string | null
+  notes?: string | null
+}
+
+export async function listGoals(params: { period?: GoalPeriodFilter; ownerId?: string } = {}): Promise<Goal[]> {
+  const { data } = await api.get<Goal[]>(`${base}/goals`, { params: { period: params.period ?? 'current', ...(params.ownerId && { ownerId: params.ownerId }) } })
+  return data
+}
+
+export async function createGoal(input: GoalInput): Promise<Goal> {
+  const { data } = await api.post<Goal>(`${base}/goals`, input)
+  return data
+}
+
+export async function updateGoal(id: string, input: Partial<GoalInput>): Promise<Goal> {
+  const { data } = await api.patch<Goal>(`${base}/goals/${id}`, input)
+  return data
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await api.delete(`${base}/goals/${id}`)
 }

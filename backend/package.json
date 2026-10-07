@@ -22,6 +22,7 @@
     "db:reconcile-quota": "tsx prisma/reconcile-quota.ts",
     "db:reprocess-scores": "tsx prisma/reprocess-scores.ts",
     "db:reclassify-websites": "tsx prisma/reclassify-websites.ts",
+    "db:import-pipeline-arenahub": "tsx prisma/import-pipeline-from-arenahub.ts",
     "db:import-support-arenahub": "tsx prisma/import-support-from-arenahub.ts",
     "db:import-financial-arenahub": "tsx prisma/import-financial-from-arenahub.ts"
   },

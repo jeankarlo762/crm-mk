@@ -15,7 +15,11 @@ import TasksPage from './pages/Tasks'
 import CustomersPage from './pages/Customers'
 import ProspeccaoPage from './pages/Prospeccao'
 import CampanhasPage from './pages/Campanhas'
+import MetasPage from './pages/Metas'
 import SuportePage from './pages/Suporte'
+import SuporteClientesPage from './pages/SuporteClientes'
+import BriefingsPage from './pages/Briefings'
+import BriefingPublicPage from './pages/BriefingPublic'
 import FinanceiroPage from './pages/Financeiro'
 import ContratosPage from './pages/Contratos'
 import IntegracoesPage from './pages/Integracoes'
@@ -74,6 +78,7 @@ export default function App() {
       />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/briefing/:token" element={<BriefingPublicPage />} />
 
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route path="/" element={<DashboardPage />} />
@@ -83,7 +88,10 @@ export default function App() {
           <Route path="/clientes" element={<CustomersPage />} />
           <Route path="/prospeccao" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ProspeccaoPage /></RequireAuth>} />
           <Route path="/campanhas" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><CampanhasPage /></RequireAuth>} />
+          <Route path="/metas" element={<MetasPage />} />
           <Route path="/suporte" element={<SuportePage />} />
+          <Route path="/suporte/clientes" element={<SuporteClientesPage />} />
+          <Route path="/suporte/briefings" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><BriefingsPage /></RequireAuth>} />
           <Route path="/financeiro" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><FinanceiroPage /></RequireAuth>} />
           <Route path="/contratos" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ContratosPage /></RequireAuth>} />
           <Route path="/financeiro/configuracoes" element={<RequireAuth roles={['ADMIN']}><IntegracoesPage /></RequireAuth>} />
