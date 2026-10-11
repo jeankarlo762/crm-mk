@@ -19,7 +19,7 @@ export async function createUser(input: {
 
 export async function updateUser(
   id: string,
-  input: { name?: string; phone?: string | null; role?: Role; active?: boolean },
+  input: { name?: string; phone?: string | null; role?: Role; active?: boolean; color?: string | null },
 ): Promise<User> {
   const { data } = await api.patch<User>(`/users/${id}`, input)
   return data

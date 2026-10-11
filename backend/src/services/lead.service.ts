@@ -205,9 +205,9 @@ export async function convertToLead(prospectId: string, requestUserId: string) {
 }
 
 // Status que significam "entrou em negociação": o prospect precisa existir no funil de vendas.
-const FUNNEL_STATUSES = new Set(['negociando', 'fechado'])
+const FUNNEL_STATUSES = new Set(['reuniao_agendada', 'negociando', 'fechado'])
 
-/** Garante o lead do funil para prospects que chegaram a 'negociando'/'fechado' (idempotente, best-effort). */
+/** Garante o lead do funil para prospects que chegaram a 'reuniao_agendada'/'negociando'/'fechado' (idempotente, best-effort). */
 async function ensureFunnelLead(ids: string[], status: string, requestUserId: string) {
   if (!FUNNEL_STATUSES.has(status)) return
   const pending = await prisma.prospect.findMany({ where: { id: { in: ids }, convertedLeadId: null }, select: { id: true } })
@@ -328,7 +328,7 @@ const ANDAMENTO_LABEL: Record<string, string> = {
   PENDING: 'Na fila', PROCESSING: 'Processando', WAITING_QUOTA: 'Aguardando cota', WAITING_RETRY: 'Aguardando nova tentativa', DONE: 'Concluído', MANUAL_REVIEW: 'Revisão manual',
 }
 const CONTATO_LABEL: Record<string, string> = {
-  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', reuniao_agendada: 'Reunião agendada', sem_retorno: 'Sem retorno',
   negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 

@@ -16,6 +16,7 @@ import { briefingPublicRoutes } from './briefing-public.routes'
 import { financialAdminRoutes, financialRoutes } from './financial.routes'
 import { zapsignWebhookRoutes } from './zapsign-webhook.routes'
 import { reportRoutes } from './reports.routes'
+import { calendarRoutes, googleCalendarCallbackRoutes } from './calendar.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -34,6 +35,10 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
   app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
   app.register(campaignRoutes, { prefix: '/api/commercial/campaigns' })
+
+  // ── Calendário de reuniões (Google Calendar/Meet) ──
+  app.register(calendarRoutes, { prefix: '/api/calendar' })
+  app.register(googleCalendarCallbackRoutes, { prefix: '/api/public/google-calendar' }) // retorno do OAuth do Google
 
   // ── Módulo Relatórios (ADMIN/MANAGER) ──
   app.register(reportRoutes, { prefix: '/api/reports' })

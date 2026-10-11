@@ -6,6 +6,7 @@ import { hashPassword, newPasswordSchema } from '../utils/password'
 import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
 import { LIMITS, idParam, optionalText, requiredText } from '../utils/validation'
+import { HEX_COLOR, effectiveColor } from '../utils/user-color'
 
 const roleEnum = z.enum(['ADMIN', 'MANAGER', 'SELLER'])
 
@@ -22,11 +23,13 @@ const updateSchema = z.object({
   phone: optionalText(40),
   role: roleEnum.optional(),
   active: z.boolean().optional(),
+  color: z.string().regex(HEX_COLOR, 'Cor inválida (use #RRGGBB)').nullish().or(z.literal('').transform(() => null)),
 })
 
 const resetPasswordSchema = z.object({ password: newPasswordSchema })
 
-const publicSelect = { id: true, name: true, email: true, phone: true, role: true, active: true, createdAt: true } as const
+const publicSelect = { id: true, name: true, email: true, phone: true, role: true, active: true, color: true, createdAt: true } as const
+const withColor = <T extends { id: string; color: string | null }>(u: T) => ({ ...u, color: effectiveColor(u) })
 
 export async function userRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
@@ -35,7 +38,7 @@ export async function userRoutes(app: FastifyInstance) {
   app.get('/', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (request, reply) => {
     const where = request.user.role === 'ADMIN' ? {} : { active: true }
     const users = await prisma.user.findMany({ where, select: publicSelect, orderBy: { name: 'asc' } })
-    return reply.send(users)
+    return reply.send(users.map(withColor))
   })
 
   app.post('/', { preHandler: [requireAdmin] }, async (request, reply) => {
@@ -51,7 +54,7 @@ export async function userRoutes(app: FastifyInstance) {
       select: publicSelect,
     })
     audit('user.created', { userId: user.id, role: user.role, by: request.user.id })
-    return reply.status(201).send(user)
+    return reply.status(201).send(withColor(user))
   })
 
   app.patch('/:id', { preHandler: [requireAdmin] }, async (request, reply) => {
@@ -70,6 +73,7 @@ export async function userRoutes(app: FastifyInstance) {
         ...(input.phone !== undefined && { phone: input.phone }),
         ...(input.role !== undefined && { role: input.role }),
         ...(input.active !== undefined && { active: input.active }),
+        ...(input.color !== undefined && { color: input.color ? input.color.toLowerCase() : null }),
       },
       select: publicSelect,
     })
@@ -77,7 +81,7 @@ export async function userRoutes(app: FastifyInstance) {
     if (input.role !== undefined || input.active !== undefined) {
       audit('user.updated', { userId: id, role: input.role, active: input.active, by: request.user.id })
     }
-    return reply.send(user)
+    return reply.send(withColor(user))
   })
 
   app.post('/:id/password', { preHandler: [requireAdmin] }, async (request, reply) => {

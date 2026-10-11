@@ -30,6 +30,16 @@ const envSchema = z.object({
   // JWT_SECRET: trocar o JWT_SECRET então invalida os segredos já gravados.
   ENCRYPTION_KEY: z.preprocess(blankToUndefined, z.string().min(32).optional()),
 
+  // ── Calendário (Google Calendar + Meet) ──────────────────────────────────────────────────────────────
+  // Credenciais OAuth (Google Cloud Console → APIs e serviços → Credenciais → ID do cliente OAuth, app da Web).
+  // GOOGLE_OAUTH_REDIRECT_URI = URL pública do backend + /api/public/google-calendar/callback (cadastrada no Google).
+  // APP_URL = endereço do frontend, para voltar ao CRM depois de autorizar (padrão: a 1ª origem de CORS_ORIGINS).
+  // Sem as três primeiras, o calendário funciona sem sincronizar com o Google (sem criar link do Meet).
+  GOOGLE_OAUTH_CLIENT_ID: z.preprocess(blankToUndefined, z.string().optional()),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.preprocess(blankToUndefined, z.string().optional()),
+  GOOGLE_OAUTH_REDIRECT_URI: z.preprocess(blankToUndefined, z.string().url().optional()),
+  APP_URL: z.preprocess(blankToUndefined, z.string().url().optional()),
+
   // ── Prospecção (Google Places, Tavily, Meta) e investigação de site ──────────────────────────────────
   // Orçamento INTERNO das APIs externas. SEM default de franquia: sem a janela obrigatória (api-quota.service.ts →
   // REQUIRED_WINDOWS) o provedor fica BLOQUEADO, nunca sem teto. Google Places = duas operações com contadores separados.

@@ -18,9 +18,14 @@ model User {
   passwordHash String
   role         String   @default("SELLER")
   active       Boolean  @default(true)
+  // Cor do usuário no Calendário (#RRGGBB), editável em Minha conta. Nulo = cor padrão derivada do id.
+  color        String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  meetings            Meeting[]              @relation("MeetingOwner")
+  meetingsCreated     Meeting[]              @relation("MeetingCreator")
+  googleCalendar      GoogleCalendarAccount?
   leads         Lead[]
   activities    Activity[]
   tasks         Task[]
@@ -113,6 +118,7 @@ model Lead {
   tasks      Task[]
   prospect   Prospect? // origem na Prospecção, quando o lead veio de lá
   contracts  Contract[]
+  meetings   Meeting[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -677,4 +683,44 @@ model BriefingRequest {
   createdAt        DateTime         @default(now())
 
   @@index([customerId, type])
+}
+
+// ─── Calendário ──────────────────────────────────────────────────────────────
+
+// Reunião agendada com um cliente/lead. status: SCHEDULED | DONE | NO_SHOW | CANCELLED.
+// Quando o responsável conectou o Google Calendar, o evento é criado lá e o link do Meet vem do Google (meetLink/googleEventId).
+model Meeting {
+  id              String    @id @default(cuid())
+  title           String
+  startsAt        DateTime
+  endsAt          DateTime
+  ownerId         String?
+  owner           User?     @relation("MeetingOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdById     String?
+  createdBy       User?     @relation("MeetingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  leadId          String?
+  lead            Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  clientName      String
+  clientPhone     String?
+  clientEmail     String?
+  notes           String?
+  status          String    @default("SCHEDULED")
+  meetLink        String?
+  googleEventId   String?
+  googleSyncError String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([startsAt])
+  @@index([ownerId, startsAt])
+  @@index([leadId])
+}
+
+// Conexão OAuth do usuário com o Google Calendar. O refresh token fica criptografado (AES-256-GCM, ver utils/crypto).
+model GoogleCalendarAccount {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  googleEmail     String?
+  refreshTokenEnc String
+  connectedAt     DateTime @default(now())
 }

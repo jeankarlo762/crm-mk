@@ -3,11 +3,11 @@ import { env } from './config/env'
 import { hashPassword, isBlockedPassword } from './utils/password'
 
 const DEFAULT_STAGES = [
-  { name: 'Novo', color: '#64748b', kind: 'OPEN' },
-  { name: 'Contato feito', color: '#0ea5e9', kind: 'OPEN' },
-  { name: 'Qualificado', color: '#6366f1', kind: 'OPEN' },
+  { name: 'Reunião agendada', color: '#8b5cf6', kind: 'OPEN' },
+  { name: 'Não compareceu', color: '#f43f5e', kind: 'OPEN' },
   { name: 'Proposta enviada', color: '#f59e0b', kind: 'OPEN' },
-  { name: 'Negociação', color: '#f97316', kind: 'OPEN' },
+  { name: 'Não retornou proposta', color: '#94a3b8', kind: 'OPEN' },
+  { name: 'Contrato enviado', color: '#0ea5e9', kind: 'OPEN' },
   { name: 'Ganho', color: '#16a34a', kind: 'WON' },
   { name: 'Perdido', color: '#dc2626', kind: 'LOST' },
 ]

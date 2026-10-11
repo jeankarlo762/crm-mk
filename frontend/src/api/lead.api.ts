@@ -32,7 +32,7 @@ export interface LinksEncontrados {
   outros?: string[]
 }
 export type StatusContato =
-  | 'nao_contatado' | 'contato_1' | 'contato_2' | 'contato_3' | 'sem_retorno' | 'negociando' | 'fechado' | 'recusado'
+  | 'nao_contatado' | 'contato_1' | 'contato_2' | 'contato_3' | 'reuniao_agendada' | 'sem_retorno' | 'negociando' | 'fechado' | 'recusado'
 
 // Responsável = id de um usuário do CRM (o backend devolve também responsavelNome).
 export type Responsavel = string

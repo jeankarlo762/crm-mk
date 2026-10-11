@@ -185,7 +185,7 @@ export function hostLabel(url: string): string {
 }
 
 export const CONTATO_LABEL: Record<StatusContato, string> = {
-  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', reuniao_agendada: 'Reunião agendada', sem_retorno: 'Sem retorno',
   negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 export const CONTATO_COLOR: Record<StatusContato, string> = {
@@ -193,12 +193,13 @@ export const CONTATO_COLOR: Record<StatusContato, string> = {
   contato_1: 'bg-tone-sky-solid/15 text-tone-sky-fg',
   contato_2: 'bg-tone-indigo-solid/15 text-tone-indigo-fg',
   contato_3: 'bg-tone-purple-solid/15 text-tone-purple-fg',
+  reuniao_agendada: 'bg-tone-purple-solid/15 text-tone-purple-fg',
   sem_retorno: 'bg-tone-slate-solid/15 text-tone-slate-fg',
   negociando: 'bg-tone-blue-solid/15 text-tone-blue-fg',
   fechado: 'bg-tone-green-solid/15 text-tone-green-fg',
   recusado: 'bg-tone-red-solid/15 text-tone-red-fg',
 }
-export const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
+export const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'reuniao_agendada', 'sem_retorno', 'negociando', 'fechado', 'recusado']
 // Responsáveis = usuários ativos do CRM (carregados uma vez por sessão; só ADMIN/MANAGER chegam aqui).
 export interface ResponsavelOption { id: string; name: string }
 let responsaveisCache: ResponsavelOption[] | null = null

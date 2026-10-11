@@ -5,6 +5,7 @@ import {
 } from '../utils/token'
 import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
+import { effectiveColor } from '../utils/user-color'
 
 // Hash fixo comparado quando o e-mail não existe, para o tempo de resposta não
 // revelar se a conta existe (evita enumeração de e-mails por timing).
@@ -71,11 +72,12 @@ export async function logout(token: string) {
   await prisma.refreshToken.deleteMany({ where: { tokenHash: hashToken(token) } })
 }
 
-export function getMe(userId: string) {
-  return prisma.user.findUniqueOrThrow({
+export async function getMe(userId: string) {
+  const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { id: true, name: true, email: true, phone: true, role: true, active: true, createdAt: true },
+    select: { id: true, name: true, email: true, phone: true, role: true, active: true, color: true, createdAt: true },
   })
+  return { ...user, color: effectiveColor(user) }
 }
 
 export async function changePassword(userId: string, current: string, next: string) {

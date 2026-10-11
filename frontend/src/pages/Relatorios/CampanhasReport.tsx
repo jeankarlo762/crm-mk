@@ -20,7 +20,7 @@ export const CAMPAIGN_STATUS: Record<string, { label: string; variant: 'gray' | 
   DONE: { label: 'Concluída', variant: 'green' },
 }
 export const PROSPECT_STATUS: Record<string, string> = {
-  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', reuniao_agendada: 'Reunião agendada',
   sem_retorno: 'Sem retorno', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 const RECIPIENT_STATUS: Record<string, string> = { PENDING: 'Na fila', SENT: 'Enviada', FAILED: 'Falhou', SKIPPED: 'Ignorada' }

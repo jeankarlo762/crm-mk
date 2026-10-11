@@ -4,6 +4,8 @@ import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
+import { ColorField } from '../../components/ColorField'
+import { GoogleCalendarCard } from '../../components/GoogleCalendarCard'
 import * as authApi from '../../api/auth.api'
 import { useAuthStore } from '../../store/auth.store'
 import { errMsg } from '../../utils/apiError'
@@ -16,6 +18,7 @@ export default function AccountPage() {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
+  const [color, setColor] = useState('#f97316')
   const [savingProfile, setSavingProfile] = useState(false)
 
   const [current, setCurrent] = useState('')
@@ -28,6 +31,7 @@ export default function AccountPage() {
       setName(me.name)
       setPhone(me.phone ?? '')
       setEmail(me.email)
+      if (me.color) setColor(me.color)
     }).catch(() => undefined)
   }, [])
 
@@ -35,7 +39,7 @@ export default function AccountPage() {
     if (!name.trim()) return
     setSavingProfile(true)
     try {
-      const me = await authApi.updateMe({ name: name.trim(), phone: phone.trim() || null })
+      const me = await authApi.updateMe({ name: name.trim(), phone: phone.trim() || null, color })
       setUser(me)
       toast.success('Perfil atualizado')
     } catch (err) {
@@ -75,11 +79,14 @@ export default function AccountPage() {
             <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
             <Input label="E-mail" value={email} disabled />
             <Input label="Telefone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <ColorField label="Minha cor no calendário" value={color} onChange={setColor} />
             <div className="flex justify-end">
               <Button onClick={saveProfile} loading={savingProfile} disabled={!name.trim()}>Salvar</Button>
             </div>
           </div>
         </Card>
+
+        <GoogleCalendarCard />
 
         <Card>
           <h2 className="text-base font-semibold text-fg mb-4">Alterar senha</h2>

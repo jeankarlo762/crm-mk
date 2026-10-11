@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Search, Sparkles, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight, MapPinned,
+import { Search, Sparkles, Target, Plus, X, Check, Upload, AlertTriangle, ChevronLeft, ChevronRight, MapPinned, Kanban, Table2,
 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Spinner } from '../../components/ui/Spinner'
@@ -16,6 +16,7 @@ import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareB
 import { ConsumoPanel } from './parts/ConsumoPanel'
 import { ExportMenu } from './parts/ExportMenu'
 import { DuplicatesButton, DuplicatesModal } from './parts/DuplicatesModal'
+import { LeadsKanban } from './parts/LeadsKanban'
 import { LeadsFilterBar } from './parts/LeadsFilterBar'
 import { LeadsTable } from './parts/LeadsTable'
 import { LeadDrawer } from './parts/LeadDrawer'
@@ -180,6 +181,14 @@ export default function ProspeccaoPage() {
   const [preview, setPreview] = useState<{ rows: PreviewRow[]; totalRows: number; truncated: boolean } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Layout: tabela ou quadro (kanban por status de contato). A escolha fica salva no navegador.
+  const [view, setViewState] = useState<'tabela' | 'kanban'>(() => {
+    try { return localStorage.getItem('prospeccao.view') === 'kanban' ? 'kanban' : 'tabela' } catch { return 'tabela' }
+  })
+  function setView(v: 'tabela' | 'kanban') {
+    setViewState(v)
+    try { localStorage.setItem('prospeccao.view', v) } catch { /* sem storage: vale só nesta sessão */ }
+  }
   function loadQuota() {
     leadApi.getQuota().then(setQuota).catch(() => {})
   }
@@ -354,6 +363,21 @@ export default function ProspeccaoPage() {
       navigate(`/leads?open=${r.leadId}`)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Não foi possível converter em lead')
+    }
+  }
+
+  // Kanban: soltar o card em outra coluna muda o status de contato. Otimista: volta se a API falhar.
+  async function moveToStatus(lead: Lead, status: StatusContato) {
+    setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status } : l)))
+    setUpdatingId(lead.id)
+    try {
+      const updated = await leadApi.updateLead(lead.id, { status })
+      setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+    } catch (err) {
+      setLeads((prev) => prev.map((l) => (l.id === lead.id ? { ...l, status: lead.status } : l)))
+      toast.error(errMsg(err) ?? 'Erro ao atualizar o lead')
+    } finally {
+      setUpdatingId(null)
     }
   }
 
@@ -744,8 +768,39 @@ export default function ProspeccaoPage() {
                 )}
               </div>
               {searchQ && <span className="text-sm text-fg-muted tabular-nums whitespace-nowrap">{visible.length} de {filtered.length} leads</span>}
+              <div role="group" aria-label="Layout" className="ml-auto inline-flex rounded-lg border border-border overflow-hidden text-sm">
+                {([{ v: 'tabela', label: 'Tabela', Icon: Table2 }, { v: 'kanban', label: 'Kanban', Icon: Kanban }] as const).map(({ v, label, Icon }) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setView(v)}
+                    aria-pressed={view === v}
+                    className={cn('inline-flex items-center gap-1.5 px-3 py-1.5', view === v ? 'bg-orange-500 text-white' : 'text-fg-muted hover:bg-surface-hover')}
+                  >
+                    <Icon size={14} />{label}
+                  </button>
+                ))}
+              </div>
             </div>
 
+            {view === 'kanban' ? (
+              loadingLeads ? (
+                <div className="flex items-center justify-center py-16 gap-3">
+                  <Spinner size="md" />
+                  <span className="text-sm text-fg-muted">Carregando leads...</span>
+                </div>
+              ) : (
+                <LeadsKanban
+                  leads={visible}
+                  query={search}
+                  selected={selected}
+                  updatingId={updatingId}
+                  onToggle={toggleLead}
+                  onOpen={(lead, focusNotes = false) => setDrawer({ id: lead.id, focusNotes })}
+                  onMove={moveToStatus}
+                />
+              )
+            ) : (
             <div className="bg-surface rounded-xl border border-border overflow-hidden">
               {loadingLeads ? (
                 <div className="flex items-center justify-center py-16 gap-3">
@@ -789,6 +844,7 @@ export default function ProspeccaoPage() {
                 </div>
               )}
             </div>
+            )}
           </>
         )}
       </div>

@@ -13,6 +13,8 @@ export interface User {
   phone?: string | null
   role: Role
   active: boolean
+  /** Cor no Calendário (#RRGGBB); o servidor sempre devolve uma. */
+  color?: string
   createdAt: string
 }
 

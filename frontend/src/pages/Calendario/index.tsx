@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { PageHeader } from '../../components/layout/AppLayout'
+import { Button } from '../../components/ui/Button'
+import { Spinner } from '../../components/ui/Spinner'
+import * as calendarApi from '../../api/calendar.api'
+import type { CalendarUser, GoogleStatus, Meeting } from '../../api/calendar.api'
+import { useAuthStore } from '../../store/auth.store'
+import { errMsg } from '../../utils/apiError'
+import { cn } from '../../utils/cn'
+import {
+  addDays, addMonths, dayKey, endOfDay, monthGrid, monthLabel, monthStart, startOfDay, todayKey, weekDays,
+} from './dates'
+import { MeetingModal } from './MeetingModal'
+import { MonthView, WeekView } from './Views'
+
+type View = 'mes' | 'semana'
+
+function nextHalfHour(): string {
+  const d = new Date(Date.now() + 30 * 60_000)
+  const hhmm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Sao_Paulo' })
+  const [h, m] = hhmm.split(':').map(Number)
+  return `${String(Math.min(Math.max(h, 8), 20)).padStart(2, '0')}:${m < 30 ? '00' : '30'}`
+}
+
+export default function CalendarioPage() {
+  const me = useAuthStore((s) => s.user)
+  const canAssign = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
+  const [params, setParams] = useSearchParams()
+
+  const [view, setView] = useState<View>('mes')
+  const [cursor, setCursor] = useState(todayKey())
+  const [meetings, setMeetings] = useState<Meeting[]>([])
+  const [users, setUsers] = useState<CalendarUser[]>([])
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(true)
+  const [google, setGoogle] = useState<GoogleStatus | null>(null)
+
+  const [modal, setModal] = useState<{ meeting: Meeting | null; date: string; start: string } | null>(null)
+
+  const today = todayKey()
+  const days = useMemo(() => (view === 'mes' ? monthGrid(cursor) : weekDays(cursor)), [view, cursor])
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true)
+    try {
+      setMeetings(await calendarApi.listMeetings({ from: startOfDay(days[0]).toISOString(), to: endOfDay(days[days.length - 1]).toISOString() }))
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível carregar o calendário')
+    } finally {
+      setLoading(false)
+    }
+  }, [days])
+
+  useEffect(() => { void load() }, [load])
+  useEffect(() => { calendarApi.listCalendarUsers().then(setUsers).catch(() => undefined) }, [])
+  useEffect(() => { calendarApi.googleStatus().then(setGoogle).catch(() => setGoogle(null)) }, [])
+
+  // Retorno da autorização do Google (o backend redireciona para /calendario?google=conectado|erro).
+  useEffect(() => {
+    const g = params.get('google')
+    if (!g) return
+    if (g === 'conectado') {
+      toast.success('Google Calendar conectado!')
+      calendarApi.googleStatus().then(setGoogle).catch(() => undefined)
+      calendarApi.listCalendarUsers().then(setUsers).catch(() => undefined)
+    } else {
+      toast.error(`Não foi possível conectar o Google Calendar${params.get('motivo') ? `: ${params.get('motivo')}` : ''}`)
+    }
+    setParams({}, { replace: true })
+  }, [params, setParams])
+
+  const visible = useMemo(() => meetings.filter((m) => !m.owner || !hidden.has(m.owner.id)), [meetings, hidden])
+  const byDay = useMemo(() => {
+    const map = new Map<string, Meeting[]>()
+    for (const m of visible) {
+      const k = dayKey(m.startsAt)
+      map.set(k, [...(map.get(k) ?? []), m])
+    }
+    return map
+  }, [visible])
+
+  function move(dir: -1 | 1) {
+    setCursor((c) => (view === 'mes' ? addMonths(c, dir) : addDays(c, dir * 7)))
+  }
+
+  function toggleUser(id: string) {
+    setHidden((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  }
+
+  async function connectGoogle() {
+    try {
+      window.location.href = await calendarApi.googleConnectUrl()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível iniciar a conexão com o Google')
+    }
+  }
+
+  const title = view === 'mes' ? monthLabel(cursor) : `${weekDays(cursor)[0].split('-').reverse().slice(0, 2).join('/')} a ${weekDays(cursor)[6].split('-').reverse().join('/')}`
+  const month = monthStart(cursor).slice(0, 7)
+  const count = visible.filter((m) => m.status !== 'CANCELLED').length
+
+  return (
+    <>
+      <PageHeader
+        title="Calendário"
+        subtitle="Reuniões da equipe, sincronizadas com o Google Calendar e com link do Meet"
+        action={<Button onClick={() => setModal({ meeting: null, date: today, start: nextHalfHour() })}><Plus size={16} /> Nova reunião</Button>}
+      />
+
+      {google?.configured && !google.connected && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+          <p className="text-sm text-fg flex items-center gap-2">
+            <CalendarCheck size={16} className="text-orange-500" />
+            Conecte o seu Google Calendar para criar o link do Meet automaticamente nas suas reuniões.
+          </p>
+          <Button size="sm" onClick={() => void connectGoogle()}>Conectar com o Google</Button>
+        </div>
+      )}
+      {google && !google.configured && canAssign && (
+        <p className="mb-4 text-xs text-tone-amber-fg bg-tone-amber-bg rounded-lg px-3 py-2">
+          Integração com o Google ainda não configurada no servidor (GOOGLE_OAUTH_*). As reuniões funcionam, mas sem link do Meet automático.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="inline-flex items-center gap-1">
+          <button onClick={() => move(-1)} aria-label="Anterior" className="p-2 rounded-lg border border-border text-fg-muted hover:bg-surface-hover"><ChevronLeft size={16} /></button>
+          <Button variant="secondary" size="sm" onClick={() => setCursor(today)}>Hoje</Button>
+          <button onClick={() => move(1)} aria-label="Próximo" className="p-2 rounded-lg border border-border text-fg-muted hover:bg-surface-hover"><ChevronRight size={16} /></button>
+        </div>
+        <h2 className="text-lg font-semibold text-fg capitalize">{title}</h2>
+        <span className="text-sm text-fg-muted">{count} reunião(ões)</span>
+        <div role="group" aria-label="Visão" className="ml-auto inline-flex rounded-lg border border-border overflow-hidden text-sm">
+          {([['mes', 'Mês'], ['semana', 'Semana']] as const).map(([v, label]) => (
+            <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={cn('px-3 py-1.5', view === v ? 'bg-orange-500 text-white' : 'text-fg-muted hover:bg-surface-hover')}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {users.length > 1 && (
+        <div className="flex flex-wrap gap-2 mb-4" aria-label="Usuários">
+          {users.map((u) => {
+            const off = hidden.has(u.id)
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => toggleUser(u.id)}
+                aria-pressed={!off}
+                title={off ? 'Mostrar reuniões deste usuário' : 'Ocultar reuniões deste usuário'}
+                className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-opacity', off ? 'border-border text-fg-muted opacity-50' : 'border-border text-fg')}
+              >
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: u.color }} />
+                {u.name}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {loading && meetings.length === 0 ? (
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+      ) : view === 'mes' ? (
+        <MonthView
+          days={days}
+          month={month}
+          today={today}
+          byDay={byDay}
+          onDay={(key) => setModal({ meeting: null, date: key, start: '09:00' })}
+          onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
+          onMore={(key) => { setCursor(key); setView('semana') }}
+        />
+      ) : (
+        <WeekView
+          days={days}
+          today={today}
+          byDay={byDay}
+          onSlot={(key, time) => setModal({ meeting: null, date: key, start: time })}
+          onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
+        />
+      )}
+
+      <MeetingModal
+        open={!!modal}
+        meeting={modal?.meeting ?? null}
+        defaultDate={modal?.date ?? today}
+        defaultStart={modal?.start ?? '09:00'}
+        users={users}
+        canAssign={canAssign}
+        currentUserId={me?.id ?? ''}
+        onClose={() => setModal(null)}
+        onSaved={(m) => {
+          // A reunião salva (nova ou editada) continua aberta, já com a mensagem pronta para copiar e enviar ao cliente.
+          setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })
+          void load(true)
+        }}
+        onDeleted={() => { setModal(null); void load(true) }}
+      />
+    </>
+  )
+}

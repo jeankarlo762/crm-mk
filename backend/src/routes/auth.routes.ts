@@ -5,6 +5,7 @@ import { authenticate } from '../middlewares/auth'
 import { prisma } from '../config/database'
 import { newPasswordSchema } from '../utils/password'
 import { LIMITS, optionalText, requiredText } from '../utils/validation'
+import { HEX_COLOR, effectiveColor } from '../utils/user-color'
 
 // Limite rígido contra força bruta no login/refresh.
 const strictLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }
@@ -17,6 +18,8 @@ const tokenSchema = z.object({ refreshToken: z.string().min(1, 'Refresh token ob
 const updateMeSchema = z.object({
   name: requiredText(LIMITS.short, 'Nome'),
   phone: optionalText(40),
+  // Cor no Calendário (#RRGGBB); null/vazio volta para a cor padrão.
+  color: z.string().regex(HEX_COLOR, 'Cor inválida (use #RRGGBB)').nullish().or(z.literal('').transform(() => null)),
 })
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Senha atual obrigatória').max(128),
@@ -48,10 +51,10 @@ export async function authRoutes(app: FastifyInstance) {
     const input = updateMeSchema.parse(request.body)
     const user = await prisma.user.update({
       where: { id: request.user.id },
-      data: { name: input.name, phone: input.phone ?? null },
-      select: { id: true, name: true, email: true, phone: true, role: true, active: true, createdAt: true },
+      data: { name: input.name, phone: input.phone ?? null, ...(input.color !== undefined && { color: input.color ? input.color.toLowerCase() : null }) },
+      select: { id: true, name: true, email: true, phone: true, role: true, active: true, color: true, createdAt: true },
     })
-    return reply.send(user)
+    return reply.send({ ...user, color: effectiveColor(user) })
   })
 
   app.post('/me/password', { ...strictLimit, preHandler: [authenticate] }, async (request, reply) => {

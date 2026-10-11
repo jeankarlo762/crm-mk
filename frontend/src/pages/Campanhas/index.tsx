@@ -23,10 +23,10 @@ import { useResponsaveis } from '../Prospeccao/parts/shared'
 import { OBJECTIVE_OPTIONS, VARIABLE_OPTIONS, generateVariations, previewMessage, unknownVariables, type CampaignObjective } from './messageTemplates'
 
 const PROSPECT_STATUS_LABEL: Record<StatusContato, string> = {
-  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', sem_retorno: 'Sem retorno',
+  nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', reuniao_agendada: 'Reunião agendada', sem_retorno: 'Sem retorno',
   negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
-const PROSPECT_STATUS_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'sem_retorno', 'negociando', 'fechado', 'recusado']
+const PROSPECT_STATUS_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'reuniao_agendada', 'sem_retorno', 'negociando', 'fechado', 'recusado']
 
 const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
   DRAFT: 'Rascunho', RUNNING: 'Em andamento', PAUSED: 'Pausada', DONE: 'Concluída',

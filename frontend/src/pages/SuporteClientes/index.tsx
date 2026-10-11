@@ -371,7 +371,7 @@ export default function SuporteClientesPage() {
   return (
     <div>
       <PageHeader
-        title="Suporte > Clientes"
+        title="Suporte > Pipeline"
         subtitle="Acompanhe cada cliente do cadastro até a entrega"
         action={
           <Button variant="secondary" onClick={() => load()} loading={refreshing}>
