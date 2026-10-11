@@ -22,6 +22,7 @@ import { errMsg, getFieldErrors } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateOnly, formatDateTime } from '../../utils/format'
 import type { Customer } from '../../types'
+import { openCustomerOverview } from '../../store/customerOverview.store'
 
 const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'sky' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'sky', SIGNED: 'green', CANCELLED: 'red' }
 
@@ -317,7 +318,14 @@ export default function ContratosPage() {
                       {c.items.length > 0 && ` · ${c.items.length} serviço(s)`}
                       {c.durationMonths ? ` · ${c.durationMonths} meses` : ''}
                       {c.startDate ? ` · início ${formatDateOnly(c.startDate)}` : ''}
-                      {c.customer && ` · cliente: ${c.customer.name}`}
+                      {c.customer && (
+                        <>
+                          {' · cliente: '}
+                          <button type="button" onClick={() => openCustomerOverview(c.customer!.id)} className="text-orange-600 dark:text-orange-400 hover:underline" title="Abrir visão geral do cliente">
+                            {c.customer.name}
+                          </button>
+                        </>
+                      )}
                       {c.clientEmail && ` · ${c.clientEmail}`}
                     </p>
                   </div>

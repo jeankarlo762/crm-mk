@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Table } from '../../components/ui/Table'
 import * as api from '../../api/commercial.api'
 import { useAuthStore } from '../../store/auth.store'
+import { openCustomerOverview } from '../../store/customerOverview.store'
 import { errMsg } from '../../utils/apiError'
 import { formatCurrency, formatPhone } from '../../utils/format'
 import type { Customer } from '../../types'
@@ -77,6 +78,7 @@ export default function ClientesArquivadosPage() {
         loading={loading}
         data={customers}
         keyExtractor={(c) => c.id}
+        onRowClick={(c) => openCustomerOverview(c.id)}
         emptyMessage="Nenhum cliente arquivado. Para arquivar, abra o cliente em Clientes e use o botão Arquivar."
         columns={[
           {
@@ -101,7 +103,7 @@ export default function ClientesArquivadosPage() {
                 key: 'actions',
                 header: '',
                 cell: (c: Customer) => (
-                  <Button size="sm" variant="secondary" onClick={() => setToRestore(c)}>
+                  <Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); setToRestore(c) }}>
                     <ArchiveRestore size={14} className="mr-1.5" />Desarquivar
                   </Button>
                 ),

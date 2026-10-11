@@ -12,6 +12,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { useAuthStore } from '../../store/auth.store'
+import { useCustomerOverview } from '../../store/customerOverview.store'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateTime, formatPhone, timeAgo, toDateTimeInput } from '../../utils/format'
@@ -54,7 +55,11 @@ interface CardProps {
   onShowLogins: (card: OnboardingCard) => void
   onSchedule: (card: OnboardingCard) => void
   onFinish: (card: OnboardingCard) => void
+  onOpen: (card: OnboardingCard) => void
 }
+
+/** Clique em botão, link ou campo do card faz a ação dele; no resto do card abre a visão geral do cliente. */
+const isControl = (el: EventTarget) => el instanceof Element && !!el.closest('button, a, select, input, textarea, label')
 
 function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
   const briefing = card.stage === 'CADASTRO' ? card.cadastroBriefing : card.configBriefing
@@ -70,13 +75,17 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
         a.onDragStart(card.id)
       }}
       onDragEnd={a.onDragEnd}
+      onClick={(e) => { if (!isControl(e.target)) a.onOpen(card) }}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) a.onOpen(card) }}
+      tabIndex={0}
+      title="Clique para abrir a visão geral do cliente"
       className={cn(
-        'rounded-lg border border-border bg-surface p-3 shadow-sm cursor-grab active:cursor-grabbing space-y-2',
+        'rounded-lg border border-border bg-surface p-3 shadow-sm cursor-grab active:cursor-grabbing space-y-2 hover:border-orange-300 dark:hover:border-orange-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 transition-colors',
         busy && 'opacity-60',
       )}
     >
       <div>
-        <p className="font-medium text-fg text-sm leading-tight">{card.name}</p>
+        <p className="font-medium text-fg text-sm leading-tight hover:text-orange-600 dark:hover:text-orange-400">{card.name}</p>
         {(card.contactName || card.phone) && (
           <p className="text-xs text-fg-muted mt-0.5">
             {[card.contactName, card.phone ? formatPhone(card.phone) : null].filter(Boolean).join(' · ')}
@@ -191,6 +200,8 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
 
 export default function SuporteClientesPage() {
   const canManage = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
+  const openOverview = useCustomerOverview((s) => s.open)
+  const overviewVersion = useCustomerOverview((s) => s.version)
   const [cards, setCards] = useState<OnboardingCard[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -228,6 +239,11 @@ export default function SuporteClientesPage() {
     const t = setInterval(() => load(true), REFRESH_MS)
     return () => clearInterval(t)
   }, [load])
+
+  // Briefing editado/enviado pela visão geral: atualiza o board.
+  useEffect(() => {
+    if (overviewVersion > 0) void load(true)
+  }, [overviewVersion, load])
 
   const setBusy = (id: string, on: boolean) =>
     setBusyIds((prev) => {
@@ -433,6 +449,7 @@ export default function SuporteClientesPage() {
                           onShowLogins={openLogins}
                           onSchedule={openSchedule}
                           onFinish={setFinishFor}
+                          onOpen={(card) => openOverview(card.id)}
                         />
                       ))
                     )}

@@ -15,6 +15,7 @@ import type { Lead, Nicho, StatusContato, StatusSite, ImportLeadRow, Responsavel
 import { SITE_OPTIONS, SITE_FILTER_DEFAULT, EMPTY_FILTERS, ORDEM_LABEL, compareByOrdem, normalizeSearch, inputClass, selectClass, decisionOf, progressOf, DECISION_OPTIONS, PROGRESS_OPTIONS, type Filters, type Ordem } from './parts/shared'
 import { ConsumoPanel } from './parts/ConsumoPanel'
 import { ExportMenu } from './parts/ExportMenu'
+import { DuplicatesButton, DuplicatesModal } from './parts/DuplicatesModal'
 import { LeadsFilterBar } from './parts/LeadsFilterBar'
 import { LeadsTable } from './parts/LeadsTable'
 import { LeadDrawer } from './parts/LeadDrawer'
@@ -569,6 +570,8 @@ export default function ProspeccaoPage() {
     await handleLeadUpdate(lead, { notes: text })
   }
 
+  const [dupOpen, setDupOpen] = useState(false)
+
   const drawerLead = drawer ? leads.find((l) => l.id === drawer.id) ?? null : null
   const quotaHigh = quota?.limite ? quota.usadas >= quota.limite * 0.9 : false
 
@@ -589,6 +592,7 @@ export default function ProspeccaoPage() {
           <Button variant="ghost" className="h-9 !py-0" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
             <Upload size={15} /> Importar
           </Button>
+          <DuplicatesButton onClick={() => setDupOpen(true)} />
           <ExportMenu exporting={exporting} disabled={!active || leads.length === 0} onExport={handleExport} />
         </div>
       }
@@ -845,6 +849,8 @@ export default function ProspeccaoPage() {
         onConfirm={confirmDelete}
         onClose={() => { setConfirmingDelete(false); setDeletingLead(null) }}
       />
+
+      <DuplicatesModal open={dupOpen} onClose={() => setDupOpen(false)} onDone={() => { if (activeId) void loadLeads(activeId) }} />
 
       <ImportPreviewModal
         open={!!preview}

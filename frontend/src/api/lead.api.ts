@@ -148,6 +148,19 @@ export async function listLeads(nichoId: string): Promise<Lead[]> {
   return res.data
 }
 
+// Duplicatas (mesmo celular): prévia e remoção.
+export interface DuplicateMember { id: string; arenaName: string; city: string | null; state: string | null; status: string; leadScore: number; campaigns: number; hasLead: boolean }
+export interface DuplicateGroup { groupId: string; phone: string; keep: DuplicateMember; remove: DuplicateMember[]; protectedMembers: DuplicateMember[] }
+export interface DuplicatePlan { groups: DuplicateGroup[]; totalToRemove: number }
+
+export async function getDuplicates(): Promise<DuplicatePlan> {
+  return (await api.get<DuplicatePlan>('/commercial/prospects/duplicates')).data
+}
+
+export async function removeDuplicates(groupIds: string[]): Promise<{ groups: number; removed: number }> {
+  return (await api.post<{ groups: number; removed: number }>('/commercial/prospects/duplicates/remove', { groupIds })).data
+}
+
 // Exclui vários leads de uma vez; devolve quantos foram removidos.
 export async function deleteLeads(ids: string[]): Promise<number> {
   const res = await api.post<{ deleted: number }>('/commercial/prospects/delete-many', { ids })

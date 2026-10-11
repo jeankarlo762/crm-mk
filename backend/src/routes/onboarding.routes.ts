@@ -1,10 +1,14 @@
 import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { authenticate, requireRole } from '../middlewares/auth'
 import { idParam } from '../utils/validation'
 import * as onboarding from '../services/onboarding.service'
 import * as briefing from '../services/briefing.service'
 import { scheduleDeliverySchema, stageChangeSchema } from '../schemas/onboarding.schema'
-import { sendBriefingSchema, templateInputSchema, templateUpdateSchema } from '../schemas/briefing.schema'
+import { BRIEFING_TYPES, sendBriefingSchema, submitSchema, templateInputSchema, templateUpdateSchema } from '../schemas/briefing.schema'
+
+const briefingTypeParam = z.object({ id: z.string().min(1).max(64), type: z.enum(BRIEFING_TYPES) })
+const editAnswersSchema = z.object({ answers: submitSchema })
 
 /** Suporte > Clientes (Kanban de implantação) e Briefings. Prefixo /api/support. */
 export async function onboardingRoutes(app: FastifyInstance) {
@@ -46,6 +50,20 @@ export async function onboardingRoutes(app: FastifyInstance) {
     const { type, resend } = sendBriefingSchema.parse(request.body)
     if (resend) return reply.status(201).send(await onboarding.resendBriefing(id, type, request.user.id))
     return reply.status(201).send(await briefing.sendBriefing(id, type, request.user.id))
+  })
+
+  // Equipe edita/preenche as respostas do briefing (mesma validação do link público).
+  app.put('/onboarding/:id/briefings/:type/answers', { bodyLimit: 1024 * 1024 + 4096 }, async (request, reply) => {
+    const { id, type } = briefingTypeParam.parse(request.params)
+    const { answers } = editAnswersSchema.parse(request.body)
+    const updated = await onboarding.editBriefing(id, type, answers, request.user.id)
+    return reply.send({ id: updated.id, status: updated.status, submittedAt: updated.submittedAt })
+  })
+
+  // ── Visão geral do cliente (card clicado em qualquer módulo) ──
+  app.get('/customers/:id/overview', async (request, reply) => {
+    const { id } = idParam.parse(request.params)
+    return reply.send(await onboarding.overview(id))
   })
 
   // ── Modelos de briefing (ADMIN/MANAGER) ──

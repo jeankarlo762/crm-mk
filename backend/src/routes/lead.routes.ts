@@ -8,6 +8,9 @@ import { authenticate, requireRole } from '../middlewares/auth'
 // Prospecção e campanhas: gerentes e administradores (vendedor não acessa).
 const requireSuperAdmin = requireRole('ADMIN', 'MANAGER')
 import * as leadService from '../services/lead.service'
+import * as duplicates from '../services/prospect-duplicates.service'
+import { audit } from '../utils/audit'
+import { z } from 'zod'
 import { assertActiveUser } from '../utils/validation'
 import {
   createNichoSchema, updateNichoTermosSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
@@ -135,6 +138,18 @@ export async function leadRoutes(app: FastifyInstance) {
   app.post('/delete-many', async (req: FastifyRequest, reply: FastifyReply) => {
     const { ids } = deleteLeadsSchema.parse(req.body)
     return reply.send(await leadService.deleteLeads(ids))
+  })
+
+  // Duplicatas (mesmo celular): prévia do que fica e do que sai, e remoção dos grupos escolhidos (todos se vazio).
+  app.get('/duplicates', async (_req: FastifyRequest, reply: FastifyReply) => {
+    return reply.send(await duplicates.planDuplicates())
+  })
+
+  app.post('/duplicates/remove', async (req: FastifyRequest, reply: FastifyReply) => {
+    const { groupIds } = z.object({ groupIds: z.array(z.string().min(1).max(64)).max(2000).optional() }).parse(req.body ?? {})
+    const result = await duplicates.removeDuplicates(groupIds)
+    audit('prospect.duplicates_removed', { ...result, by: req.user.id })
+    return reply.send(result)
   })
 
   // Cidades que têm lead — de um nicho (?nichoId=) ou de todos.

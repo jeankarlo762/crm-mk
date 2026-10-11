@@ -131,6 +131,61 @@ export async function onBriefingSubmitted(requestId: string) {
   }
 }
 
+// ── Visão geral do cliente (abre ao clicar no card em qualquer módulo) ──────────────────────────────
+
+const OPEN_TICKET_STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER']
+
+/** Cadastro, situação da implantação, contrato, tickets e os briefings (último de cada tipo, com respostas). */
+export async function overview(customerId: string) {
+  const c = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: {
+      id: true, name: true, contactName: true, email: true, phone: true, document: true, notes: true,
+      mrrValue: true, setupFee: true, active: true, churnedAt: true, archivedAt: true, archiveReason: true, createdAt: true,
+      arenahubTenantId: true, onboardingStage: true, onboardingStageChangedAt: true,
+      scheduledDeliveryAt: true, deliveryMeetLink: true, deliveredAt: true, provisionedAt: true, provisionError: true,
+      lead: { select: { id: true, source: true, segment: true, city: true, state: true, owner: { select: { id: true, name: true } } } },
+      contracts: {
+        select: { id: true, title: true, status: true, monthlyValue: true, setupFee: true, signedAt: true, createdAt: true, signUrl: true, signedPdfUrl: true },
+        orderBy: { createdAt: 'desc' }, take: 5,
+      },
+      tickets: { select: { id: true, title: true, status: true, priority: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 5 },
+    },
+  })
+  if (!c) throw httpError(404, 'Cliente não encontrado')
+  const [openTickets, briefings] = await Promise.all([
+    prisma.supportTicket.count({ where: { customerId, status: { in: OPEN_TICKET_STATUSES } } }),
+    briefing.listForCustomer(customerId),
+  ])
+  const latest = (type: string) => {
+    const b = briefings.find((x) => x.type === type)
+    if (!b) return null
+    const snap = b.templateSnapshot as unknown as { name: string; fields: BriefingField[] }
+    return { id: b.id, type: b.type, status: b.status, token: b.token, sentAt: b.sentAt, submittedAt: b.submittedAt, name: snap.name, fields: snap.fields, answers: b.answers }
+  }
+  const { contracts, tickets, ...rest } = c
+  return {
+    ...rest,
+    mrrValue: Number(c.mrrValue),
+    setupFee: Number(c.setupFee),
+    contracts: contracts.map((k) => ({ ...k, monthlyValue: Number(k.monthlyValue), setupFee: Number(k.setupFee) })),
+    tickets,
+    openTickets,
+    cadastroBriefing: latest('CADASTRO'),
+    configBriefing: latest('CONFIGURACAO'),
+  }
+}
+
+/**
+ * A equipe edita (ou preenche no lugar do cliente) as respostas de um briefing. Se ele ainda estava pendente, segue o
+ * mesmo fluxo de quando o cliente responde pelo link (avança a etapa e, na configuração, dispara o provisionamento).
+ */
+export async function editBriefing(customerId: string, type: 'CADASTRO' | 'CONFIGURACAO', answers: Record<string, unknown>, userId: string) {
+  const { request, wasPending } = await briefing.saveAnswersByTeam(customerId, type, answers, userId)
+  if (wasPending) await onBriefingSubmitted(request.id)
+  return request
+}
+
 // ── Provisionamento no ArenaHub ──────────────────────────────────────────────────────────────────────
 
 /** Cria e configura a arena no ArenaHub a partir do briefing de configuração. Idempotente no lado de lá (reaproveita o tenant). */

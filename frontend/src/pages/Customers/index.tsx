@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Archive, Search } from 'lucide-react'
+import { Archive, Pencil, Search } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { useAuthStore } from '../../store/auth.store'
+import { useCustomerOverview } from '../../store/customerOverview.store'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -27,6 +28,8 @@ export default function CustomersPage() {
   const [archiveReason, setArchiveReason] = useState('')
   const [archiveBusy, setArchiveBusy] = useState(false)
   const canManage = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
+  const openOverview = useCustomerOverview((s) => s.open)
+  const overviewVersion = useCustomerOverview((s) => s.version)
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300)
@@ -45,6 +48,8 @@ export default function CustomersPage() {
   }, [debounced])
 
   useEffect(() => { void load() }, [load])
+  // Briefing de cadastro preenchido pela visão geral pode atualizar contato/e-mail/telefone do cliente.
+  useEffect(() => { if (overviewVersion > 0) void load() }, [overviewVersion, load])
 
   function openEdit(c: Customer) {
     setEditing(c)
@@ -137,7 +142,7 @@ export default function CustomersPage() {
         loading={loading}
         data={customers}
         keyExtractor={(c) => c.id}
-        onRowClick={openEdit}
+        onRowClick={(c) => openOverview(c.id)}
         emptyMessage="Nenhum cliente ainda — eles aparecem aqui quando um lead é marcado como ganho."
         columns={[
           {
@@ -155,6 +160,15 @@ export default function CustomersPage() {
           { key: 'mrr', header: 'Mensalidade', cell: (c) => <span className={`whitespace-nowrap${c.active ? '' : ' text-fg-muted line-through'}`}>{formatCurrency(c.mrrValue)}</span> },
           { key: 'owner', header: 'Vendedor', cell: (c) => c.lead.owner?.name ?? '—' },
           { key: 'since', header: 'Cliente desde', cell: (c) => <span className="whitespace-nowrap text-fg-muted">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</span> },
+          {
+            key: 'actions',
+            header: '',
+            cell: (c) => (
+              <Button size="sm" variant="ghost" aria-label={`Editar ${c.name}`} title="Editar cadastro" onClick={(e) => { e.stopPropagation(); openEdit(c) }}>
+                <Pencil size={14} />
+              </Button>
+            ),
+          },
         ]}
       />
 

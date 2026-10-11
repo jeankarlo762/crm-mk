@@ -28,6 +28,7 @@ import {
   PRIORITY_LABEL, SOURCE_LABEL, STATUS_LABEL, TICKET_PRIORITY, TICKET_STATUS,
   type Ticket, type TicketDetail, type TicketFilters, type TicketMessage, type TicketPriority, type TicketStatus, type TicketSummary,
 } from '../../api/support.api'
+import { openCustomerOverview } from '../../store/customerOverview.store'
 
 const ATTACHMENT_ACCEPT = 'image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip'
 
@@ -178,7 +179,14 @@ function TicketDrawer({ ticketId, onClose, onChanged }: { ticketId: string | nul
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 mt-4 text-sm">
                 <div className="col-span-2">
                   <p className="text-xs text-fg-muted">Cliente</p>
-                  <p className="text-fg inline-flex items-center gap-1"><Building2 size={13} className="text-fg-muted" />{ticket.customer?.name ?? ticket.customerName ?? <span className="text-fg-muted">não vinculado</span>}</p>
+                  <p className="text-fg inline-flex items-center gap-1">
+                    <Building2 size={13} className="text-fg-muted" />
+                    {ticket.customer ? (
+                      <button type="button" onClick={() => openCustomerOverview(ticket.customer!.id)} className="hover:underline hover:text-orange-600 dark:hover:text-orange-400" title="Abrir visão geral do cliente">
+                        {ticket.customer.name}
+                      </button>
+                    ) : ticket.customerName ?? <span className="text-fg-muted">não vinculado</span>}
+                  </p>
                   {(ticket.contactName || ticket.contactEmail || ticket.contactPhone) && (
                     <p className="text-xs text-fg-muted">{[ticket.contactName, ticket.contactEmail, ticket.contactPhone].filter(Boolean).join(' · ')}</p>
                   )}

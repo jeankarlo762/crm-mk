@@ -83,6 +83,56 @@ export const getCredentials = (id: string) => api.get<Credential[]>(`/support/on
 export const listBriefings = (id: string) => api.get<BriefingRequest[]>(`/support/onboarding/${id}/briefings`).then((r) => r.data)
 export const sendBriefing = (id: string, type: BriefingType, resend = false) => api.post<BriefingRequest>(`/support/onboarding/${id}/briefings`, resend ? { type, resend: true } : { type }).then((r) => r.data)
 
+/** Equipe edita/preenche as respostas do briefing (mesma validação do link público). Pendente vira respondido. */
+export const saveBriefingAnswers = (id: string, type: BriefingType, answers: Record<string, unknown>) =>
+  api.put<{ id: string; status: 'SUBMITTED'; submittedAt: string }>(`/support/onboarding/${id}/briefings/${type}/answers`, { answers }).then((r) => r.data)
+
+// ── Visão geral do cliente ──
+export interface OverviewBriefing {
+  id: string
+  type: BriefingType
+  status: 'PENDING' | 'SUBMITTED'
+  token: string
+  sentAt: string
+  submittedAt: string | null
+  name: string
+  fields: BriefingField[]
+  answers: Record<string, unknown> | null
+}
+
+export interface CustomerOverview {
+  id: string
+  name: string
+  contactName: string | null
+  email: string | null
+  phone: string | null
+  document: string | null
+  notes: string | null
+  mrrValue: number
+  setupFee: number
+  active: boolean
+  churnedAt: string | null
+  archivedAt: string | null
+  archiveReason: string | null
+  createdAt: string
+  arenahubTenantId: string | null
+  onboardingStage: OnboardingStage
+  onboardingStageChangedAt: string
+  scheduledDeliveryAt: string | null
+  deliveryMeetLink: string | null
+  deliveredAt: string | null
+  provisionedAt: string | null
+  provisionError: string | null
+  lead: { id: string; source: string | null; segment: string | null; city: string | null; state: string | null; owner: { id: string; name: string } | null } | null
+  contracts: { id: string; title: string; status: 'DRAFT' | 'SENT' | 'SIGNED' | 'CANCELLED'; monthlyValue: number; setupFee: number; signedAt: string | null; createdAt: string; signUrl: string | null; signedPdfUrl: string | null }[]
+  tickets: { id: string; title: string; status: string; priority: string; createdAt: string }[]
+  openTickets: number
+  cadastroBriefing: OverviewBriefing | null
+  configBriefing: OverviewBriefing | null
+}
+
+export const getCustomerOverview = (id: string) => api.get<CustomerOverview>(`/support/customers/${id}/overview`).then((r) => r.data)
+
 export const listTemplates = () => api.get<BriefingTemplate[]>('/support/briefing-templates').then((r) => r.data)
 export const createTemplate = (b: BriefingTemplateInput) => api.post<BriefingTemplate>('/support/briefing-templates', b).then((r) => r.data)
 export const updateTemplate = (id: string, b: Partial<Omit<BriefingTemplateInput, 'type'>>) => api.patch<BriefingTemplate>(`/support/briefing-templates/${id}`, b).then((r) => r.data)

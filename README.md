@@ -220,6 +220,25 @@ SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenah
 SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-support-arenahub -- --apply  # grava
 ```
 
+## Visão geral do cliente
+
+Clicar no card ou na linha de um cliente em qualquer módulo (Suporte → Clientes, Clientes, Clientes arquivados,
+Financeiro, cliente de um ticket ou de um contrato) abre a **visão geral** dele, em três abas:
+
+- **Visão geral**: cadastro, etapa da implantação, arena no ArenaHub, entrega, contratos e tickets recentes.
+- **Briefing**: respostas do briefing de cadastro.
+- **Configuração**: respostas do briefing de configuração.
+
+Nas abas de briefing a equipe pode **editar** as respostas (ou **preencher pelo cliente**), com o mesmo formulário e as
+mesmas validações do link público. Se o briefing ainda estava pendente, salvar conta como resposta do cliente: o card
+avança de etapa e, na configuração, a arena é criada no ArenaHub. Editar um briefing já respondido só atualiza as
+respostas no CRM; o que já foi aplicado na arena se ajusta no ArenaHub.
+
+| Rota | Uso |
+|---|---|
+| `GET /api/support/customers/:id/overview` | dados da visão geral (cadastro, implantação, contratos, tickets e o último briefing de cada tipo) |
+| `PUT /api/support/onboarding/:id/briefings/:type/answers` | equipe grava as respostas (`{ answers }`); `type` = `CADASTRO` ou `CONFIGURACAO` |
+
 ## Financeiro (portado do Super Admin do ArenaHub)
 
 Menu **Financeiro**: *Visão geral* e *Contratos* para `ADMIN`/`MANAGER`; *Integrações* só `ADMIN`. Rotas em

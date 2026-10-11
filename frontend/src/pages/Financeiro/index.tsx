@@ -13,6 +13,7 @@ import { CONTRACT_STATUS_LABEL, type FinancialOverview } from '../../api/financi
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency } from '../../utils/format'
+import { openCustomerOverview } from '../../store/customerOverview.store'
 
 type Period = 'month' | 'quarter' | 'year' | 'custom'
 
@@ -129,9 +130,10 @@ export default function FinanceiroPage() {
           <Table
             data={rows}
             keyExtractor={(c) => c.id}
+            onRowClick={(c) => openCustomerOverview(c.id)}
             emptyMessage="Nenhum cliente ainda. Eles entram aqui quando um lead é marcado como ganho."
             columns={[
-              { key: 'name', header: 'Cliente', cell: (c) => <Link to="/clientes" className="font-medium text-fg hover:underline">{c.name}</Link> },
+              { key: 'name', header: 'Cliente', cell: (c) => <span className="font-medium text-fg hover:underline">{c.name}</span> },
               { key: 'status', header: 'Situação', cell: (c) => <Badge label={c.active ? 'Ativo' : 'Cancelado'} variant={c.active ? 'green' : 'red'} /> },
               { key: 'mrr', header: 'Mensalidade', cell: (c) => <span className={cn('whitespace-nowrap font-semibold', c.active ? 'text-green-600 dark:text-green-400' : 'text-fg-muted line-through')}>{formatCurrency(c.mrrValue)}</span> },
               { key: 'setup', header: 'Implantação', cell: (c) => <span className="whitespace-nowrap">{formatCurrency(c.setupFee)}</span> },

@@ -5,6 +5,7 @@ import { cn } from '../../utils/cn'
 import { useAuth } from '../../hooks/useAuth'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { navGroups } from '../../config/modules'
+import { CustomerOverviewModal } from '../customer/CustomerOverviewModal'
 
 /** Marca do Grupo MK (public/logo.svg) sobre um quadro branco, para ler bem na barra escura. */
 function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
@@ -154,6 +155,9 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Visão geral do cliente: aberta ao clicar no card/linha do cliente em qualquer módulo */}
+      <CustomerOverviewModal />
     </div>
   )
 }

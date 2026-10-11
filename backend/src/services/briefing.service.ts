@@ -240,6 +240,27 @@ export function validateAnswers(fields: BriefingField[], answers: Record<string,
   return out
 }
 
+/**
+ * Edição pela equipe (CRM): grava as respostas do briefing mais recente do tipo, validando contra o snapshot dele
+ * (mesmas regras do link público). Se o cliente ainda não respondeu, a resposta da equipe vale como envio.
+ * Sem nenhum envio ainda, cria um (com o modelo ativo) para ter onde gravar.
+ */
+export async function saveAnswersByTeam(customerId: string, type: BriefingType, answers: Record<string, unknown>, userId: string) {
+  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })
+  if (!customer) throw httpError(404, 'Cliente não encontrado')
+  let r = await prisma.briefingRequest.findFirst({ where: { customerId, type }, orderBy: { createdAt: 'desc' } })
+  if (!r) r = await sendBriefing(customerId, type, userId)
+  const snap = r.templateSnapshot as unknown as { fields: BriefingField[] }
+  const clean = validateAnswers(snap.fields, splitAnswers(answers).answers)
+  const wasPending = r.status !== 'SUBMITTED'
+  const updated = await prisma.briefingRequest.update({
+    where: { id: r.id },
+    data: { answers: clean as Prisma.InputJsonValue, status: 'SUBMITTED', submittedAt: r.submittedAt ?? new Date() },
+  })
+  audit('briefing.edited_by_team', { customerId, type, requestId: r.id, userId, wasPending })
+  return { request: updated, wasPending }
+}
+
 export async function submitPublic(token: string, answers: Record<string, unknown>) {
   const r = await prisma.briefingRequest.findUnique({ where: { token } })
   if (!r) throw httpError(404, 'Link inválido ou expirado')
