@@ -34,6 +34,12 @@ export async function reportRoutes(app: FastifyInstance) {
     return reply.send(await reports.usersReport(period(periodQuery.parse(req.query))))
   })
 
+  app.get<{ Params: { id: string } }>('/users/:id', async (req, reply) => {
+    const out = await reports.userDetailReport(req.params.id, period(periodQuery.parse(req.query)))
+    if (!out) throw httpError(404, 'Usuário não encontrado')
+    return reply.send(out)
+  })
+
   app.get('/commercial', async (req, reply) => {
     const q = periodQuery.extend({ ownerId: idQuery }).parse(req.query)
     return reply.send(await reports.commercialReport({ ...period(q), ownerId: q.ownerId }))

@@ -121,7 +121,7 @@ export default function CalendarioPage() {
       )}
       {google && !google.configured && canAssign && (
         <p className="mb-4 text-xs text-tone-amber-fg bg-tone-amber-bg rounded-lg px-3 py-2">
-          Integração com o Google ainda não configurada no servidor (GOOGLE_OAUTH_*). As reuniões funcionam, mas sem link do Meet automático.
+          Integração com o Google ainda não configurada. As reuniões funcionam, mas sem link do Meet automático. Configure em Configurações › Google Calendar.
         </p>
       )}
 

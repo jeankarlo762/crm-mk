@@ -111,7 +111,7 @@ export default function DashboardPage() {
               icon={AlarmClock}
               label="Tarefas"
               value={k.overdueTasks}
-              hint={<><Link to="/tarefas" className="underline">atrasada(s)</Link> · {k.todayTasks} para hoje</>}
+              hint={<><Link to="/quadro" className="underline">atrasada(s)</Link> · {k.todayTasks} para hoje</>}
               tone={k.overdueTasks > 0 ? 'red' : 'green'}
             />
           </div>

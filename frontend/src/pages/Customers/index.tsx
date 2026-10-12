@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Archive, Pencil, Search } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
@@ -20,6 +21,7 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
+  const [showCancelled, setShowCancelled] = useState(false)
 
   const [editing, setEditing] = useState<Customer | null>(null)
   const [form, setForm] = useState({ name: '', contactName: '', email: '', phone: '', document: '', mrrValue: '0', setupFee: '0', active: true, notes: '', arenahubTenantId: '' })
@@ -39,13 +41,14 @@ export default function CustomersPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setCustomers(await api.listCustomers(debounced || undefined))
+      // Clientes ativos = quem já assinou contrato (e não cancelou). Os cancelados só entram se pedir.
+      setCustomers(await api.listCustomers(debounced || undefined, false, { signed: true, cancelled: showCancelled }))
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao carregar os clientes')
     } finally {
       setLoading(false)
     }
-  }, [debounced])
+  }, [debounced, showCancelled])
 
   useEffect(() => { void load() }, [load])
   // Briefing de cadastro preenchido pela visão geral pode atualizar contato/e-mail/telefone do cliente.
@@ -124,18 +127,25 @@ export default function CustomersPage() {
   return (
     <>
       <PageHeader
-        title="Clientes"
-        subtitle={`${customers.filter((c) => c.active).length} cliente(s) ativos · ${formatCurrency(mrrTotal)} de receita recorrente mensal`}
+        title="Clientes ativos"
+        subtitle={`${customers.filter((c) => c.active).length} cliente(s) com contrato assinado · ${formatCurrency(mrrTotal)} de receita recorrente mensal`}
+        action={<Link to="/clientes/arquivados" className="inline-flex items-center gap-1.5 text-sm text-orange-600 dark:text-orange-400 hover:underline"><Archive size={14} /> Ver clientes arquivados</Link>}
       />
 
-      <div className="relative max-w-sm mb-5">
-        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar nome, contato, e-mail, telefone"
-          className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
-        />
+      <div className="flex flex-wrap items-center gap-4 mb-5">
+        <div className="relative w-full max-w-sm">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar nome, contato, e-mail, telefone"
+            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+          />
+        </div>
+        <label className="inline-flex items-center gap-2 text-sm text-fg-muted cursor-pointer select-none">
+          <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} className="w-4 h-4 rounded accent-orange-500" />
+          Incluir cancelados
+        </label>
       </div>
 
       <Table
@@ -143,7 +153,7 @@ export default function CustomersPage() {
         data={customers}
         keyExtractor={(c) => c.id}
         onRowClick={(c) => openOverview(c.id)}
-        emptyMessage="Nenhum cliente ainda — eles aparecem aqui quando um lead é marcado como ganho."
+        emptyMessage="Nenhum cliente ativo ainda — eles aparecem aqui depois que o contrato é assinado."
         columns={[
           {
             key: 'name',

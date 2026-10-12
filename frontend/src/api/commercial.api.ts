@@ -1,6 +1,6 @@
 import api from './axios'
 import type {
-  Activity, Customer, DashboardData, Lead, LeadDetail, LeadInput, LoggableActivityType, Stage, StageKind, Task,
+  Activity, BoardList, Customer, DashboardData, Lead, LeadDetail, LeadInput, LoggableActivityType, Stage, StageKind, Task,
 } from '../types'
 
 const base = '/commercial'
@@ -92,7 +92,7 @@ export async function deleteLead(id: string): Promise<void> {
   await api.delete(`${base}/leads/${id}`)
 }
 
-// ── Tarefas ──────────────────────────────────────────────────────────────────
+// ── Tarefas / Quadro ─────────────────────────────────────────────────────────
 export async function listTasks(params: { status?: 'open' | 'done' | 'all'; mine?: boolean } = {}): Promise<Task[]> {
   const { data } = await api.get<Task[]>(`${base}/tasks`, {
     params: { status: params.status ?? 'open', mine: params.mine ? 'true' : 'false' },
@@ -100,17 +100,21 @@ export async function listTasks(params: { status?: 'open' | 'done' | 'all'; mine
   return data
 }
 
-export async function createTask(input: {
+export interface TaskInput {
   title: string
-  dueAt: string
+  description?: string | null
+  dueAt?: string | null
   leadId?: string | null
   assigneeId?: string | null
-}): Promise<Task> {
+  listId?: string | null
+}
+
+export async function createTask(input: TaskInput): Promise<Task> {
   const { data } = await api.post<Task>(`${base}/tasks`, input)
   return data
 }
 
-export async function updateTask(id: string, input: { title?: string; dueAt?: string; done?: boolean }): Promise<Task> {
+export async function updateTask(id: string, input: Partial<TaskInput> & { done?: boolean }): Promise<Task> {
   const { data } = await api.patch<Task>(`${base}/tasks/${id}`, input)
   return data
 }
@@ -119,9 +123,42 @@ export async function deleteTask(id: string): Promise<void> {
   await api.delete(`${base}/tasks/${id}`)
 }
 
+export async function getBoard(params: { mine?: boolean; assigneeId?: string } = {}): Promise<BoardList[]> {
+  const { data } = await api.get<BoardList[]>(`${base}/tasks/board`, {
+    params: { mine: params.mine ? 'true' : 'false', ...(params.assigneeId ? { assigneeId: params.assigneeId } : {}) },
+  })
+  return data
+}
+
+/** Move o cartão para uma lista, entre os vizinhos (acima/abaixo) onde foi solto. */
+export async function moveTask(id: string, input: { listId: string; prevId?: string | null; nextId?: string | null }): Promise<Task> {
+  const { data } = await api.post<Task>(`${base}/tasks/${id}/move`, input)
+  return data
+}
+
+export async function createTaskList(input: { name: string; kind?: 'OPEN' | 'DONE' }): Promise<void> {
+  await api.post(`${base}/task-lists`, input)
+}
+export async function updateTaskList(id: string, input: { name?: string; kind?: 'OPEN' | 'DONE' }): Promise<void> {
+  await api.patch(`${base}/task-lists/${id}`, input)
+}
+export async function reorderTaskLists(ids: string[]): Promise<void> {
+  await api.put(`${base}/task-lists/reorder`, { ids })
+}
+export async function deleteTaskList(id: string): Promise<void> {
+  await api.delete(`${base}/task-lists/${id}`)
+}
+
 // ── Clientes ─────────────────────────────────────────────────────────────────
-export async function listCustomers(q?: string, archived = false): Promise<Customer[]> {
-  const { data } = await api.get<Customer[]>(`${base}/customers`, { params: { ...(q ? { q } : {}), ...(archived ? { archived: 'true' } : {}) } })
+export async function listCustomers(q?: string, archived = false, opts: { signed?: boolean; cancelled?: boolean } = {}): Promise<Customer[]> {
+  const { data } = await api.get<Customer[]>(`${base}/customers`, {
+    params: {
+      ...(q ? { q } : {}),
+      ...(archived ? { archived: 'true' } : {}),
+      ...(opts.signed ? { signed: 'true' } : {}),
+      ...(opts.cancelled ? { cancelled: 'true' } : {}),
+    },
+  })
   return data
 }
 

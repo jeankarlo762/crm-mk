@@ -68,7 +68,7 @@ const toEvent = (m: { id: string; title: string; startsAt: Date; endsAt: Date; c
  * Nunca lança: qualquer falha vira `googleSyncError` na própria reunião (dá para tentar de novo).
  */
 export async function syncMeeting(id: string, previous?: { ownerId: string | null; googleEventId: string | null }): Promise<void> {
-  if (!isGoogleConfigured()) return
+  if (!(await isGoogleConfigured())) return
   const m = await prisma.meeting.findUnique({ where: { id } })
   if (!m) return
   const save = (data: Prisma.MeetingUpdateInput) => prisma.meeting.update({ where: { id }, data })
@@ -194,7 +194,7 @@ export async function resyncMeeting(id: string, actor: Actor) {
 
 export async function deleteMeeting(id: string, actor: Actor) {
   const m = await loadEditable(id, actor)
-  if (m.googleEventId && m.ownerId && isGoogleConfigured()) await deleteEvent(m.ownerId, m.googleEventId).catch(() => undefined)
+  if (m.googleEventId && m.ownerId && (await isGoogleConfigured())) await deleteEvent(m.ownerId, m.googleEventId).catch(() => undefined)
   await prisma.meeting.delete({ where: { id } })
 }
 

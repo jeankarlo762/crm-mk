@@ -3,6 +3,7 @@ import { prisma } from '../config/database'
 import { env } from '../config/env'
 import { decryptSecret, encryptSecret } from '../utils/crypto'
 import { httpError } from '../utils/errors'
+import { defaultAppUrl, getEffectiveConfig, type GoogleConfig } from './google-config.service'
 
 /**
  * Google Calendar por usuário (OAuth 2.0 com refresh token criptografado). Cada reunião vira um evento no calendário
@@ -20,17 +21,19 @@ const TIMEOUT_MS = 15_000
 
 export class GoogleReconnectError extends Error {}
 
-export function isGoogleConfigured(): boolean {
-  return !!(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && env.GOOGLE_OAUTH_REDIRECT_URI)
+export async function isGoogleConfigured(): Promise<boolean> {
+  return !!(await getEffectiveConfig())
 }
 
 /** Endereço do frontend para onde o usuário volta depois de autorizar. */
-export function appUrl(): string {
-  return (env.APP_URL ?? env.CORS_ORIGINS?.split(',')[0]?.trim() ?? 'http://localhost:5173').replace(/\/$/, '')
+export async function appUrl(): Promise<string> {
+  return (await getEffectiveConfig())?.appUrl ?? defaultAppUrl()
 }
 
-function requireConfigured() {
-  if (!isGoogleConfigured()) throw httpError(503, 'Integração com o Google Calendar não configurada no servidor (GOOGLE_OAUTH_*)')
+async function requireConfigured(): Promise<GoogleConfig> {
+  const cfg = await getEffectiveConfig()
+  if (!cfg) throw httpError(503, 'Integração com o Google Calendar não configurada (Configurações > Google Calendar)')
+  return cfg
 }
 
 // O "state" do OAuth é um JWT curto assinado: prova que o retorno do Google pertence ao usuário que iniciou a conexão.
@@ -43,11 +46,11 @@ export function verifyState(state: string): string {
   return d.sub
 }
 
-export function buildAuthUrl(userId: string): string {
-  requireConfigured()
+export async function buildAuthUrl(userId: string): Promise<string> {
+  const cfg = await requireConfigured()
   const q = new URLSearchParams({
-    client_id: env.GOOGLE_OAUTH_CLIENT_ID as string,
-    redirect_uri: env.GOOGLE_OAUTH_REDIRECT_URI as string,
+    client_id: cfg.clientId,
+    redirect_uri: cfg.redirectUri,
     response_type: 'code',
     scope: SCOPES.join(' '),
     access_type: 'offline', // refresh token
@@ -83,13 +86,13 @@ const cache = new Map<string, { token: string; until: number }>()
 
 /** Conclui a autorização: troca o código pelo refresh token e guarda criptografado. Devolve o usuário que conectou. */
 export async function completeOAuth(code: string, state: string): Promise<string> {
-  requireConfigured()
+  const cfg = await requireConfigured()
   const userId = verifyState(state)
   const r = await postForm(TOKEN_URL, {
     code,
-    client_id: env.GOOGLE_OAUTH_CLIENT_ID as string,
-    client_secret: env.GOOGLE_OAUTH_CLIENT_SECRET as string,
-    redirect_uri: env.GOOGLE_OAUTH_REDIRECT_URI as string,
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
+    redirect_uri: cfg.redirectUri,
     grant_type: 'authorization_code',
   })
   if (!r.ok) throw new Error(`Google recusou o código (${r.status}): ${String(r.json.error_description ?? r.json.error ?? '')}`)
@@ -127,12 +130,12 @@ export async function disconnect(userId: string): Promise<void> {
 async function accessToken(userId: string): Promise<string> {
   const hit = cache.get(userId)
   if (hit && hit.until > Date.now() + 60_000) return hit.token
-  requireConfigured()
+  const cfg = await requireConfigured()
   const acc = await prisma.googleCalendarAccount.findUnique({ where: { userId } })
   if (!acc) throw new GoogleReconnectError('Google Calendar não conectado')
   const r = await postForm(TOKEN_URL, {
-    client_id: env.GOOGLE_OAUTH_CLIENT_ID as string,
-    client_secret: env.GOOGLE_OAUTH_CLIENT_SECRET as string,
+    client_id: cfg.clientId,
+    client_secret: cfg.clientSecret,
     refresh_token: decryptSecret(acc.refreshTokenEnc),
     grant_type: 'refresh_token',
   })

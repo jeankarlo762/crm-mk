@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import {
   X, Pencil, Archive, ArchiveRestore, Trash2, Phone, Mail, MessageCircle, Calendar, StickyNote,
-  ArrowRightLeft, Plus, Check, MapPin, User as UserIcon, UserCog,
+  ArrowRightLeft, Plus, Check, MapPin, User as UserIcon, UserCog, FileText,
 } from 'lucide-react'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
@@ -12,6 +12,8 @@ import { Spinner } from './ui/Spinner'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { LeadFormModal } from './LeadFormModal'
 import { LostReasonModal } from './LostReasonModal'
+import { ProposalFormModal } from './ProposalFormModal'
+import { downloadProposalPdf } from '../api/proposals.api'
 import * as api from '../api/commercial.api'
 import { useAuthStore } from '../store/auth.store'
 import { errMsg } from '../utils/apiError'
@@ -35,7 +37,7 @@ const ACTIVITY_ICONS: Record<ActivityType, typeof Phone> = {
 const LOGGABLE: LoggableActivityType[] = ['NOTE', 'CALL', 'WHATSAPP', 'EMAIL', 'MEETING']
 
 function isOverdue(task: Task): boolean {
-  return !task.done && new Date(task.dueAt).getTime() < Date.now()
+  return !task.done && !!task.dueAt && new Date(task.dueAt).getTime() < Date.now()
 }
 
 function defaultDue(): string {
@@ -75,6 +77,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
   const [changingStage, setChangingStage] = useState(false)
   const [changingOwner, setChangingOwner] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [proposalOpen, setProposalOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
   const [actType, setActType] = useState<LoggableActivityType>('NOTE')
@@ -258,10 +261,13 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                       {lead.stage.name}
                     </span>
                     {lead.archived && <span className="text-xs text-fg-muted">arquivado</span>}
-                    <span className="text-sm font-semibold text-fg">{formatCurrency(lead.value)}</span>
+                    <span className="text-sm font-semibold text-fg" title="Total do contrato: valor mensal × prazo + implantação">{formatCurrency(lead.value)}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
+                  <button onClick={() => setProposalOpen(true)} aria-label="Gerar proposta" title="Gerar proposta (PDF)" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+                    <FileText size={16} />
+                  </button>
                   <button onClick={() => setEditOpen(true)} aria-label="Editar" title="Editar" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     <Pencil size={16} />
                   </button>
@@ -339,6 +345,10 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                 </Field>
                 <Field label="CPF / CNPJ">{lead.document}</Field>
                 <Field label="Origem">{lead.source}</Field>
+                <Field label="Valor mensal">{lead.monthlyValue > 0 && formatCurrency(lead.monthlyValue)}</Field>
+                <Field label="Implantação">{lead.setupValue > 0 && formatCurrency(lead.setupValue)}</Field>
+                <Field label="Prazo">{lead.termMonths && `${lead.termMonths} meses`}</Field>
+                <Field label="Total do contrato">{lead.value > 0 && formatCurrency(lead.value)}</Field>
                 <Field label="Cidade / UF">
                   {(lead.city || lead.state) && (
                     <span className="inline-flex items-center gap-1"><MapPin size={12} className="text-fg-muted" />{[lead.city, lead.state].filter(Boolean).join(' / ')}</span>
@@ -459,7 +469,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                               <div className="min-w-0 flex-1">
                                 <p className={cn('text-sm text-fg', t.done && 'line-through text-fg-muted')}>{t.title}</p>
                                 <p className={cn('text-xs', overdue ? 'text-tone-red-fg font-medium' : 'text-fg-muted')}>
-                                  {formatDateTime(t.dueAt)}{overdue && ' · atrasada'}{t.assignee && ` · ${t.assignee.name}`}
+                                  {t.dueAt ? formatDateTime(t.dueAt) : 'Sem prazo'}{overdue && ' · atrasada'}{t.assignee && ` · ${t.assignee.name}`}
                                 </p>
                               </div>
                               <button onClick={() => removeTask(t)} aria-label="Excluir tarefa" className="p-1.5 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
@@ -488,6 +498,14 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
             users={users}
             canAssign={canAssign}
             onSaved={() => void refresh()}
+          />
+          <ProposalFormModal
+            open={proposalOpen}
+            lead={lead}
+            onClose={() => setProposalOpen(false)}
+            onSaved={(proposal, { download }) => {
+              if (download) void downloadProposalPdf(proposal).catch((err) => toast.error(errMsg(err) ?? 'Não foi possível gerar o PDF'))
+            }}
           />
           <LostReasonModal
             open={!!lostTarget}

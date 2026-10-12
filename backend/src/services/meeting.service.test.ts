@@ -15,7 +15,7 @@ const g = vi.hoisted(() => ({
 vi.mock('../config/database', () => ({ prisma: db }))
 vi.mock('./google-calendar.service', () => ({
   MEETING_TZ: 'America/Sao_Paulo',
-  isGoogleConfigured: () => g.configured,
+  isGoogleConfigured: async () => g.configured,
   getConnection: async (id: string) => (g.connected.has(id) ? { googleEmail: 'x@y.com' } : null),
   connectedUserIds: async (ids: string[]) => new Set(ids.filter((i) => g.connected.has(i))),
   createEvent: g.createEvent,

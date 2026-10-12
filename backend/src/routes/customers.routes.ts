@@ -39,10 +39,16 @@ export async function customerRoutes(app: FastifyInstance) {
       q: z.string().trim().max(LIMITS.short).optional(),
       // Padrão: só os não arquivados. archived=true lista os arquivados (módulo Clientes arquivados).
       archived: z.enum(['true', 'false']).default('false'),
+      // signed=true: só clientes que já assinaram contrato (tela Clientes ativos). Por padrão, ativos; cancelled=true inclui os cancelados.
+      signed: z.enum(['true', 'false']).default('false'),
+      cancelled: z.enum(['true', 'false']).default('false'),
     }).parse(request.query)
     const archived = q.archived === 'true'
+    const signed = q.signed === 'true'
     const where: Prisma.CustomerWhereInput = {
       archivedAt: archived ? { not: null } : null,
+      ...(signed && { contracts: { some: { status: 'SIGNED' } } }),
+      ...(signed && q.cancelled !== 'true' && !archived && { active: true }),
       ...(isRestricted(request) && { lead: { ownerId: request.user.id } }),
       ...(q.q && {
         OR: [

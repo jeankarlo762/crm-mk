@@ -6,6 +6,8 @@ import { audit } from '../utils/audit'
 import { LIMITS, idParam, optionalText, requiredText } from '../utils/validation'
 import * as meetings from '../services/meeting.service'
 import * as google from '../services/google-calendar.service'
+import * as googleConfig from '../services/google-config.service'
+import { requireAdmin } from '../middlewares/auth'
 
 const isoDate = z.string().datetime({ offset: true, message: 'Data/hora inválida' }).transform((v) => new Date(v))
 const optionalEmail = z.string().trim().max(LIMITS.short).email('E-mail inválido').nullish().or(z.literal('').transform(() => null))
@@ -72,12 +74,45 @@ export async function calendarRoutes(app: FastifyInstance) {
   // ── Conexão do usuário logado com o Google Calendar ──
   app.get('/google/status', async (request, reply) => {
     const conn = await google.getConnection(request.user.id)
-    return reply.send({ configured: google.isGoogleConfigured(), connected: !!conn, email: conn?.googleEmail ?? null, connectedAt: conn?.connectedAt ?? null })
+    return reply.send({ configured: await google.isGoogleConfigured(), connected: !!conn, email: conn?.googleEmail ?? null, connectedAt: conn?.connectedAt ?? null })
   })
 
   app.post('/google/connect', async (request, reply) => {
-    if (!google.isGoogleConfigured()) throw httpError(503, 'O administrador ainda não configurou a integração com o Google (GOOGLE_OAUTH_* no servidor)')
-    return reply.send({ url: google.buildAuthUrl(request.user.id) })
+    if (!(await google.isGoogleConfigured())) throw httpError(503, 'O administrador ainda não configurou a integração com o Google (Configurações > Google Calendar)')
+    return reply.send({ url: await google.buildAuthUrl(request.user.id) })
+  })
+
+  // ── Credenciais do Google (tela de Configurações, só ADMIN) ──
+  const configBody = z.object({
+    clientId: z.string().trim().max(300).optional(),
+    clientSecret: z.string().trim().max(300).optional(), // vazio = mantém o atual
+    redirectUri: z.string().trim().url('URL de retorno inválida').max(500).or(z.literal('')).optional(),
+    appUrl: z.string().trim().url('Endereço do CRM inválido').max(500).or(z.literal('')).optional(),
+  })
+
+  // Sugestões para a tela: o backend vê a própria URL pública e a origem do frontend que fez a chamada.
+  const suggestions = (request: { headers: Record<string, string | string[] | undefined> }) => {
+    const h = (k: string) => { const v = request.headers[k]; return Array.isArray(v) ? v[0] : v }
+    const host = h('x-forwarded-host') ?? h('host')
+    const proto = h('x-forwarded-proto')?.split(',')[0] ?? (host?.startsWith('localhost') ? 'http' : 'https')
+    return { suggestedRedirectUri: host ? `${proto}://${host}/api/public/google-calendar/callback` : '', suggestedAppUrl: h('origin') ?? '' }
+  }
+
+  app.get('/google/config', { preHandler: [requireAdmin] }, async (request, reply) => {
+    return reply.send({ ...(await googleConfig.getAdminView()), ...suggestions(request) })
+  })
+
+  app.put('/google/config', { preHandler: [requireAdmin] }, async (request, reply) => {
+    const input = configBody.parse(request.body)
+    await googleConfig.saveConfig(input)
+    audit('integration.google_calendar.updated', { by: request.user.id, secretChanged: !!input.clientSecret })
+    return reply.send({ ...(await googleConfig.getAdminView()), ...suggestions(request) })
+  })
+
+  app.delete('/google/config', { preHandler: [requireAdmin] }, async (request, reply) => {
+    await googleConfig.clearConfig()
+    audit('integration.google_calendar.cleared', { by: request.user.id })
+    return reply.send({ ...(await googleConfig.getAdminView()), ...suggestions(request) })
   })
 
   app.delete('/google', async (request, reply) => {
@@ -91,7 +126,8 @@ export async function calendarRoutes(app: FastifyInstance) {
 export async function googleCalendarCallbackRoutes(app: FastifyInstance) {
   app.get('/callback', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
     const q = z.object({ code: z.string().max(2048).optional(), state: z.string().max(2048).optional(), error: z.string().max(200).optional() }).parse(request.query)
-    const back = (status: string, extra = '') => reply.redirect(`${google.appUrl()}/calendario?google=${status}${extra}`)
+    const base = await google.appUrl()
+    const back = (status: string, extra = '') => reply.redirect(`${base}/calendario?google=${status}${extra}`)
     if (q.error || !q.code || !q.state) return back('erro', `&motivo=${encodeURIComponent(q.error ?? 'cancelado')}`)
     try {
       const userId = await google.completeOAuth(q.code, q.state)

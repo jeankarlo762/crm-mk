@@ -49,7 +49,7 @@ export function GoogleCalendarCard() {
         <p className="text-sm text-fg-muted">Carregando...</p>
       ) : !status.configured ? (
         <p className="text-sm text-tone-amber-fg bg-tone-amber-bg rounded-lg px-3 py-2">
-          A integração ainda não foi configurada no servidor. Peça ao administrador para definir as credenciais do Google (GOOGLE_OAUTH_*).
+          A integração ainda não foi configurada no servidor. Peça ao administrador para configurar as credenciais do Google em Configurações › Google Calendar.
         </p>
       ) : status.connected ? (
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -18,13 +18,16 @@ import {
 } from '../../api/onboarding.api'
 import { STATUS_LABEL as TICKET_STATUS_LABEL, type TicketStatus } from '../../api/support.api'
 import { BriefingAnswersView } from './BriefingAnswersView'
+import { CustomerDocumentsTab } from './CustomerDocumentsTab'
+import { useAuthStore } from '../../store/auth.store'
 import { BriefingAnswersEditor, type BriefingAnswersEditorHandle } from './BriefingAnswersEditor'
 
-type Tab = 'overview' | 'CADASTRO' | 'CONFIGURACAO'
+type Tab = 'overview' | 'CADASTRO' | 'CONFIGURACAO' | 'DOCUMENTOS'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Visão geral' },
   { key: 'CADASTRO', label: 'Briefing' },
   { key: 'CONFIGURACAO', label: 'Configuração' },
+  { key: 'DOCUMENTOS', label: 'Documentos' },
 ]
 
 const CONTRACT_VARIANT = { DRAFT: 'gray', SENT: 'yellow', SIGNED: 'green', CANCELLED: 'red' } as const
@@ -271,6 +274,8 @@ function OverviewDialog({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const editorRef = useRef<BriefingAnswersEditorHandle>(null)
+  // Documentos (contrato assinado etc.) são só para gerente/administrador.
+  const canSeeDocs = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
 
   const load = useCallback(async (id: string) => {
     setLoading(true)
@@ -370,7 +375,7 @@ function OverviewDialog({ customerId }: { customerId: string }) {
           </div>
 
           <div className="flex gap-1 border-b border-border" role="tablist">
-            {TABS.map((t) => (
+            {TABS.filter((t) => t.key !== 'DOCUMENTOS' || canSeeDocs).map((t) => (
               <button
                 key={t.key}
                 role="tab"
@@ -382,7 +387,7 @@ function OverviewDialog({ customerId }: { customerId: string }) {
                 )}
               >
                 {t.label}
-                {t.key !== 'overview' && (t.key === 'CADASTRO' ? data.cadastroBriefing : data.configBriefing)?.status === 'PENDING' && (
+                {(t.key === 'CADASTRO' || t.key === 'CONFIGURACAO') && (t.key === 'CADASTRO' ? data.cadastroBriefing : data.configBriefing)?.status === 'PENDING' && (
                   <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" aria-label="aguardando o cliente" />
                 )}
               </button>
@@ -391,6 +396,8 @@ function OverviewDialog({ customerId }: { customerId: string }) {
 
           {tab === 'overview' ? (
             <OverviewTab c={data} onGoTo={goTo} onNavigate={close} />
+          ) : tab === 'DOCUMENTOS' ? (
+            <CustomerDocumentsTab customerId={data.id} />
           ) : (
             <BriefingTab
               c={data}

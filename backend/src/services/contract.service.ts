@@ -12,6 +12,8 @@ const contractInclude = {
   customer: { select: { id: true, name: true } },
   lead: { select: { id: true, name: true } },
   createdBy: { select: { id: true, name: true } },
+  // Contrato assinado anexado (o mais recente); o arquivo em si nunca vem na listagem.
+  documents: { where: { kind: 'SIGNED_CONTRACT' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, fileName: true, size: true, createdAt: true } },
 } satisfies Prisma.ContractInclude
 
 type ContractRow = Prisma.ContractGetPayload<{ include: typeof contractInclude }>
@@ -27,7 +29,8 @@ function parseItems(raw: Prisma.JsonValue | null): ContractItem[] {
 }
 
 export function serialize(c: ContractRow) {
-  return { ...c, monthlyValue: Number(c.monthlyValue), setupFee: Number(c.setupFee), items: parseItems(c.items) }
+  const { documents, ...rest } = c
+  return { ...rest, signedDocument: documents[0] ?? null, monthlyValue: Number(c.monthlyValue), setupFee: Number(c.setupFee), items: parseItems(c.items) }
 }
 
 function toDate(s: string | null | undefined): Date | null {

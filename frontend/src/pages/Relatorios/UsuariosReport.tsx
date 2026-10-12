@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Users, UserCheck, ShieldCheck, Briefcase, Mail, Phone, CalendarClock, LogIn } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
 import * as api from '../../api/reports.api'
 import type { UserReportRow } from '../../api/reports.api'
 import { formatCurrency, formatPhone } from '../../utils/format'
+import { UserDetailDrawer } from './UserDetailDrawer'
 import { CsvButton, Kpi, KpiGrid, ReportState, Section, downloadCsv, fmtDate, fmtDateTime, fmtPct, nf, useReport } from './shared'
 
 const ROLE: Record<UserReportRow['role'], { label: string; variant: 'purple' | 'sky' | 'gray' }> = {
@@ -31,10 +33,11 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function UserCard({ u }: { u: UserReportRow }) {
+function UserCard({ u, onOpen }: { u: UserReportRow; onOpen: () => void }) {
   const acts = Object.entries(ACTIVITY).map(([k, label]) => `${label}: ${u.activities.byType[k] ?? 0}`).join(' · ')
   return (
-    <Card className={u.active ? '' : 'opacity-70'}>
+    <Card className={`cursor-pointer transition-shadow hover:shadow-md ${u.active ? '' : 'opacity-70'}`}>
+      <div role="button" tabIndex={0} aria-label={`Ver detalhes de ${u.name}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-semibold text-fg truncate">{u.name}</h3>
@@ -76,6 +79,11 @@ function UserCard({ u }: { u: UserReportRow }) {
           <Stat label="Enviadas" value={nf.format(u.campaigns.sent)} />
           <Stat label="Chamaram" value={`${nf.format(u.campaigns.replied)} (${fmtPct(u.campaigns.replyRate)})`} tone="green" />
         </Group>
+        <Group title="Clientes (carteira dele)">
+          <Stat label="Ativos" value={nf.format(u.customers.active)} tone="green" />
+          <Stat label="Cancelados (período)" value={nf.format(u.customers.churned)} tone={u.customers.churned ? 'red' : undefined} />
+          <Stat label="MRR perdido" value={formatCurrency(u.customers.churnedMrr)} tone={u.customers.churnedMrr ? 'red' : undefined} />
+        </Group>
         <Group title="Contratos, suporte e metas">
           <Stat label="Contratos criados" value={nf.format(u.contracts.created)} />
           <Stat label="Assinados" value={nf.format(u.contracts.signed)} />
@@ -84,18 +92,21 @@ function UserCard({ u }: { u: UserReportRow }) {
           <Stat label="Tickets resolvidos" value={nf.format(u.support.resolved)} />
         </Group>
       </div>
+      <p className="mt-3 text-xs text-orange-600 dark:text-orange-400">Clique para ver clientes, oportunidades e registros</p>
+      </div>
     </Card>
   )
 }
 
 export default function UsuariosReport({ from, to }: { from?: string; to?: string }) {
   const { data, loading } = useReport(() => api.usersReport({ from, to }), [from, to])
+  const [selected, setSelected] = useState<string | null>(null)
 
   function exportCsv() {
     if (!data) return
     downloadCsv('relatorio-usuarios.csv',
-      ['Nome', 'E-mail', 'Telefone', 'Perfil', 'Situação', 'Cadastrado em', 'Última atividade', 'Leads com ele', 'Leads em aberto', 'Valor em aberto', 'Leads criados', 'Leads ganhos', 'Valor ganho', 'Leads perdidos', 'Taxa de ganho (%)', 'Contatos registrados', 'Tarefas abertas', 'Tarefas atrasadas', 'Tarefas concluídas', 'Prospects', 'Prospects negociando', 'Prospects fechados', 'Campanhas', 'Enviadas', 'Chamaram', 'Taxa de resposta (%)', 'Contratos criados', 'Contratos assinados', 'Tickets abertos', 'Tickets resolvidos', 'Metas vigentes'],
-      data.users.map((u) => [u.name, u.email, u.phone, ROLE[u.role].label, u.active ? 'Ativo' : 'Inativo', fmtDate(u.createdAt), fmtDateTime(u.lastActivityAt), u.leads.owned, u.leads.open, u.leads.openValue, u.leads.created, u.leads.won, u.leads.wonValue, u.leads.lost, u.leads.winRate, u.activities.total, u.tasks.open, u.tasks.overdue, u.tasks.done, u.prospects.total, u.prospects.negotiating, u.prospects.closed, u.campaigns.count, u.campaigns.sent, u.campaigns.replied, u.campaigns.replyRate, u.contracts.created, u.contracts.signed, u.support.open, u.support.resolved, u.goalsActive]))
+      ['Nome', 'E-mail', 'Telefone', 'Perfil', 'Situação', 'Cadastrado em', 'Última atividade', 'Leads com ele', 'Leads em aberto', 'Valor em aberto', 'Leads criados', 'Leads ganhos', 'Valor ganho', 'Leads perdidos', 'Taxa de ganho (%)', 'Contatos registrados', 'Tarefas abertas', 'Tarefas atrasadas', 'Tarefas concluídas', 'Prospects', 'Prospects negociando', 'Prospects fechados', 'Campanhas', 'Enviadas', 'Chamaram', 'Taxa de resposta (%)', 'Contratos criados', 'Contratos assinados', 'Tickets abertos', 'Tickets resolvidos', 'Metas vigentes', 'Clientes ativos', 'Clientes cancelados (período)', 'MRR perdido'],
+      data.users.map((u) => [u.name, u.email, u.phone, ROLE[u.role].label, u.active ? 'Ativo' : 'Inativo', fmtDate(u.createdAt), fmtDateTime(u.lastActivityAt), u.leads.owned, u.leads.open, u.leads.openValue, u.leads.created, u.leads.won, u.leads.wonValue, u.leads.lost, u.leads.winRate, u.activities.total, u.tasks.open, u.tasks.overdue, u.tasks.done, u.prospects.total, u.prospects.negotiating, u.prospects.closed, u.campaigns.count, u.campaigns.sent, u.campaigns.replied, u.campaigns.replyRate, u.contracts.created, u.contracts.signed, u.support.open, u.support.resolved, u.goalsActive, u.customers.active, u.customers.churned, u.customers.churnedMrr]))
   }
 
   return (
@@ -110,11 +121,12 @@ export default function UsuariosReport({ from, to }: { from?: string; to?: strin
           </KpiGrid>
           <Section title="Todos os usuários" hint="Os números marcados como (período) seguem o filtro de datas; os demais são a situação de hoje." action={<CsvButton onClick={exportCsv} />}>
             <div className="grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3 gap-4">
-              {data.users.map((u) => <UserCard key={u.id} u={u} />)}
+              {data.users.map((u) => <UserCard key={u.id} u={u} onOpen={() => setSelected(u.id)} />)}
             </div>
           </Section>
         </>
       )}
+      {selected && <UserDetailDrawer userId={selected} from={from} to={to} onClose={() => setSelected(null)} />}
     </ReportState>
   )
 }

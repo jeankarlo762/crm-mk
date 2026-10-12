@@ -54,7 +54,12 @@ export interface Lead {
   state: string | null
   source: string | null
   segment: string | null
+  /** Total do contrato (mensal x meses + implantação), calculado no servidor. */
   value: number
+  monthlyValue: number
+  setupValue: number
+  /** 3 | 6 | 12 */
+  termMonths: number | null
   notes: string | null
   lostReason: string | null
   archived: boolean
@@ -85,14 +90,27 @@ export interface Activity {
 export interface Task {
   id: string
   title: string
-  dueAt: string
+  description?: string | null
+  /** Prazo opcional (cartões do quadro podem não ter). */
+  dueAt: string | null
   done: boolean
   doneAt: string | null
+  listId?: string | null
+  position?: number
   leadId: string | null
   lead: UserRef | null
   assigneeId: string | null
   assignee: UserRef | null
   createdAt: string
+}
+
+/** Lista (coluna) do quadro de tarefas. kind DONE = os cartões dela contam como concluídos. */
+export interface BoardList {
+  id: string
+  name: string
+  position: number
+  kind: 'OPEN' | 'DONE'
+  tasks: Task[]
 }
 
 export interface LeadDetail extends Lead {
@@ -110,7 +128,9 @@ export interface LeadInput {
   state?: string | null
   source?: string | null
   segment?: string | null
-  value?: number
+  monthlyValue?: number
+  setupValue?: number
+  termMonths?: number | null
   notes?: string | null
   expectedCloseAt?: string | null
   ownerId?: string | null

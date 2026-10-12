@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Kanban, Users, CheckSquare, UserCheck, UsersRound, Settings, Target, Megaphone, Trophy, LifeBuoy, ClipboardList, Wallet, FileSignature, Plug, BarChart3, Archive, CalendarDays, type LucideIcon,
+  LayoutDashboard, Kanban, Users, ListTodo, UserCheck, UsersRound, Settings, Target, Megaphone, Trophy, LifeBuoy, ClipboardList, Wallet, FileSignature, FileText, Plug, BarChart3, CalendarDays, type LucideIcon,
 } from 'lucide-react'
 import type { Role } from '../types'
 
@@ -27,13 +27,13 @@ export const navGroups: NavGroup[] = [
       { to: '/', icon: LayoutDashboard, label: 'Dashboard', end: true },
       { to: '/funil', icon: Kanban, label: 'Funil' },
       { to: '/leads', icon: Users, label: 'Leads' },
-      { to: '/tarefas', icon: CheckSquare, label: 'Tarefas' },
-      { to: '/clientes', icon: UserCheck, label: 'Clientes', end: true },
-      { to: '/clientes/arquivados', icon: Archive, label: 'Clientes arquivados' },
-      { to: '/metas', icon: Trophy, label: 'Metas' },
-      { to: '/calendario', icon: CalendarDays, label: 'Calendário' },
+      { to: '/propostas', icon: FileText, label: 'Propostas' },
+      { to: '/quadro', icon: ListTodo, label: 'Quadro de tarefas' },
+      { to: '/clientes', icon: UserCheck, label: 'Clientes ativos', end: true },
       { to: '/prospeccao', icon: Target, label: 'Prospecção', roles: ['ADMIN', 'MANAGER'] },
       { to: '/campanhas', icon: Megaphone, label: 'Campanhas', roles: ['ADMIN', 'MANAGER'] },
+      { to: '/metas', icon: Trophy, label: 'Metas' },
+      { to: '/calendario', icon: CalendarDays, label: 'Calendário' },
     ],
   },
   {

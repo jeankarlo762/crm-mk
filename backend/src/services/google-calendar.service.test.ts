@@ -3,12 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('../config/database', () => ({ prisma: {} }))
 
 import { env } from '../config/env'
+import { invalidateGoogleConfig } from './google-config.service'
 import { buildAuthUrl, buildEventBody, isGoogleConfigured, meetLinkOf, signState, verifyState, appUrl } from './google-calendar.service'
 import { defaultUserColor, effectiveColor, USER_COLOR_PALETTE } from '../utils/user-color'
 
 const ev = { id: 'm1', title: 'Apresentação', startsAt: new Date('2026-10-12T17:30:00Z'), endsAt: new Date('2026-10-12T18:30:00Z'), clientName: 'Maria', clientPhone: '48999123456', clientEmail: null, notes: 'Levar proposta' }
 
 beforeEach(() => {
+  invalidateGoogleConfig()
   Object.assign(env, { GOOGLE_OAUTH_CLIENT_ID: 'cid', GOOGLE_OAUTH_CLIENT_SECRET: 'sec', GOOGLE_OAUTH_REDIRECT_URI: 'https://api.exemplo.com/api/public/google-calendar/callback', APP_URL: undefined })
 })
 
@@ -37,14 +39,15 @@ describe('evento do Google Calendar', () => {
 })
 
 describe('conexão OAuth', () => {
-  it('só está configurado com id, segredo e redirect', () => {
-    expect(isGoogleConfigured()).toBe(true)
+  it('só está configurado com id, segredo e redirect', async () => {
+    expect(await isGoogleConfigured()).toBe(true)
     Object.assign(env, { GOOGLE_OAUTH_CLIENT_SECRET: undefined })
-    expect(isGoogleConfigured()).toBe(false)
+    invalidateGoogleConfig()
+    expect(await isGoogleConfigured()).toBe(false)
   })
 
-  it('URL de autorização pede refresh token, escopo de eventos e leva o state do usuário', () => {
-    const url = new URL(buildAuthUrl('u1'))
+  it('URL de autorização pede refresh token, escopo de eventos e leva o state do usuário', async () => {
+    const url = new URL(await buildAuthUrl('u1'))
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
     expect(url.searchParams.get('access_type')).toBe('offline')
     expect(url.searchParams.get('prompt')).toBe('consent')
@@ -58,11 +61,13 @@ describe('conexão OAuth', () => {
     expect(() => verifyState(state.slice(0, -2) + 'xx')).toThrow()
   })
 
-  it('volta ao frontend: APP_URL, senão a 1ª origem do CORS', () => {
+  it('volta ao frontend: APP_URL, senão a 1ª origem do CORS', async () => {
     Object.assign(env, { APP_URL: 'https://crm.exemplo.com/', CORS_ORIGINS: 'https://outro.com' })
-    expect(appUrl()).toBe('https://crm.exemplo.com')
+    invalidateGoogleConfig()
+    expect(await appUrl()).toBe('https://crm.exemplo.com')
     Object.assign(env, { APP_URL: undefined })
-    expect(appUrl()).toBe('https://outro.com')
+    invalidateGoogleConfig()
+    expect(await appUrl()).toBe('https://outro.com')
   })
 })
 

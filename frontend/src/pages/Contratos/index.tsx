@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
-import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink, X, Calculator } from 'lucide-react'
+import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink, X, Calculator, Paperclip, FileCheck2 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -14,6 +14,8 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Textarea } from '../../components/ui/Textarea'
 import * as financialApi from '../../api/financial.api'
 import * as commercialApi from '../../api/commercial.api'
+import * as documentsApi from '../../api/documents.api'
+import { SignedContractModal } from './SignedContractModal'
 import {
   CONTRACT_STATUS, CONTRACT_STATUS_LABEL, RECURRENCE_LABEL, SERVICE_GROUP_LABEL,
   type Contract, type ContractInput, type ContractItem, type ContractStatus, type ServiceCatalogItem,
@@ -76,6 +78,7 @@ export default function ContratosPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [attaching, setAttaching] = useState<Contract | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'delete' | 'send' | 'sign' | 'cancel'; contract: Contract } | null>(null)
 
   useEffect(() => {
@@ -240,6 +243,11 @@ export default function ContratosPage() {
     void run(c, () => financialApi.downloadContractPdf(c.id, `contrato-${c.clientName}.pdf`), 'PDF gerado')
   }
 
+  function signedDoc(c: Contract) {
+    if (!c.signedDocument) return
+    void run(c, () => documentsApi.downloadSignedContract(c.id, c.signedDocument!.fileName), 'Download iniciado')
+  }
+
   function copyLink(url: string) {
     navigator.clipboard.writeText(url).then(() => toast.success('Link de assinatura copiado'))
   }
@@ -264,7 +272,7 @@ export default function ContratosPage() {
     <>
       <PageHeader
         title="Contratos"
-        subtitle="Gere o contrato do cliente, colete a assinatura pelo ZapSign ou dê baixa manual"
+        subtitle="Gere o contrato do cliente, colete a assinatura pelo ZapSign ou anexe o contrato assinado"
         action={<Button onClick={openNew}><Plus size={16} /> Novo contrato</Button>}
       />
 
@@ -336,6 +344,14 @@ export default function ContratosPage() {
                     )}
                     {c.signedPdfUrl && (
                       <a href={c.signedPdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-orange-600 hover:underline px-2"><ExternalLink size={14} /> Assinado</a>
+                    )}
+                    {c.signedDocument && (
+                      <Button size="sm" variant="secondary" onClick={() => signedDoc(c)} loading={busy} title={`${c.signedDocument.fileName} · guardado na ficha do cliente`}><FileCheck2 size={14} /> Baixar assinado</Button>
+                    )}
+                    {c.status !== 'CANCELLED' && (
+                      <Button size="sm" variant="secondary" onClick={() => setAttaching(c)} disabled={busy}>
+                        <Paperclip size={14} /> {c.signedDocument ? 'Substituir assinado' : 'Anexar assinado'}
+                      </Button>
                     )}
                     {c.status === 'DRAFT' && (
                       <Button size="sm" onClick={() => setConfirm({ kind: 'send', contract: c })} loading={busy}><Send size={14} /> Enviar p/ assinar</Button>
@@ -437,6 +453,8 @@ export default function ContratosPage() {
           <div className="sm:col-span-2"><Textarea label="Observações internas (não vão para o PDF)" rows={2} value={form.notes} error={errors.notes} onChange={(e) => set('notes', e.target.value)} /></div>
         </div>
       </Modal>
+
+      <SignedContractModal contract={attaching} customers={customers} onClose={() => setAttaching(null)} onDone={() => void load()} />
 
       <ConfirmDialog
         open={!!confirm}

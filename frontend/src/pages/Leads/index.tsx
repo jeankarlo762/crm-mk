@@ -8,6 +8,7 @@ import { Select } from '../../components/ui/Select'
 import { Table } from '../../components/ui/Table'
 import { LeadDrawer } from '../../components/LeadDrawer'
 import { LeadFormModal } from '../../components/LeadFormModal'
+import { DealBrief } from '../../components/DealBrief'
 import { useCommercialData } from '../../hooks/useCommercialData'
 import * as api from '../../api/commercial.api'
 import { errMsg } from '../../utils/apiError'
@@ -65,7 +66,7 @@ export default function LeadsPage() {
     <>
       <PageHeader
         title={archived ? 'Leads arquivados' : 'Leads'}
-        subtitle={`${leads.length} lead(s) · ${formatCurrency(totalValue)} em valor estimado`}
+        subtitle={`${leads.length} lead(s) · ${formatCurrency(totalValue)} em contratos (mensal × prazo + implantação)`}
         action={
           <>
             <Button variant="secondary" onClick={() => setArchived((v) => !v)}>
@@ -139,7 +140,7 @@ export default function LeadsPage() {
               </span>
             ),
           },
-          { key: 'value', header: 'Valor', cell: (l) => <span className="whitespace-nowrap">{formatCurrency(l.value)}</span> },
+          { key: 'value', header: 'Condições', cell: (l) => <DealBrief lead={l} className="whitespace-nowrap" /> },
           { key: 'source', header: 'Origem', cell: (l) => l.source ?? '—' },
           { key: 'owner', header: 'Responsável', cell: (l) => l.owner?.name ?? '—' },
           {

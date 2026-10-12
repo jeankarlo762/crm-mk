@@ -4,6 +4,7 @@ import { userRoutes } from './users.routes'
 import { stageRoutes } from './stages.routes'
 import { leadRoutes } from './leads.routes'
 import { taskRoutes } from './tasks.routes'
+import { taskListRoutes } from './task-lists.routes'
 import { customerRoutes } from './customers.routes'
 import { dashboardRoutes } from './dashboard.routes'
 import { leadRoutes as prospectRoutes, nichoRoutes } from './lead.routes'
@@ -16,7 +17,9 @@ import { briefingPublicRoutes } from './briefing-public.routes'
 import { financialAdminRoutes, financialRoutes } from './financial.routes'
 import { zapsignWebhookRoutes } from './zapsign-webhook.routes'
 import { reportRoutes } from './reports.routes'
+import { documentRoutes } from './documents.routes'
 import { calendarRoutes, googleCalendarCallbackRoutes } from './calendar.routes'
+import { proposalRoutes } from './proposals.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -28,9 +31,11 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(stageRoutes, { prefix: '/api/commercial/stages' })
   app.register(leadRoutes, { prefix: '/api/commercial/leads' })
   app.register(taskRoutes, { prefix: '/api/commercial/tasks' })
+  app.register(taskListRoutes, { prefix: '/api/commercial/task-lists' })
   app.register(customerRoutes, { prefix: '/api/commercial/customers' })
   app.register(dashboardRoutes, { prefix: '/api/commercial/dashboard' })
   app.register(goalRoutes, { prefix: '/api/commercial/goals' })
+  app.register(proposalRoutes, { prefix: '/api/commercial/proposals' }) // propostas comerciais em PDF (3/6/12 meses)
   // Prospecção e campanhas de WhatsApp (portado do Super Admin do ArenaHub)
   app.register(nichoRoutes, { prefix: '/api/commercial/nichos' })
   app.register(prospectRoutes, { prefix: '/api/commercial/prospects' })
@@ -52,5 +57,6 @@ export async function registerRoutes(app: FastifyInstance) {
   // ── Módulo Financeiro ──
   app.register(financialRoutes, { prefix: '/api/financial' }) // visão geral + contratos (ADMIN/MANAGER)
   app.register(financialAdminRoutes, { prefix: '/api/financial' }) // integrações + subcontas Asaas (ADMIN)
+  app.register(documentRoutes, { prefix: '/api/documents' }) // contratos assinados e documentos do cliente (ADMIN/MANAGER)
   app.register(zapsignWebhookRoutes, { prefix: '/api/public/zapsign' }) // ZapSign → CRM, por segredo no path
 }

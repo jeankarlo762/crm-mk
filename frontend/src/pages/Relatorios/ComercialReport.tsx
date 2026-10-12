@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { UserPlus, Trophy, XCircle, Wallet, Receipt, Percent, Timer, Repeat } from 'lucide-react'
+import { UserPlus, Trophy, XCircle, Wallet, Receipt, Percent, Timer, Repeat, UserMinus, TrendingDown } from 'lucide-react'
 import { Select } from '../../components/ui/Select'
 import * as api from '../../api/reports.api'
 import type { CommercialGroup } from '../../api/reports.api'
@@ -51,7 +51,9 @@ export default function ComercialReport({ from, to, users }: { from?: string; to
               <Kpi icon={Receipt} label="Ticket médio" value={formatCurrency(data.kpis.avgTicket)} tone="primary" />
               <Kpi icon={Timer} label="Ciclo médio de venda" value={`${data.kpis.avgCycleDays.toLocaleString('pt-BR')} dias`} hint="criação → ganho" tone="purple" />
               <Kpi icon={Wallet} label="Pipeline em aberto" value={formatCurrency(data.kpis.openValue)} hint={`${nf.format(data.kpis.openCount)} lead(s)`} tone="sky" />
-              <Kpi icon={Repeat} label="MRR (clientes ativos)" value={formatCurrency(data.kpis.mrr)} hint={`${nf.format(data.kpis.activeCustomers)} ativos · +${data.kpis.newCustomers} novos · ${data.kpis.churned} cancelados`} tone="green" />
+              <Kpi icon={Repeat} label="MRR (clientes ativos)" value={formatCurrency(data.kpis.mrr)} hint={`${nf.format(data.kpis.activeCustomers)} ativos · +${data.kpis.newCustomers} novos`} tone="green" />
+              <Kpi icon={UserMinus} label="Cancelamentos (churn)" value={nf.format(data.kpis.churned)} hint={`${fmtPct(data.kpis.churnRate)} da base · cancelado, inativo ou arquivado`} tone="red" />
+              <Kpi icon={TrendingDown} label="MRR perdido" value={formatCurrency(data.kpis.churnedMrr)} hint="mensalidade dos cancelados no período" tone="red" />
             </KpiGrid>
 
             <Section title="Leads criados e ganhos por dia">
@@ -72,6 +74,23 @@ export default function ComercialReport({ from, to, users }: { from?: string; to
 
             <Section title="Por responsável"><ReportTable cols={groupCols('Responsável', data.byOwner)} rows={data.byOwner} rowKey={(r) => r.key} /></Section>
             <Section title="Por origem do lead"><ReportTable cols={groupCols('Origem', data.bySource)} rows={data.bySource} rowKey={(r) => r.key} /></Section>
+
+            <Section title="Clientes cancelados (churn)" hint="Clientes cancelados, inativados ou arquivados no período. Eles saem dos números acima (clientes ativos, MRR, novos clientes e vendas ganhas).">
+              <ReportTable
+                rows={data.churnList}
+                rowKey={(c) => c.id}
+                empty="Nenhum cancelamento no período"
+                cols={[
+                  { key: 'name', header: 'Cliente', cell: (c) => <span className="font-medium">{c.name}</span>, total: 'Total' },
+                  { key: 'owner', header: 'Vendedor', cell: (c) => c.owner ?? '—' },
+                  { key: 'mrr', header: 'Mensalidade', align: 'right', cell: (c) => formatCurrency(c.mrr), total: formatCurrency(data.churnList.reduce((a, c) => a + c.mrr, 0)) },
+                  { key: 'since', header: 'Cliente desde', cell: (c) => fmtDate(c.customerSince) },
+                  { key: 'at', header: 'Saiu em', cell: (c) => fmtDate(c.churnedAt) },
+                  { key: 'how', header: 'Como', cell: (c) => (c.archived ? 'Arquivado' : 'Cancelado') },
+                  { key: 'reason', header: 'Motivo', cell: (c) => c.reason ?? '—' },
+                ]}
+              />
+            </Section>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Section title="Motivos de perda">

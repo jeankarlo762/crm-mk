@@ -6,6 +6,7 @@ import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
 import { LIMITS, assertActiveUser, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
+import { assertDealTerms, dealTotal, isTerm } from '../utils/deal'
 
 const dateField = z
   .string()
@@ -24,7 +25,10 @@ const leadShape = {
   state: optionalText(2),
   source: optionalText(LIMITS.medium),
   segment: optionalText(LIMITS.medium),
-  value: moneyField,
+  // Condições negociadas: o `value` do lead (total do contrato) é calculado a partir delas.
+  monthlyValue: moneyField,
+  setupValue: moneyField,
+  termMonths: z.coerce.number().int().refine(isTerm, 'Prazo deve ser 3, 6 ou 12 meses').nullish(),
   notes: optionalText(LIMITS.long),
   stageId: z.string().min(1).max(64),
   ownerId: z.string().max(64).nullish(),
@@ -33,7 +37,8 @@ const leadShape = {
 
 const createSchema = z.object({
   ...leadShape,
-  value: leadShape.value.default(0),
+  monthlyValue: leadShape.monthlyValue.default(0),
+  setupValue: leadShape.setupValue.default(0),
   stageId: leadShape.stageId.optional(),
 })
 const updateSchema = z.object({ ...leadShape, archived: z.boolean() }).partial()
@@ -71,8 +76,8 @@ const leadInclude = {
 type LeadWithRels = Prisma.LeadGetPayload<{ include: typeof leadInclude }>
 
 function serialize(lead: LeadWithRels) {
-  const { _count, value, ...rest } = lead
-  return { ...rest, value: Number(value), openTasks: _count.tasks }
+  const { _count, value, monthlyValue, setupValue, ...rest } = lead
+  return { ...rest, value: Number(value), monthlyValue: Number(monthlyValue), setupValue: Number(setupValue), openTasks: _count.tasks }
 }
 
 function scope(request: FastifyRequest): Prisma.LeadWhereInput {
@@ -154,6 +159,9 @@ export async function leadRoutes(app: FastifyInstance) {
     const ownerId = isRestricted(request) ? request.user.id : (input.ownerId ?? request.user.id)
     if (ownerId !== request.user.id) await assertActiveUser(ownerId)
 
+    const termMonths = input.termMonths ?? null
+    assertDealTerms(input.monthlyValue, termMonths)
+
     const lead = await prisma.lead.create({
       data: {
         name: input.name,
@@ -165,7 +173,10 @@ export async function leadRoutes(app: FastifyInstance) {
         state: input.state ?? null,
         source: input.source ?? null,
         segment: input.segment ?? null,
-        value: input.value,
+        monthlyValue: input.monthlyValue,
+        setupValue: input.setupValue,
+        termMonths,
+        value: dealTotal(input.monthlyValue, input.setupValue, termMonths),
         notes: input.notes ?? null,
         expectedCloseAt: input.expectedCloseAt ?? null,
         stageId: stage.id,
@@ -207,11 +218,27 @@ export async function leadRoutes(app: FastifyInstance) {
     // A etapa só muda por /:id/stage (que registra histórico e regras de ganho/perda);
     // o responsável passa por reassignOwner (histórico + tarefas em aberto).
     const { stageId: _ignored, ownerId, ...data } = input
-    const current = await prisma.lead.findUniqueOrThrow({ where: { id }, select: { id: true, ownerId: true } })
+    const current = await prisma.lead.findUniqueOrThrow({
+      where: { id },
+      select: { id: true, ownerId: true, monthlyValue: true, setupValue: true, termMonths: true },
+    })
+
+    // Mexeu nas condições comerciais: confere o prazo e recalcula o total (`value`). Se nada mudou de fato, `value`
+    // fica como está (protege o valor estimado antigo de leads que ainda não receberam as condições novas).
+    let recalculated: number | undefined
+    if (data.monthlyValue !== undefined || data.setupValue !== undefined || data.termMonths !== undefined) {
+      const monthly = data.monthlyValue ?? Number(current.monthlyValue)
+      const setup = data.setupValue ?? Number(current.setupValue)
+      const term = data.termMonths === undefined ? current.termMonths : data.termMonths
+      assertDealTerms(monthly, term)
+      if (monthly !== Number(current.monthlyValue) || setup !== Number(current.setupValue) || term !== current.termMonths) {
+        recalculated = dealTotal(monthly, setup, term)
+      }
+    }
     if (ownerId && ownerId !== current.ownerId) await assertActiveUser(ownerId)
 
     await prisma.$transaction(async (tx) => {
-      if (Object.keys(data).length) await tx.lead.update({ where: { id }, data })
+      if (Object.keys(data).length) await tx.lead.update({ where: { id }, data: { ...data, ...(recalculated !== undefined && { value: recalculated }) } })
       if (ownerId !== undefined) await reassignOwner(tx, current, ownerId, request.user.id)
     })
     return reply.send(serialize(await findScoped(request, id)))
@@ -279,7 +306,9 @@ export async function leadRoutes(app: FastifyInstance) {
             email: updated.email,
             phone: updated.phone,
             document: updated.document,
-            mrrValue: updated.value,
+            // Leads antigos (sem as condições novas) seguem usando o valor estimado como mensalidade.
+            mrrValue: Number(updated.monthlyValue) > 0 ? updated.monthlyValue : updated.value,
+            setupFee: updated.setupValue,
           },
         })
       }

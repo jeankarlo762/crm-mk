@@ -50,6 +50,7 @@ export interface UserReportRow {
   contracts: { created: number; signed: number }
   support: { open: number; resolved: number }
   goalsActive: number
+  customers: { active: number; activeMrr: number; churned: number; churnedMrr: number }
 }
 export interface UsersReport {
   totals: { users: number; active: number; byRole: Record<'ADMIN' | 'MANAGER' | 'SELLER', number> }
@@ -64,11 +65,13 @@ export interface CommercialGroup { key: string; label: string; created: number; 
 export interface CommercialReport {
   kpis: {
     created: number; won: number; lost: number; wonValue: number; avgTicket: number; winRate: number; avgCycleDays: number
-    openCount: number; openValue: number; activeCustomers: number; mrr: number; newCustomers: number; churned: number
+    openCount: number; openValue: number; activeCustomers: number; mrr: number; newCustomers: number; churned: number; churnedMrr: number; churnRate: number
   }
   bySource: CommercialGroup[]
   byOwner: CommercialGroup[]
   lostReasons: { reason: string; count: number }[]
+  /** Clientes cancelados/inativados/arquivados no período (churn). */
+  churnList: { id: string; name: string; mrr: number; churnedAt: string | null; customerSince: string; archived: boolean; reason: string | null; owner: string | null }[]
   recentWins: { id: string; name: string; value: number; source: string | null; owner: string | null; closedAt: string }[]
   series: { day: string; criados: number; ganhos: number; valor: number }[]
 }
@@ -109,4 +112,34 @@ export interface FunnelReport {
 }
 export async function funnelReport(p: PeriodParams & { ownerId?: string }): Promise<FunnelReport> {
   return (await api.get('/reports/funnel', { params: p })).data
+}
+
+// ── Detalhe de um usuário (painel lateral) ───────────────────────────────────
+export interface UserDetail {
+  user: { id: string; name: string; email: string; phone: string | null; role: 'ADMIN' | 'MANAGER' | 'SELLER'; active: boolean; color: string; createdAt: string; updatedAt: string }
+  counts: Record<'leads' | 'customers' | 'churned' | 'activities' | 'tasks' | 'prospects' | 'campaigns' | 'meetings' | 'contracts' | 'tickets' | 'goals', number>
+  limits: Record<'leads' | 'customers' | 'churned' | 'activities' | 'tasks' | 'prospects' | 'campaigns' | 'meetings' | 'contracts' | 'tickets' | 'goals', number>
+  leads: {
+    id: string; name: string; contactName: string | null; phone: string | null; email: string | null; city: string | null; state: string | null
+    source: string | null; segment: string | null; value: number; notes: string | null; lostReason: string | null; archived: boolean
+    expectedCloseAt: string | null; createdAt: string; stageChangedAt: string; stage: { name: string; kind: 'OPEN' | 'WON' | 'LOST'; color: string }
+    /** Cliente deste lead cancelou/foi arquivado: não conta como venda. */
+    customerChurned: boolean
+  }[]
+  customers: {
+    id: string; name: string; contactName: string | null; phone: string | null; email: string | null; mrrValue: number; setupFee: number
+    active: boolean; churnedAt: string | null; archivedAt: string | null; onboardingStage: string; createdAt: string; signedContracts: number
+  }[]
+  churnedCustomers: { id: string; name: string; contactName: string | null; phone: string | null; email: string | null; mrrValue: number; setupFee: number; churnedAt: string | null; archivedAt: string | null; archiveReason: string | null; createdAt: string }[]
+  activities: { id: string; type: string; content: string; createdAt: string; lead: { id: string; name: string } | null }[]
+  tasks: { id: string; title: string; description: string | null; dueAt: string | null; done: boolean; doneAt: string | null; createdAt: string; list: { name: string } | null; lead: { id: string; name: string } | null }[]
+  prospects: { id: string; arenaName: string; city: string | null; state: string | null; status: string; whatsapp: string | null; area: string | null; convertedLeadId: string | null; updatedAt: string }[]
+  campaigns: { id: string; name: string; status: string; area: string | null; createdAt: string; recipients: number; sent: number; replied: number }[]
+  meetings: { id: string; title: string; startsAt: string; endsAt: string; status: string; clientName: string; clientPhone: string | null; meetLink: string | null; lead: { id: string; name: string } | null }[]
+  contracts: { id: string; title: string; clientName: string; status: string; monthlyValue: number; setupFee: number; createdAt: string }[]
+  tickets: { id: string; title: string; customerName: string | null; status: string; priority: string; createdAt: string; resolvedAt: string | null }[]
+  goals: { id: string; title: string | null; metric: string; target: number; periodStart: string; periodEnd: string }[]
+}
+export async function userDetail(id: string, p: PeriodParams): Promise<UserDetail> {
+  return (await api.get(`/reports/users/${id}`, { params: p })).data
 }

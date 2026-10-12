@@ -11,7 +11,8 @@ import LoginPage from './pages/Login'
 import DashboardPage from './pages/Dashboard'
 import PipelinePage from './pages/Pipeline'
 import LeadsPage from './pages/Leads'
-import TasksPage from './pages/Tasks'
+import PropostasPage from './pages/Propostas'
+import QuadroPage from './pages/Quadro'
 import CustomersPage from './pages/Customers'
 import ClientesArquivadosPage from './pages/ClientesArquivados'
 import ProspeccaoPage from './pages/Prospeccao'
@@ -88,7 +89,9 @@ export default function App() {
           <Route path="/" element={<DashboardPage />} />
           <Route path="/funil" element={<PipelinePage />} />
           <Route path="/leads" element={<LeadsPage />} />
-          <Route path="/tarefas" element={<TasksPage />} />
+          <Route path="/propostas" element={<PropostasPage />} />
+          <Route path="/quadro" element={<QuadroPage />} />
+          <Route path="/tarefas" element={<Navigate to="/quadro" replace />} />
           <Route path="/clientes" element={<CustomersPage />} />
           <Route path="/clientes/arquivados" element={<ClientesArquivadosPage />} />
           <Route path="/prospeccao" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ProspeccaoPage /></RequireAuth>} />

@@ -82,6 +82,8 @@ export interface Contract {
   zapsignToken: string | null
   signUrl: string | null
   signedPdfUrl: string | null
+  /** Contrato assinado anexado (guardado no CRM e na ficha do cliente). */
+  signedDocument: { id: string; fileName: string; size: number; createdAt: string } | null
   createdById: string | null
   createdBy: UserRef | null
   createdAt: string

@@ -16,7 +16,8 @@ import { useCommercialData } from '../../hooks/useCommercialData'
 import * as api from '../../api/commercial.api'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
-import { daysSince, formatCompactCurrency, formatCurrency, initials } from '../../utils/format'
+import { daysSince, formatCompactCurrency, initials } from '../../utils/format'
+import { DealBrief } from '../../components/DealBrief'
 import type { Lead, Stage } from '../../types'
 
 function LeadCardView({ lead, dragging }: { lead: Lead; dragging?: boolean }) {
@@ -30,7 +31,7 @@ function LeadCardView({ lead, dragging }: { lead: Lead; dragging?: boolean }) {
     >
       <p className="text-sm font-semibold text-fg truncate">{lead.name}</p>
       {lead.contactName && <p className="text-xs text-fg-muted truncate">{lead.contactName}</p>}
-      <p className="text-sm font-medium text-fg mt-2">{formatCurrency(lead.value)}</p>
+      <DealBrief lead={lead} className="mt-2" />
       <div className="flex items-center justify-between gap-2 mt-2">
         <div className="flex items-center gap-2 text-xs text-fg-muted min-w-0">
           <span className="inline-flex items-center gap-1" title="Tempo na etapa"><Clock size={12} />{days}d</span>

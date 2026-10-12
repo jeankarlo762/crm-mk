@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Spinner } from '../../components/ui/Spinner'
+import { GoogleCalendarCard } from '../../components/GoogleCalendarCard'
+import { GoogleCalendarSettings } from './GoogleCalendarSettings'
 import * as api from '../../api/commercial.api'
 import { errMsg } from '../../utils/apiError'
 import type { Stage, StageKind } from '../../types'
@@ -159,7 +161,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Personalize o funil de vendas do comercial" />
+      <PageHeader title="Configurações" subtitle="Funil de vendas e integrações" />
 
       <Card padding={false} className="max-w-4xl">
         <div className="px-4 py-4 border-b border-border">
@@ -184,6 +186,9 @@ export default function SettingsPage() {
           <Button variant="secondary" onClick={add} loading={adding}><Plus size={16} /> Adicionar etapa</Button>
         </div>
       </Card>
+
+      <GoogleCalendarSettings />
+      <div className="max-w-4xl mt-6"><GoogleCalendarCard /></div>
 
       <ConfirmDialog
         open={!!deleting}

@@ -74,3 +74,25 @@ export async function googleConnectUrl(): Promise<string> {
 export async function googleDisconnect(): Promise<void> {
   await api.delete('/calendar/google')
 }
+
+// ── Credenciais do Google (Configurações, só ADMIN) ──────────────────────────
+export interface GoogleConfigView {
+  configured: boolean
+  /** Onde estão as credenciais em uso: tela de Configurações (db), variáveis do servidor (env) ou nenhuma. */
+  source: 'db' | 'env' | 'none'
+  clientId: string
+  hasSecret: boolean
+  redirectUri: string
+  appUrl: string
+  suggestedRedirectUri: string
+  suggestedAppUrl: string
+}
+export async function getGoogleConfig(): Promise<GoogleConfigView> {
+  return (await api.get<GoogleConfigView>('/calendar/google/config')).data
+}
+export async function saveGoogleConfig(input: { clientId?: string; clientSecret?: string; redirectUri?: string; appUrl?: string }): Promise<GoogleConfigView> {
+  return (await api.put<GoogleConfigView>('/calendar/google/config', input)).data
+}
+export async function clearGoogleConfig(): Promise<GoogleConfigView> {
+  return (await api.delete<GoogleConfigView>('/calendar/google/config')).data
+}

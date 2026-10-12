@@ -24,6 +24,7 @@ model User {
   updatedAt    DateTime @updatedAt
 
   meetings            Meeting[]              @relation("MeetingOwner")
+  documentsUploaded   CustomerDocument[]     @relation("DocumentUploader")
   meetingsCreated     Meeting[]              @relation("MeetingCreator")
   googleCalendar      GoogleCalendarAccount?
   leads         Lead[]
@@ -35,6 +36,7 @@ model User {
   ticketsCreated  SupportTicket[]        @relation("TicketCreator")
   ticketMessages  SupportTicketMessage[]
   contractsCreated Contract[]
+  proposalsCreated Proposal[]
   campaigns       Campaign[]
   goals           Goal[]     @relation("GoalOwner")
   goalsCreated    Goal[]     @relation("GoalCreator")
@@ -102,6 +104,11 @@ model Lead {
   source         String? // origem: Indicação, Instagram, Google, ...
   segment        String? // segmento de atuação do lead (útil quando surgirem outros módulos)
   value          Decimal   @default(0)
+  // Condições negociadas (substituem o antigo "valor estimado"). `value` passa a ser o TOTAL do contrato
+  // (mensal x meses + implantação), calculado ao gravar: continua alimentando funil, metas e relatórios.
+  monthlyValue   Decimal   @default(0)
+  setupValue     Decimal   @default(0)
+  termMonths     Int? // prazo do contrato em meses: 3 | 6 | 12
   notes          String?
   lostReason     String?
   archived       Boolean   @default(false)
@@ -119,6 +126,7 @@ model Lead {
   prospect   Prospect? // origem na Prospecção, quando o lead veio de lá
   contracts  Contract[]
   meetings   Meeting[]
+  proposals  Proposal[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -142,20 +150,40 @@ model Activity {
   @@index([leadId, createdAt])
 }
 
+// Lista (coluna) do quadro de tarefas, estilo Trello. kind: OPEN | DONE — cartão numa lista DONE conta como concluído.
+model TaskList {
+  id        String   @id @default(cuid())
+  name      String
+  position  Int      @default(0)
+  kind      String   @default("OPEN")
+  createdAt DateTime @default(now())
+
+  tasks Task[]
+
+  @@index([position])
+}
+
+// Cartão do quadro de tarefas (e tarefa de um lead). Sem lista = vai para a primeira lista em aberto.
 model Task {
-  id         String    @id @default(cuid())
-  title      String
-  dueAt      DateTime
-  done       Boolean   @default(false)
-  doneAt     DateTime?
-  leadId     String?
-  lead       Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  assigneeId String?
-  assignee   User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
-  createdAt  DateTime  @default(now())
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  dueAt       DateTime?
+  done        Boolean   @default(false)
+  doneAt      DateTime?
+  listId      String?
+  list        TaskList? @relation(fields: [listId], references: [id], onDelete: SetNull)
+  // Ordem dentro da lista (fracionária: mover um cartão só reescreve a posição dele).
+  position    Float     @default(0)
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assigneeId  String?
+  assignee    User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
 
   @@index([assigneeId, done, dueAt])
   @@index([leadId])
+  @@index([listId, position])
 }
 
 // Criado automaticamente quando um lead entra numa etapa do tipo WON.
@@ -193,6 +221,7 @@ model Customer {
   // Logins gerados no provisionamento (JSON criptografado); só ADMIN/MANAGER consultam.
   provisionCredentialsEnc  String?
   briefingRequests BriefingRequest[]
+  documents   CustomerDocument[]
   tickets     SupportTicket[]
   contracts   Contract[]
   paymentAccount CustomerPaymentAccount?
@@ -562,6 +591,7 @@ model Contract {
   signedPdfUrl   String? // PDF assinado (retornado pelo ZapSign)
   createdById    String?
   createdBy      User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  documents      CustomerDocument[]
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -723,4 +753,72 @@ model GoogleCalendarAccount {
   googleEmail     String?
   refreshTokenEnc String
   connectedAt     DateTime @default(now())
+}
+
+// Credenciais OAuth do Google Calendar configuradas pela tela de Configurações (singleton). O segredo fica criptografado;
+// campos vazios caem nas variáveis de ambiente GOOGLE_OAUTH_*.
+model GoogleCalendarSettings {
+  id              String   @id @default("default")
+  clientId        String?
+  clientSecretEnc String?
+  redirectUri     String?
+  appUrl          String?
+  updatedAt       DateTime @updatedAt
+}
+
+// Documento guardado na ficha do cliente (ex.: contrato assinado). O arquivo fica no próprio banco (bytea): o disco do
+// servidor é efêmero. kind: SIGNED_CONTRACT | OTHER. Nas listagens nunca se lê `data` (só os metadados).
+model CustomerDocument {
+  id           String    @id @default(cuid())
+  customerId   String
+  customer     Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  contractId   String?
+  contract     Contract? @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  kind         String    @default("OTHER")
+  fileName     String
+  mimeType     String
+  size         Int
+  data         Bytes
+  uploadedById String?
+  uploadedBy   User?     @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([contractId, kind])
+}
+
+// ─── Propostas ───────────────────────────────────────────────────────────────
+
+// Proposta comercial formalizada (PDF) com o que foi fechado com o cliente. Um registro = um cenário de prazo
+// (termMonths: 3 | 6 | 12). O total do contrato é calculado (mensal x meses + implantação), não é guardado.
+model Proposal {
+  id                String    @id @default(cuid())
+  number            Int       @unique @default(autoincrement()) // numeração legível: PROP-0001
+  leadId            String?
+  lead              Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  title             String    @default("Proposta Comercial")
+  clientName        String
+  clientDocument    String? // CPF/CNPJ
+  clientContact     String?
+  clientEmail       String?
+  clientPhone       String?
+  clientAddress     String?
+  scope             String? // resumo do que foi fechado
+  // Entregáveis incluídos: [{ name, description }]
+  items             Json?
+  monthlyValue      Decimal   @default(0)
+  setupValue        Decimal   @default(0)
+  setupInstallments Int       @default(1) // parcelas da implantação (1 a 10)
+  termMonths        Int // 3 | 6 | 12
+  paymentDay        Int? // dia do mês de vencimento (1-31)
+  startDate         DateTime?
+  validUntil        DateTime? // validade da proposta
+  notes             String? // condições adicionais
+  createdById       String?
+  createdBy         User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([leadId])
+  @@index([createdAt])
 }
