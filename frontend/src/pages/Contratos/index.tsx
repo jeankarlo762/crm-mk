@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
-import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink, X, Calculator, Paperclip, FileCheck2 } from 'lucide-react'
+import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, ExternalLink, X, Calculator, Paperclip, FileCheck2 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -10,8 +10,11 @@ import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
+import { FilterStat } from '../../components/ui/Stat'
+import { Table } from '../../components/ui/Table'
 import { Textarea } from '../../components/ui/Textarea'
 import * as financialApi from '../../api/financial.api'
 import * as commercialApi from '../../api/commercial.api'
@@ -27,7 +30,10 @@ import { formatCurrency, formatDateOnly, formatDateTime } from '../../utils/form
 import type { Customer } from '../../types'
 import { openCustomerOverview } from '../../store/customerOverview.store'
 
-const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'sky' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'sky', SIGNED: 'green', CANCELLED: 'red' }
+// Tons de status: rascunho cinza, aguardando assinatura âmbar, assinado verde, cancelado vermelho.
+const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'yellow' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'yellow', SIGNED: 'green', CANCELLED: 'red' }
+const STATUS_DOT: Record<ContractStatus, string> = { DRAFT: 'bg-tone-gray-fg', SENT: 'bg-tone-amber-solid', SIGNED: 'bg-tone-green-solid', CANCELLED: 'bg-tone-red-solid' }
+const iconBtn = 'w-10 h-10 inline-flex items-center justify-center rounded-lg transition-colors'
 
 type ItemRow = { name: string; description: string; recurrence: ContractItem['recurrence']; value: string }
 
@@ -99,6 +105,20 @@ export default function ContratosPage() {
   }, [status, q])
 
   useEffect(() => { void load() }, [load])
+
+  // Contadores dos indicadores de status. Só dá para contar por status quando a lista não está filtrada por status;
+  // com um status escolhido, os outros mostram a última contagem conhecida para a mesma busca.
+  const [statusCounts, setStatusCounts] = useState<{ q: string; byStatus: Record<ContractStatus, number> } | null>(null)
+  useEffect(() => {
+    if (loading || status !== '') return
+    const byStatus: Record<ContractStatus, number> = { DRAFT: 0, SENT: 0, SIGNED: 0, CANCELLED: 0 }
+    for (const c of contracts as Contract[]) byStatus[c.status] += 1
+    setStatusCounts({ q, byStatus })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contracts])
+  const knownCounts: Record<ContractStatus, number> | null = statusCounts && statusCounts.q === q ? statusCounts.byStatus : null
+  const countFor = (s: ContractStatus) => (status === s ? contracts.length : knownCounts ? knownCounts[s] : '—')
+  const countAll = status === '' ? contracts.length : knownCounts ? CONTRACT_STATUS.reduce((sum: number, s: ContractStatus) => sum + knownCounts[s], 0) : '—'
 
   useEffect(() => {
     commercialApi.listCustomers().then(setCustomers).catch(() => undefined)
@@ -277,103 +297,150 @@ export default function ContratosPage() {
         action={<Button onClick={openNew}><Plus size={16} /> Novo contrato</Button>}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-        <div className="relative sm:col-span-2">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por cliente, documento ou e-mail"
-            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
-          />
-        </div>
-        <Select
-          aria-label="Status"
-          value={status}
-          onChange={(e) => changeStatus(e.target.value as ContractStatus | '')}
-          options={[{ value: '', label: 'Todos os status' }, ...CONTRACT_STATUS.map((s) => ({ value: s, label: CONTRACT_STATUS_LABEL[s] }))]}
+      <div role="group" aria-label="Filtrar por status" className="grid gap-2.5 mb-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
+        <FilterStat label="Todos" value={countAll} active={status === ''} onClick={() => changeStatus('')} />
+        {CONTRACT_STATUS.map((s) => (
+          <div key={s} className="grid">
+            <FilterStat
+              label={CONTRACT_STATUS_LABEL[s]}
+              value={countFor(s)}
+              active={status === s}
+              onClick={() => changeStatus(status === s ? '' : s)}
+              dotClassName={STATUS_DOT[s]}
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2.5 mb-4">
+        <SearchInput
+          wrapperClassName="flex-1 min-w-[220px] max-w-md"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por cliente, documento ou e-mail"
         />
+        {!loading && contracts.length > 0 && (
+          <span className="text-[13px] text-fg-muted ml-auto"><strong className="font-semibold text-fg">{contracts.length}</strong> contrato(s)</span>
+        )}
       </div>
 
       {loading && contracts.length === 0 ? (
-        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : contracts.length === 0 ? (
         <Card>
           <div className="flex flex-col items-center gap-2 py-10 text-center">
             <FileSignature size={32} className="text-fg-muted" />
-            <p className="text-sm font-medium text-fg">Nenhum contrato{status || q ? ' com esses filtros' : ' ainda'}</p>
-            <p className="text-xs text-fg-muted">Clique em "Novo contrato" para gerar o primeiro.</p>
+            <p className="text-sm font-semibold text-fg">Nenhum contrato{status || q ? ' com esses filtros' : ' ainda'}</p>
+            <p className="text-[13px] text-fg-muted">Clique em "Novo contrato" para gerar o primeiro.</p>
           </div>
         </Card>
       ) : (
-        <div className="flex flex-col gap-3">
-          {contracts.map((c) => {
-            const busy = busyId === c.id
-            return (
-              <Card key={c.id} className="!p-4">
-                <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-fg truncate">{c.clientName}</p>
-                      <Badge label={CONTRACT_STATUS_LABEL[c.status]} variant={STATUS_VARIANT[c.status]} />
-                      <span className={cn('text-xs font-medium inline-flex items-center gap-1', c.signed ? 'text-green-600 dark:text-green-400' : 'text-fg-muted')}>
-                        {c.signed ? <CheckCircle2 size={12} /> : <Clock size={12} />}
-                        {c.signed && c.signedAt ? `Assinado em ${formatDateTime(c.signedAt)}` : 'Não assinado'}
+        <div className={cn('transition-opacity', loading && 'opacity-60')}>
+          <Table<Contract>
+            data={contracts}
+            keyExtractor={(c) => c.id}
+            columns={[
+              {
+                key: 'client',
+                header: 'Cliente',
+                cell: (c) => (
+                  <div className="flex flex-col gap-0.5 min-w-[180px]">
+                    <span className="font-semibold">{c.clientName}</span>
+                    {c.clientEmail && <span className="text-xs text-fg-muted">{c.clientEmail}</span>}
+                    {c.customer && (
+                      <span className="text-xs text-fg-muted">
+                        {'cliente: '}
+                        <button type="button" onClick={() => openCustomerOverview(c.customer!.id)} className="font-semibold text-primary-soft-fg hover:underline" title="Abrir visão geral do cliente">
+                          {c.customer.name}
+                        </button>
                       </span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'contract',
+                header: 'Contrato',
+                cell: (c) => {
+                  const term = [
+                    c.durationMonths ? `${c.durationMonths} meses` : '',
+                    c.items.length > 0 ? `${c.items.length} serviço(s)` : '',
+                    c.startDate ? `início ${formatDateOnly(c.startDate)}` : '',
+                  ].filter(Boolean).join(' · ')
+                  return (
+                    <div className="flex flex-col gap-0.5 min-w-[160px]">
+                      <span>{c.title}</span>
+                      {term && <span className="text-xs text-fg-muted">{term}</span>}
                     </div>
-                    <p className="text-xs text-fg-muted mt-1 truncate">
-                      {c.title} · {formatCurrency(c.monthlyValue)}/mês
-                      {c.setupFee > 0 && ` + ${formatCurrency(c.setupFee)} implantação${c.setupFeeInstallments > 1 ? ` (${c.setupFeeInstallments}x)` : ''}`}
-                      {c.items.length > 0 && ` · ${c.items.length} serviço(s)`}
-                      {c.durationMonths ? ` · ${c.durationMonths} meses` : ''}
-                      {c.startDate ? ` · início ${formatDateOnly(c.startDate)}` : ''}
-                      {c.customer && (
-                        <>
-                          {' · cliente: '}
-                          <button type="button" onClick={() => openCustomerOverview(c.customer!.id)} className="text-orange-600 dark:text-orange-400 hover:underline" title="Abrir visão geral do cliente">
-                            {c.customer.name}
-                          </button>
-                        </>
+                  )
+                },
+              },
+              { key: 'monthly', header: 'Mensal', className: 'text-right', cell: (c) => <span className="whitespace-nowrap font-bold tabular-nums">{formatCurrency(c.monthlyValue)}<span className="font-normal text-fg-muted">/mês</span></span> },
+              {
+                key: 'setup',
+                header: 'Implantação',
+                className: 'text-right',
+                cell: (c) => (c.setupFee > 0
+                  ? <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatCurrency(c.setupFee)}{c.setupFeeInstallments > 1 ? ` (${c.setupFeeInstallments}x)` : ''}</span>
+                  : <span className="text-fg-muted">—</span>),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (c) => (
+                  <div className="flex flex-col items-start gap-1">
+                    <Badge label={CONTRACT_STATUS_LABEL[c.status]} variant={STATUS_VARIANT[c.status]} />
+                    <span className={cn('text-xs inline-flex items-center gap-1 whitespace-nowrap', c.signed ? 'text-tone-green-fg font-semibold' : 'text-fg-muted')}>
+                      {c.signed ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                      {c.signed && c.signedAt ? `Assinado em ${formatDateTime(c.signedAt)}` : 'Não assinado'}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'actions',
+                header: 'Ações',
+                className: 'text-right',
+                cell: (c) => {
+                  const busy = busyId === c.id
+                  return (
+                    <div className="flex items-center justify-end gap-1.5 flex-wrap min-w-[220px]">
+                      <Button size="sm" variant="secondary" onClick={() => pdf(c)} loading={busy}><Download size={14} /> PDF</Button>
+                      {c.status === 'SENT' && c.signUrl && (
+                        <Button size="sm" variant="secondary" onClick={() => copyLink(c.signUrl as string)}><Copy size={14} /> Link</Button>
                       )}
-                      {c.clientEmail && ` · ${c.clientEmail}`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                    <Button size="sm" variant="secondary" onClick={() => pdf(c)} loading={busy}><Download size={14} /> PDF</Button>
-                    {c.status === 'SENT' && c.signUrl && (
-                      <Button size="sm" variant="secondary" onClick={() => copyLink(c.signUrl as string)}><Copy size={14} /> Link</Button>
-                    )}
-                    {c.signedPdfUrl && (
-                      <a href={safeHref(c.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-orange-600 hover:underline px-2"><ExternalLink size={14} /> Assinado</a>
-                    )}
-                    {c.signedDocument && (
-                      <Button size="sm" variant="secondary" onClick={() => signedDoc(c)} loading={busy} title={`${c.signedDocument.fileName} · guardado na ficha do cliente`}><FileCheck2 size={14} /> Baixar assinado</Button>
-                    )}
-                    {c.status !== 'CANCELLED' && (
-                      <Button size="sm" variant="secondary" onClick={() => setAttaching(c)} disabled={busy}>
-                        <Paperclip size={14} /> {c.signedDocument ? 'Substituir assinado' : 'Anexar assinado'}
-                      </Button>
-                    )}
-                    {c.status === 'DRAFT' && (
-                      <Button size="sm" onClick={() => setConfirm({ kind: 'send', contract: c })} loading={busy}><Send size={14} /> Enviar p/ assinar</Button>
-                    )}
-                    {(c.status === 'DRAFT' || c.status === 'SENT') && (
-                      <Button size="sm" variant="secondary" onClick={() => setConfirm({ kind: 'sign', contract: c })} loading={busy}><CheckCircle2 size={14} /> Baixa manual</Button>
-                    )}
-                    {c.status === 'DRAFT' && (
-                      <button type="button" onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-surface-hover text-fg-muted" aria-label="Editar"><Pencil size={15} /></button>
-                    )}
-                    {c.status === 'DRAFT' && (
-                      <button type="button" onClick={() => setConfirm({ kind: 'delete', contract: c })} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Excluir"><Trash2 size={15} /></button>
-                    )}
-                    {c.status === 'SENT' && (
-                      <button type="button" onClick={() => setConfirm({ kind: 'cancel', contract: c })} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Cancelar"><Ban size={15} /></button>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            )
-          })}
+                      {c.signedPdfUrl && (
+                        <a href={safeHref(c.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 min-h-[36px] px-2 text-[13px] italic font-semibold text-primary-soft-fg hover:underline"><ExternalLink size={14} /> Assinado</a>
+                      )}
+                      {c.signedDocument && (
+                        <Button size="sm" variant="secondary" onClick={() => signedDoc(c)} loading={busy} title={`${c.signedDocument.fileName} · guardado na ficha do cliente`}><FileCheck2 size={14} /> Baixar assinado</Button>
+                      )}
+                      {c.status !== 'CANCELLED' && (
+                        <Button size="sm" variant="secondary" onClick={() => setAttaching(c)} disabled={busy}>
+                          <Paperclip size={14} /> {c.signedDocument ? 'Substituir assinado' : 'Anexar assinado'}
+                        </Button>
+                      )}
+                      {c.status === 'DRAFT' && (
+                        <Button size="sm" onClick={() => setConfirm({ kind: 'send', contract: c })} loading={busy}><Send size={14} /> Enviar p/ assinar</Button>
+                      )}
+                      {(c.status === 'DRAFT' || c.status === 'SENT') && (
+                        <Button size="sm" variant="secondary" onClick={() => setConfirm({ kind: 'sign', contract: c })} loading={busy}><CheckCircle2 size={14} /> Baixa manual</Button>
+                      )}
+                      {c.status === 'DRAFT' && (
+                        <button type="button" onClick={() => openEdit(c)} className={cn(iconBtn, 'text-fg-muted hover:bg-surface-hover hover:text-fg')} aria-label="Editar" title="Editar"><Pencil size={15} /></button>
+                      )}
+                      {c.status === 'DRAFT' && (
+                        <button type="button" onClick={() => setConfirm({ kind: 'delete', contract: c })} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Excluir" title="Excluir"><Trash2 size={15} /></button>
+                      )}
+                      {c.status === 'SENT' && (
+                        <button type="button" onClick={() => setConfirm({ kind: 'cancel', contract: c })} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Cancelar" title="Cancelar contrato"><Ban size={15} /></button>
+                      )}
+                    </div>
+                  )
+                },
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -406,9 +473,9 @@ export default function ContratosPage() {
           <div className="sm:col-span-2"><Input label="Título do contrato" value={form.title} error={errors.title} onChange={(e) => set('title', e.target.value)} /></div>
 
           {/* Tabela de serviços */}
-          <div className="sm:col-span-2 rounded-xl border border-border p-3 flex flex-col gap-3">
+          <div className="sm:col-span-2 rounded-xl border border-border bg-background p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-medium text-fg flex-1">Serviços contratados (tabela do contrato)</p>
+              <p className="text-sm font-bold text-fg flex-1 min-w-[180px]">Serviços contratados (tabela do contrato)</p>
               <Select
                 aria-label="Adicionar do catálogo"
                 value={catalogPick}
@@ -427,7 +494,7 @@ export default function ContratosPage() {
                     <div className="col-span-12 sm:col-span-3"><Input aria-label="Descrição" placeholder="Descrição (opcional)" value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></div>
                     <div className="col-span-12 sm:col-span-2"><Select aria-label="Natureza" value={it.recurrence} onChange={(e) => setItem(i, { recurrence: e.target.value as ContractItem['recurrence'] })} options={[{ value: 'MONTHLY', label: RECURRENCE_LABEL.MONTHLY }, { value: 'ONE_TIME', label: RECURRENCE_LABEL.ONE_TIME }]} /></div>
                     <div className="col-span-10 sm:col-span-3"><Input aria-label="Valor (R$)" icon={<span className="text-sm">R$</span>} type="number" inputMode="decimal" step="0.01" min="0" placeholder="0,00" className="text-right tabular-nums" value={it.value} onChange={(e) => setItem(i, { value: e.target.value })} /></div>
-                    <div className="col-span-2 sm:col-span-1 flex justify-end"><button type="button" onClick={() => removeItem(i)} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500" aria-label="Remover"><X size={15} /></button></div>
+                    <div className="col-span-2 sm:col-span-1 flex justify-end"><button type="button" onClick={() => removeItem(i)} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Remover"><X size={15} /></button></div>
                   </div>
                 ))}
                 <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
@@ -437,7 +504,7 @@ export default function ContratosPage() {
                 </div>
               </div>
             )}
-            {errors.items && <p className="text-xs text-red-500">{errors.items}</p>}
+            {errors.items && <p className="text-xs text-tone-red-fg">{errors.items}</p>}
           </div>
 
           <Input label="Valor mensal (R$)" type="number" step="0.01" min="0" value={form.monthlyValue} error={errors.monthlyValue} onChange={(e) => set('monthlyValue', e.target.value)} />

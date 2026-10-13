@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { ArrowDown, ArrowUp, ClipboardList, Info, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardList, Info, Pencil, Plus, Power, Trash2, X } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
+import { Tabs } from '../../components/ui/Tabs'
 import { Textarea } from '../../components/ui/Textarea'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
@@ -65,6 +64,7 @@ function toField(d: DraftField): BriefingField {
   return field
 }
 
+/** Editor do modelo: painel à direita da lista (antes era um modal). Mesmo estado, validações e chamadas. */
 function TemplateEditor({
   open, type, template, onClose, onSaved,
 }: { open: boolean; type: BriefingType; template: BriefingTemplate | null; onClose: () => void; onSaved: () => void }) {
@@ -126,47 +126,47 @@ function TemplateEditor({
     }
   }
 
+  if (!open) return null
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      size="xl"
-      title={`${template ? 'Editar' : 'Novo'} modelo de ${BRIEFING_TYPE_LABEL[type].toLowerCase()}`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button onClick={() => void save()} loading={saving}>Salvar</Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-hover/40 px-3 py-2 text-sm text-fg-muted">
-          <Info size={16} className="mt-0.5 shrink-0" />
-          Editar um modelo não altera briefings já enviados.
+    <section aria-label="Editar modelo" className="bg-surface border border-border rounded-xl shadow-card dark:shadow-none p-5 sm:p-6 flex flex-col gap-[18px]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex flex-col gap-1">
+          <h2 className="text-lg font-extrabold text-fg leading-snug">{`${template ? 'Editar' : 'Novo'} modelo de ${BRIEFING_TYPE_LABEL[type].toLowerCase()}`}</h2>
+          <p className="flex items-center gap-1.5 text-[13px] text-fg-muted">
+            <Info size={14} className="shrink-0" />
+            Editar um modelo não altera briefings já enviados.
+          </p>
         </div>
+        <button type="button" onClick={onClose} disabled={saving} aria-label="Fechar editor" className="w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg disabled:opacity-50"><X size={18} /></button>
+      </div>
 
-        <Input label="Nome do modelo" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Briefing de configuração padrão" />
+      <Input label="Nome do modelo" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Briefing de configuração padrão" />
 
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-fg">Perguntas ({fields.length})</h3>
-          <Button size="sm" variant="secondary" onClick={add}><Plus size={14} /> Adicionar pergunta</Button>
-        </div>
+      <div className="flex items-center justify-between gap-2.5">
+        <h3 className="text-base font-bold text-fg">Perguntas ({fields.length})</h3>
+        <Button variant="secondary" onClick={add}><Plus size={14} /> Adicionar pergunta</Button>
+      </div>
 
-        {fields.length === 0 && <p className="text-sm text-fg-muted text-center py-6">Nenhuma pergunta ainda.</p>}
+      {fields.length === 0 && <p className="text-sm text-fg-muted text-center py-6 rounded-[10px] border border-dashed border-border">Nenhuma pergunta ainda.</p>}
 
+      <ol className="flex flex-col gap-2">
         {fields.map((f, i) => (
-          <div key={f.id} className="rounded-xl border border-border p-3 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg-muted">
-                Pergunta {i + 1}{isBlock(f.fieldType) && ' · bloco estruturado'}
-              </span>
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir"><ArrowUp size={14} /></Button>
-                <Button size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === fields.length - 1} aria-label="Descer"><ArrowDown size={14} /></Button>
-                <Button size="sm" variant="ghost" onClick={() => remove(i)} aria-label="Remover pergunta"><Trash2 size={14} /></Button>
+          <li key={f.id} className="rounded-[10px] border border-border bg-background p-3 sm:p-3.5 flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-[26px] h-[26px] rounded-lg bg-surface border border-border flex items-center justify-center text-xs italic font-bold text-fg shrink-0">{i + 1}</span>
+              <div className="flex-1 min-w-0 flex flex-col">
+                <span className="text-[13.5px] font-semibold text-fg truncate">{f.label.trim() || `Pergunta ${i + 1}`}</span>
+                <span className="text-xs text-fg-muted">{ALL_LABELS[f.fieldType] ?? f.fieldType}{isBlock(f.fieldType) && ' · bloco estruturado'}</span>
+              </div>
+              {f.required && <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-primary-soft text-primary-soft-fg text-[11px] italic font-semibold">Obrigatória</span>}
+              <div className="flex items-center gap-0.5 shrink-0">
+                <Button size="sm" variant="ghost" className="!px-2" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Subir"><ArrowUp size={14} /></Button>
+                <Button size="sm" variant="ghost" className="!px-2" onClick={() => move(i, 1)} disabled={i === fields.length - 1} aria-label="Descer"><ArrowDown size={14} /></Button>
+                <Button size="sm" variant="ghost" className="!px-2" onClick={() => remove(i)} aria-label="Remover pergunta"><Trash2 size={14} /></Button>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <Input label="Rótulo" value={f.label} onChange={(e) => patch(i, { label: e.target.value })} />
               <Select
                 label="Tipo"
@@ -188,14 +188,19 @@ function TemplateEditor({
                 onChange={(e) => patch(i, { optionsText: e.target.value })}
               />
             )}
-            <label className="flex items-center gap-2 text-sm text-fg cursor-pointer select-none">
-              <input type="checkbox" className="h-4 w-4 rounded accent-orange-500" checked={f.required} onChange={(e) => patch(i, { required: e.target.checked })} />
+            <label className="flex items-center gap-2 min-h-[32px] text-sm text-fg cursor-pointer select-none">
+              <input type="checkbox" className="h-4 w-4 rounded accent-primary-500" checked={f.required} onChange={(e) => patch(i, { required: e.target.checked })} />
               Obrigatória
             </label>
-          </div>
+          </li>
         ))}
+      </ol>
+
+      <div className="flex flex-wrap justify-end gap-2.5 pt-4 border-t border-border">
+        <Button variant="secondary" onClick={onClose} disabled={saving}>Cancelar</Button>
+        <Button onClick={() => void save()} loading={saving}>Salvar modelo</Button>
       </div>
-    </Modal>
+    </section>
   )
 }
 
@@ -221,6 +226,7 @@ export default function BriefingsPage() {
   useEffect(() => { void load() }, [load])
 
   const list = templates.filter((t) => t.type === tab)
+  const tabLabel = BRIEFING_TYPE_LABEL[tab as BriefingType]
 
   async function toggleActive(t: BriefingTemplate) {
     setBusyId(t.id)
@@ -255,68 +261,99 @@ export default function BriefingsPage() {
     <>
       <PageHeader
         title="Modelos de briefing"
-        subtitle="Perguntas enviadas ao cliente no cadastro e na configuração. Só um modelo fica ativo por tipo."
+        subtitle="Perguntas enviadas ao cliente no cadastro e na configuração. Só um modelo fica em uso por tipo."
         action={<Button onClick={() => setEditor({ open: true, template: null })}><Plus size={16} /> Novo modelo</Button>}
       />
 
-      <div className="flex gap-1 border-b border-border mb-4">
-        {(['CADASTRO', 'CONFIGURACAO'] as BriefingType[]).map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors',
-              tab === t ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg',
-            )}
-          >
-            {BRIEFING_TYPE_LABEL[t]}
-          </button>
-        ))}
-      </div>
+      <Tabs<BriefingType>
+        ariaLabel="Tipo de briefing"
+        className="mb-5"
+        value={tab}
+        onChange={(t) => { setTab(t); setEditor({ open: false, template: null }) }}
+        items={(['CADASTRO', 'CONFIGURACAO'] as BriefingType[]).map((t) => ({
+          value: t,
+          label: BRIEFING_TYPE_LABEL[t],
+          count: loading ? undefined : templates.filter((x) => x.type === t).length,
+        }))}
+      />
 
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
-      ) : list.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<ClipboardList size={40} />}
-            title="Nenhum modelo cadastrado"
-            description={`Crie um modelo de ${BRIEFING_TYPE_LABEL[tab].toLowerCase()} e ative-o para poder enviá-lo aos clientes.`}
-            action={{ label: 'Novo modelo', onClick: () => setEditor({ open: true, template: null }) }}
-          />
-        </Card>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {list.map((t) => (
-            <Card key={t.id} className="!p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-semibold text-fg truncate">{t.name}</h3>
-                  <Badge label={t.active ? 'Ativo' : 'Inativo'} variant={t.active ? 'green' : 'gray'} />
-                </div>
-                <p className="text-xs text-fg-muted mt-1">
-                  {t.fields.length} {t.fields.length === 1 ? 'pergunta' : 'perguntas'} · atualizado em {new Date(t.updatedAt).toLocaleDateString('pt-BR')}
-                </p>
+        <div className="flex flex-wrap gap-4 items-start">
+          <section aria-label="Modelos" className="flex-[1_1_300px] min-w-0 flex flex-col gap-2.5">
+            {list.length === 0 ? (
+              <Card>
+                <EmptyState
+                  icon={<ClipboardList size={40} />}
+                  title="Nenhum modelo cadastrado"
+                  description={`Crie um modelo de ${tabLabel.toLowerCase()} e ative-o para poder enviá-lo aos clientes.`}
+                  action={{ label: 'Novo modelo', onClick: () => setEditor({ open: true, template: null }) }}
+                />
+              </Card>
+            ) : (
+              list.map((t: BriefingTemplate) => {
+                const selected = editor.open && editor.template?.id === t.id
+                return (
+                  <div
+                    key={t.id}
+                    className={cn(
+                      'bg-surface border rounded-xl shadow-card dark:shadow-none flex flex-col transition-colors',
+                      selected ? 'border-primary-500 ring-1 ring-primary-500' : 'border-border hover:border-fg-muted/40',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setEditor({ open: true, template: t })}
+                      aria-pressed={selected}
+                      className="text-left flex flex-col gap-2.5 px-[18px] pt-4 pb-3 rounded-t-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    >
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="text-[14.5px] italic font-bold text-fg break-words min-w-0">{t.name}</span>
+                        <span className={cn(
+                          'shrink-0 px-2.5 py-0.5 rounded-full text-[11px] italic font-semibold whitespace-nowrap',
+                          t.active ? 'bg-tone-green-bg text-tone-green-fg' : 'bg-tone-gray-bg text-tone-gray-fg',
+                        )}>
+                          {t.active ? 'Em uso' : 'Inativo'}
+                        </span>
+                      </span>
+                      <span className="text-[12.5px] text-fg-muted">
+                        {tabLabel} · {t.fields.length} {t.fields.length === 1 ? 'pergunta' : 'perguntas'} · atualizado em {new Date(t.updatedAt).toLocaleDateString('pt-BR')}
+                      </span>
+                    </button>
+                    <div className="flex flex-wrap gap-1.5 px-3.5 pb-3.5">
+                      <Button size="sm" variant="secondary" onClick={() => setEditor({ open: true, template: t })}><Pencil size={14} /> Editar</Button>
+                      <Button size="sm" variant="secondary" loading={busyId === t.id} onClick={() => void toggleActive(t)}>
+                        <Power size={14} /> {t.active ? 'Desativar' : 'Ativar'}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setToDelete(t)}><Trash2 size={14} /> Excluir</Button>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </section>
+
+          <div className="flex-[2.4_1_560px] min-w-0">
+            {editor.open ? (
+              <TemplateEditor
+                open={editor.open}
+                type={tab}
+                template={editor.template}
+                onClose={() => setEditor({ open: false, template: null })}
+                onSaved={() => { setEditor({ open: false, template: null }); void load() }}
+              />
+            ) : (
+              <div className="rounded-xl border border-dashed border-border px-6 py-14 flex flex-col items-center gap-3 text-center">
+                <ClipboardList size={32} className="text-fg-muted" />
+                <p className="text-sm font-semibold text-fg">Selecione um modelo para editar as perguntas</p>
+                <p className="text-[13px] text-fg-muted max-w-sm">Ou crie um novo modelo de {tabLabel.toLowerCase()}.</p>
+                <Button variant="secondary" onClick={() => setEditor({ open: true, template: null })}><Plus size={16} /> Novo modelo</Button>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={() => setEditor({ open: true, template: t })}><Pencil size={14} /> Editar</Button>
-                <Button size="sm" variant="secondary" loading={busyId === t.id} onClick={() => void toggleActive(t)}>
-                  <Power size={14} /> {t.active ? 'Desativar' : 'Ativar'}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setToDelete(t)}><Trash2 size={14} /> Excluir</Button>
-              </div>
-            </Card>
-          ))}
+            )}
+          </div>
         </div>
       )}
-
-      <TemplateEditor
-        open={editor.open}
-        type={tab}
-        template={editor.template}
-        onClose={() => setEditor({ open: false, template: null })}
-        onSaved={() => { setEditor({ open: false, template: null }); void load() }}
-      />
 
       <ConfirmDialog
         open={!!toDelete}

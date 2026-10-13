@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import {
   X, Pencil, Archive, ArchiveRestore, Trash2, Phone, Mail, MessageCircle, Calendar, StickyNote,
-  ArrowRightLeft, Plus, Check, MapPin, User as UserIcon, UserCog, FileText,
+  ArrowRightLeft, Plus, Check, MapPin, UserCog, FileText,
 } from 'lucide-react'
+import { Avatar } from './ui/Avatar'
 import { Button } from './ui/Button'
 import { Select } from './ui/Select'
 import { Textarea } from './ui/Textarea'
 import { Input } from './ui/Input'
 import { Spinner } from './ui/Spinner'
+import { Tabs } from './ui/Tabs'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { LeadFormModal } from './LeadFormModal'
 import { LostReasonModal } from './LostReasonModal'
@@ -244,7 +246,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
       >
         {loading || !lead ? (
           <div className="flex-1 flex items-center justify-center">
-            <Spinner size="lg" className="text-orange-500" />
+            <Spinner size="lg" className="text-primary-500" />
           </div>
         ) : (
           <>
@@ -252,34 +254,32 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
             <div className="px-6 py-4 border-b border-border shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-lg font-semibold text-fg truncate">{lead.name}</h2>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium text-white"
-                      style={{ backgroundColor: lead.stage.color }}
-                    >
+                  <h2 className="text-xl font-extrabold text-fg truncate">{lead.name}</h2>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                    <span className="inline-flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-full border border-border text-xs font-medium text-fg whitespace-nowrap">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: lead.stage.color }} />
                       {lead.stage.name}
                     </span>
-                    {lead.archived && <span className="text-xs text-fg-muted">arquivado</span>}
-                    <span className="text-sm font-semibold text-fg" title="Total do contrato: valor mensal × prazo + implantação">{formatCurrency(lead.value)}</span>
+                    {lead.archived && <span className="inline-flex px-2.5 py-0.5 rounded-full bg-tone-gray-bg text-tone-gray-fg text-xs italic font-semibold">Arquivado</span>}
+                    <span className="text-base italic font-extrabold text-fg" title="Total do contrato: valor mensal × prazo + implantação">{formatCurrency(lead.value)}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => setProposalOpen(true)} aria-label="Gerar proposta" title="Gerar proposta (PDF)" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+                  <button onClick={() => setProposalOpen(true)} aria-label="Gerar proposta" title="Gerar proposta (PDF)" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     <FileText size={16} />
                   </button>
-                  <button onClick={() => setEditOpen(true)} aria-label="Editar" title="Editar" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+                  <button onClick={() => setEditOpen(true)} aria-label="Editar" title="Editar" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     <Pencil size={16} />
                   </button>
-                  <button onClick={toggleArchive} aria-label={lead.archived ? 'Restaurar' : 'Arquivar'} title={lead.archived ? 'Restaurar' : 'Arquivar'} className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+                  <button onClick={toggleArchive} aria-label={lead.archived ? 'Restaurar' : 'Arquivar'} title={lead.archived ? 'Restaurar' : 'Arquivar'} className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     {lead.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
                   </button>
                   {canAssign && lead.stage.kind !== 'WON' && (
-                    <button onClick={() => setDeleteOpen(true)} aria-label="Excluir" title="Excluir" className="p-2 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
+                    <button onClick={() => setDeleteOpen(true)} aria-label="Excluir" title="Excluir" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
                       <Trash2 size={16} />
                     </button>
                   )}
-                  <button onClick={onClose} aria-label="Fechar" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+                  <button onClick={onClose} aria-label="Fechar" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     <X size={18} />
                   </button>
                 </div>
@@ -290,16 +290,16 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                 <div className="flex flex-wrap gap-2 mt-3">
                   {lead.phone && (
                     <>
-                      <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border text-fg hover:bg-surface-hover">
+                      <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg text-xs italic font-semibold border border-border text-fg hover:bg-surface-hover">
                         <Phone size={13} /> {formatPhone(lead.phone)}
                       </a>
-                      <a href={whatsappLink(lead.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-tone-green-bg text-tone-green-fg hover:brightness-95">
+                      <a href={whatsappLink(lead.phone)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg text-xs italic font-semibold bg-tone-green-bg text-tone-green-fg hover:brightness-95">
                         <MessageCircle size={13} /> WhatsApp
                       </a>
                     </>
                   )}
                   {lead.email && (
-                    <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-border text-fg hover:bg-surface-hover">
+                    <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg text-xs italic font-semibold border border-border text-fg hover:bg-surface-hover">
                       <Mail size={13} /> {lead.email}
                     </a>
                   )}
@@ -340,7 +340,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                 <Field label="Contato">{lead.contactName}</Field>
                 <Field label="Responsável">
                   {lead.owner && (
-                    <span className="inline-flex items-center gap-1"><UserIcon size={12} className="text-fg-muted" />{lead.owner.name}</span>
+                    <span className="inline-flex items-center gap-1.5"><Avatar name={lead.owner.name} size="xs" />{lead.owner.name}</span>
                   )}
                 </Field>
                 <Field label="CPF / CNPJ">{lead.document}</Field>
@@ -366,27 +366,22 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
               </dl>
 
               {/* Abas */}
-              <div className="px-6 pt-4">
-                <div className="flex gap-1 border-b border-border">
-                  {([['timeline', 'Histórico'], ['tasks', `Tarefas${lead.openTasks ? ` (${lead.openTasks})` : ''}`]] as const).map(([key, label]) => (
-                    <button
-                      key={key}
-                      onClick={() => setTab(key)}
-                      className={cn(
-                        'px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors',
-                        tab === key ? 'border-orange-500 text-orange-600' : 'border-transparent text-fg-muted hover:text-fg',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+              <div className="px-6 pt-2">
+                <Tabs
+                  ariaLabel="Seções do lead"
+                  value={tab}
+                  onChange={setTab}
+                  items={[
+                    { value: 'timeline', label: 'Histórico' },
+                    { value: 'tasks', label: 'Tarefas', count: lead.openTasks ? lead.openTasks : undefined },
+                  ]}
+                />
               </div>
 
               <div className="px-6 py-4">
                 {tab === 'timeline' ? (
                   <div className="flex flex-col gap-4">
-                    <div className="rounded-xl border border-border p-3 flex flex-col gap-2">
+                    <div className="rounded-xl border border-border bg-background p-3 flex flex-col gap-2.5">
                       <div className="flex gap-1 flex-wrap">
                         {LOGGABLE.map((t) => {
                           const Icon = ACTIVITY_ICONS[t]
@@ -395,9 +390,10 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                               key={t}
                               type="button"
                               onClick={() => setActType(t)}
+                              aria-pressed={actType === t}
                               className={cn(
-                                'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors',
-                                actType === t ? 'bg-orange-500 text-white' : 'bg-surface-hover text-fg-muted hover:text-fg',
+                                'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full border text-xs italic font-semibold transition-colors',
+                                actType === t ? 'border-primary-500 bg-primary-soft text-primary-soft-fg' : 'border-border text-fg-muted hover:bg-surface-hover hover:text-fg',
                               )}
                             >
                               <Icon size={12} /> {ACTIVITY_LABELS[t]}
@@ -440,7 +436,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                   </div>
                 ) : (
                   <div className="flex flex-col gap-4">
-                    <div className="rounded-xl border border-border p-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 items-end">
+                    <div className="rounded-xl border border-border bg-background p-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 items-end">
                       <Input label="Nova tarefa" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Ex.: ligar para confirmar proposta" />
                       <Input label="Prazo" type="datetime-local" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} />
                       <Button onClick={submitTask} loading={savingTask} disabled={!taskTitle.trim() || !taskDue}>
@@ -455,16 +451,18 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                         {lead.tasks.map((t) => {
                           const overdue = isOverdue(t)
                           return (
-                            <li key={t.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+                            <li key={t.id} className="flex items-center gap-2 rounded-lg border border-border px-3 py-1">
                               <button
                                 onClick={() => toggleTask(t)}
                                 aria-label={t.done ? 'Reabrir tarefa' : 'Concluir tarefa'}
-                                className={cn(
-                                  'w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors',
-                                  t.done ? 'bg-tone-green-solid border-tone-green-solid text-white' : 'border-border hover:border-orange-500',
-                                )}
+                                className="group w-10 h-10 -ml-2 flex items-center justify-center shrink-0"
                               >
-                                {t.done && <Check size={13} />}
+                                <span className={cn(
+                                  'w-5 h-5 rounded-md border flex items-center justify-center transition-colors',
+                                  t.done ? 'bg-tone-green-solid border-tone-green-solid text-white' : 'border-border group-hover:border-primary-500',
+                                )}>
+                                  {t.done && <Check size={13} />}
+                                </span>
                               </button>
                               <div className="min-w-0 flex-1">
                                 <p className={cn('text-sm text-fg', t.done && 'line-through text-fg-muted')}>{t.title}</p>
@@ -472,7 +470,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                                   {t.dueAt ? formatDateTime(t.dueAt) : 'Sem prazo'}{overdue && ' · atrasada'}{t.assignee && ` · ${t.assignee.name}`}
                                 </p>
                               </div>
-                              <button onClick={() => removeTask(t)} aria-label="Excluir tarefa" className="p-1.5 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
+                              <button onClick={() => removeTask(t)} aria-label="Excluir tarefa" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
                                 <Trash2 size={14} />
                               </button>
                             </li>

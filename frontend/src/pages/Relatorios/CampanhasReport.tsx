@@ -3,6 +3,7 @@ import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, X
 import { Megaphone, Send, MessageCircle, Percent, UserPlus, Trophy, Info } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Modal } from '../../components/ui/Modal'
+import { Segmented } from '../../components/ui/Segmented'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { AREA_LABEL, AREA_OPTIONS, isArea } from '../../config/areas'
@@ -23,6 +24,10 @@ export const PROSPECT_STATUS: Record<string, string> = {
   nao_contatado: 'Não contatado', contato_1: 'Contato 1', contato_2: 'Contato 2', contato_3: 'Contato 3', reuniao_agendada: 'Reunião agendada',
   sem_retorno: 'Sem retorno', negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
+// Cores do gráfico: vermelho MK na série principal (envios), verde para resultado (quem chamou).
+const MK_RED = '#B80000'
+const GREEN = 'rgb(var(--tone-green-solid))'
+
 const RECIPIENT_STATUS: Record<string, string> = { PENDING: 'Na fila', SENT: 'Enviada', FAILED: 'Falhou', SKIPPED: 'Ignorada' }
 
 export default function CampanhasReport({ from, to, users }: { from?: string; to?: string; users: { id: string; name: string }[] }) {
@@ -35,18 +40,18 @@ export default function CampanhasReport({ from, to, users }: { from?: string; to
   )
 
   const cols: Col<CampaignReportRow>[] = [
-    { key: 'name', header: 'Campanha', cell: (c) => <span className="font-medium">{c.name}</span>, total: 'Total' },
+    { key: 'name', header: 'Campanha', cell: (c) => <span className="font-semibold">{c.name}</span>, total: 'Total' },
     { key: 'status', header: 'Situação', cell: (c) => <Badge label={CAMPAIGN_STATUS[c.status]?.label ?? c.status} variant={CAMPAIGN_STATUS[c.status]?.variant ?? 'gray'} /> },
     { key: 'resp', header: 'Responsável', cell: (c) => c.responsavel?.name ?? '—' },
     { key: 'area', header: 'Área', cell: (c) => (isArea(c.area) ? AREA_LABEL[c.area] : '—') },
     { key: 'created', header: 'Criada em', cell: (c) => fmtDate(c.createdAt) },
     { key: 'total', header: 'Destinatários', align: 'right', cell: (c) => nf.format(c.total), total: nf.format(data?.totals.total ?? 0) },
     { key: 'sent', header: 'Enviadas', align: 'right', cell: (c) => nf.format(c.sent), total: nf.format(data?.totals.sent ?? 0) },
-    { key: 'replied', header: 'Chamaram', align: 'right', cell: (c) => <span className="font-semibold text-tone-green-solid">{nf.format(c.replied)}</span>, total: nf.format(data?.totals.replied ?? 0) },
+    { key: 'replied', header: 'Chamaram', align: 'right', cell: (c) => <span className="font-semibold text-tone-green-fg">{nf.format(c.replied)}</span>, total: nf.format(data?.totals.replied ?? 0) },
     { key: 'rate', header: 'Taxa de resposta', align: 'right', cell: (c) => fmtPct(c.replyRate), total: fmtPct(data?.totals.replyRate ?? 0) },
     { key: 'neg', header: 'Negociando', align: 'right', cell: (c) => nf.format(c.negotiating), total: nf.format(data?.totals.negotiating ?? 0) },
     { key: 'leads', header: 'Viraram lead', align: 'right', cell: (c) => nf.format(c.leads), total: nf.format(data?.totals.leads ?? 0) },
-    { key: 'won', header: 'Ganhos (R$)', align: 'right', cell: (c) => formatCurrency(c.wonValue), total: formatCurrency(data?.totals.wonValue ?? 0) },
+    { key: 'won', header: 'Ganhos (R$)', align: 'right', cell: (c) => <span className="font-bold">{formatCurrency(c.wonValue)}</span>, total: formatCurrency(data?.totals.wonValue ?? 0) },
     { key: 'failed', header: 'Falhas', align: 'right', cell: (c) => nf.format(c.failed + c.skipped), total: nf.format((data?.totals.failed ?? 0) + (data?.totals.skipped ?? 0)) },
   ]
 
@@ -59,14 +64,14 @@ export default function CampanhasReport({ from, to, users }: { from?: string; to
 
   return (
     <>
-      <div className="flex flex-wrap gap-3 mb-4 items-end">
+      <div className="flex flex-wrap items-end gap-2.5 mb-5">
         <div className="w-44"><Select label="Área" value={area} onChange={(e) => setArea(e.target.value)} options={[{ value: '', label: 'Todas' }, ...AREA_OPTIONS]} /></div>
         <div className="w-52"><Select label="Responsável" value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} options={[{ value: '', label: 'Todos' }, ...users.map((u) => ({ value: u.id, label: u.name }))]} /></div>
         <div className="ml-auto"><CsvButton onClick={exportCsv} disabled={!data?.campaigns.length} /></div>
       </div>
 
-      <div className="flex gap-2 items-start text-xs text-fg-muted bg-surface-hover rounded-lg p-3 mb-6">
-        <Info size={14} className="mt-0.5 shrink-0" />
+      <div className="flex gap-2.5 items-start text-[13px] leading-relaxed text-fg-muted bg-surface-hover border border-border rounded-xl px-4 py-3 mb-6">
+        <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
         <p>
           <strong className="text-fg">Chamaram</strong> = contatos que responderam a mensagem da campanha no WhatsApp conectado. A contagem começa a partir da
           ativação do rastreio de respostas (respostas anteriores não foram registradas) e só vale enquanto o WhatsApp da campanha estiver conectado.
@@ -94,9 +99,9 @@ export default function CampanhasReport({ from, to, users }: { from?: string; to
                     <XAxis dataKey="day" tickFormatter={shortDay} {...axisProps} />
                     <YAxis allowDecimals={false} {...axisProps} />
                     <Tooltip contentStyle={tooltipStyle} labelFormatter={(l) => shortDay(String(l))} />
-                    <Legend />
-                    <Area type="monotone" dataKey="enviadas" name="Enviadas" stroke="#f97316" fill="#f97316" fillOpacity={0.15} />
-                    <Area type="monotone" dataKey="respostas" name="Chamaram" stroke="#16a34a" fill="#16a34a" fillOpacity={0.25} />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Area type="monotone" dataKey="enviadas" name="Enviadas" stroke={MK_RED} fill={MK_RED} fillOpacity={0.12} strokeWidth={2} />
+                    <Area type="monotone" dataKey="respostas" name="Chamaram" stroke={GREEN} fill={GREEN} fillOpacity={0.25} strokeWidth={2} />
                   </AreaChart>
                 </ResponsiveContainer>
               </ChartBox>
@@ -111,13 +116,13 @@ export default function CampanhasReport({ from, to, users }: { from?: string; to
                 rows={data.byUser}
                 rowKey={(u) => u.userId ?? '_none'}
                 cols={[
-                  { key: 'name', header: 'Responsável', cell: (u) => <span className="font-medium">{u.name}</span>, total: 'Total' },
+                  { key: 'name', header: 'Responsável', cell: (u) => <span className="font-semibold">{u.name}</span>, total: 'Total' },
                   { key: 'campaigns', header: 'Campanhas', align: 'right', cell: (u) => nf.format(u.campaigns), total: nf.format(data.totals.campaigns) },
                   { key: 'sent', header: 'Enviadas', align: 'right', cell: (u) => nf.format(u.sent), total: nf.format(data.totals.sent) },
                   { key: 'replied', header: 'Chamaram', align: 'right', cell: (u) => nf.format(u.replied), total: nf.format(data.totals.replied) },
                   { key: 'rate', header: 'Taxa de resposta', align: 'right', cell: (u) => fmtPct(u.replyRate), total: fmtPct(data.totals.replyRate) },
                   { key: 'leads', header: 'Viraram lead', align: 'right', cell: (u) => nf.format(u.leads), total: nf.format(data.totals.leads) },
-                  { key: 'won', header: 'Ganhos (R$)', align: 'right', cell: (u) => formatCurrency(u.wonValue), total: formatCurrency(data.totals.wonValue) },
+                  { key: 'won', header: 'Ganhos (R$)', align: 'right', cell: (u) => <span className="font-bold">{formatCurrency(u.wonValue)}</span>, total: formatCurrency(data.totals.wonValue) },
                 ]}
               />
             </Section>
@@ -135,24 +140,25 @@ function RecipientsModal({ campaign, onClose }: { campaign: CampaignReportRow; o
   const { data, loading } = useReport(() => api.campaignRecipients(campaign.id, onlyReplied), [campaign.id, onlyReplied])
 
   const cols: Col<CampaignRecipientRow>[] = [
-    { key: 'name', header: 'Contato', cell: (r) => <div><p className="font-medium">{r.name}</p>{r.prospect && r.prospect.arenaName !== r.name && <p className="text-xs text-fg-muted">{r.prospect.arenaName}</p>}</div> },
+    { key: 'name', header: 'Contato', cell: (r) => <div><p className="font-semibold">{r.name}</p>{r.prospect && r.prospect.arenaName !== r.name && <p className="text-xs text-fg-muted">{r.prospect.arenaName}</p>}</div> },
     { key: 'phone', header: 'Telefone', cell: (r) => (r.phone.startsWith('+') ? r.phone : formatPhone(r.phone)) },
     { key: 'city', header: 'Cidade', cell: (r) => [r.prospect?.city, r.prospect?.state].filter(Boolean).join(' / ') || '—' },
     { key: 'sent', header: 'Enviada em', cell: (r) => (r.sentAt ? fmtDateTime(r.sentAt) : RECIPIENT_STATUS[r.status] ?? r.status) },
-    { key: 'reply', header: 'Chamou em', cell: (r) => (r.repliedAt ? <span className="text-tone-green-solid font-medium">{fmtDateTime(r.repliedAt)}{r.replyCount > 1 ? ` · ${r.replyCount} msgs` : ''}</span> : '—') },
+    { key: 'reply', header: 'Chamou em', cell: (r) => (r.repliedAt ? <span className="text-tone-green-fg font-medium">{fmtDateTime(r.repliedAt)}{r.replyCount > 1 ? ` · ${r.replyCount} msgs` : ''}</span> : '—') },
     { key: 'status', header: 'Situação', cell: (r) => (r.prospect ? PROSPECT_STATUS[r.prospect.status] ?? r.prospect.status : '—') },
     { key: 'lead', header: 'No funil', cell: (r) => (r.prospect?.convertedLead ? `${r.prospect.convertedLead.stage.name}${r.prospect.convertedLead.value ? ` · ${formatCurrency(r.prospect.convertedLead.value)}` : ''}` : '—') },
   ]
 
   return (
     <Modal open onClose={onClose} title={`Campanha: ${campaign.name}`} size="xl">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div className="flex rounded-lg border border-border overflow-hidden text-sm">
-          {[{ v: true, l: `Chamaram (${campaign.replied})` }, { v: false, l: `Todos (${campaign.total})` }].map((o) => (
-            <button key={String(o.v)} type="button" onClick={() => setOnlyReplied(o.v)}
-              className={`px-3 py-1.5 ${onlyReplied === o.v ? 'bg-orange-500 text-white' : 'text-fg-muted hover:bg-surface-hover'}`}>{o.l}</button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <Segmented
+          ariaLabel="Destinatários"
+          size="sm"
+          options={[{ value: 'replied', label: `Chamaram (${campaign.replied})` }, { value: 'all', label: `Todos (${campaign.total})` }]}
+          value={onlyReplied ? 'replied' : 'all'}
+          onChange={(v) => setOnlyReplied(v === 'replied')}
+        />
         <CsvButton
           disabled={!data?.recipients.length}
           onClick={() => data && downloadCsv(`campanha-${campaign.name}.csv`,
@@ -160,7 +166,7 @@ function RecipientsModal({ campaign, onClose }: { campaign: CampaignReportRow; o
             data.recipients.map((r) => [r.name, r.phone, r.prospect?.city, r.prospect?.state, fmtDateTime(r.sentAt), fmtDateTime(r.repliedAt), r.replyCount, r.prospect ? PROSPECT_STATUS[r.prospect.status] : '', r.prospect?.convertedLead?.stage.name, r.prospect?.convertedLead?.value]))}
         />
       </div>
-      {loading && !data ? <div className="flex justify-center py-10"><Spinner /></div> : (
+      {loading && !data ? <div className="flex justify-center py-10"><Spinner className="text-primary-500" /></div> : (
         <ReportTable cols={cols} rows={data?.recipients ?? []} rowKey={(r) => r.id} empty={onlyReplied ? 'Ninguém respondeu esta campanha (ainda)' : 'Sem destinatários'} />
       )}
     </Modal>

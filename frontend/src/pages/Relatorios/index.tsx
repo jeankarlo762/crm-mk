@@ -1,24 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Megaphone, Users, Briefcase, Target, Kanban, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
-import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
 import { Select } from '../../components/ui/Select'
+import { Tabs } from '../../components/ui/Tabs'
 import * as usersApi from '../../api/users.api'
-import { cn } from '../../utils/cn'
 import CampanhasReport from './CampanhasReport'
 import UsuariosReport from './UsuariosReport'
 import ComercialReport from './ComercialReport'
 import ProspeccaoReport from './ProspeccaoReport'
 import FunilReport from './FunilReport'
 
-const TABS: { key: string; label: string; icon: LucideIcon }[] = [
-  { key: 'campanhas', label: 'Campanhas', icon: Megaphone },
-  { key: 'usuarios', label: 'Usuários', icon: Users },
-  { key: 'comercial', label: 'Comercial', icon: Briefcase },
-  { key: 'prospeccao', label: 'Prospecção', icon: Target },
-  { key: 'funil', label: 'Funil', icon: Kanban },
+const TABS: { key: string; label: string }[] = [
+  { key: 'campanhas', label: 'Campanhas' },
+  { key: 'usuarios', label: 'Usuários' },
+  { key: 'comercial', label: 'Comercial' },
+  { key: 'prospeccao', label: 'Prospecção' },
+  { key: 'funil', label: 'Funil' },
 ]
 
 const TZ = 'America/Sao_Paulo'
@@ -71,39 +69,39 @@ export default function RelatoriosPage() {
   const to = valid ? range.to || undefined : undefined
   const common = { from, to }
 
+  const fmtDay = (iso: string) => iso.split('-').reverse().join('/')
+
   return (
     <div>
-      <PageHeader title="Relatórios" subtitle="Campanhas, usuários, comercial, prospecção e funil — calculados na hora com os dados do CRM" />
-
-      <Card className="mb-6" padding={false}>
-        <div className="p-4 flex flex-wrap items-end gap-3">
-          <div className="w-52"><Select label="Período" value={preset} onChange={(e) => setPreset(e.target.value)} options={PRESETS} /></div>
-          {preset === 'custom' && (
-            <>
-              <div className="w-40"><Input label="De" type="date" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} /></div>
-              <div className="w-40"><Input label="Até" type="date" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} error={valid ? undefined : 'Fim antes do início'} /></div>
-            </>
-          )}
-          {preset !== 'all' && from && to && <p className="text-xs text-fg-muted pb-2">{from.split('-').reverse().join('/')} a {to.split('-').reverse().join('/')}</p>}
-        </div>
-      </Card>
-
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border mb-6">
-        {TABS.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setParams({ aba: key }, { replace: true })}
-            className={cn(
-              'flex items-center gap-2 px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors',
-              tab === key ? 'border-orange-500 text-orange-600 dark:text-orange-400' : 'border-transparent text-fg-muted hover:text-fg',
+      <PageHeader
+        title="Relatórios"
+        subtitle={
+          <>
+            Campanhas, usuários, comercial, prospecção e funil — calculados na hora com os dados do CRM
+            {preset !== 'all' && from && to && <> · <strong className="font-semibold text-fg">{fmtDay(from)}</strong> a <strong className="font-semibold text-fg">{fmtDay(to)}</strong></>}
+          </>
+        }
+        action={
+          <>
+            <div className="w-52"><Select aria-label="Período" value={preset} onChange={(e) => setPreset(e.target.value)} options={PRESETS} /></div>
+            {preset === 'custom' && (
+              <>
+                <div className="w-40"><Input aria-label="De" title="De" type="date" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} /></div>
+                <div className="w-40"><Input aria-label="Até" title="Até" type="date" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} /></div>
+              </>
             )}
-          >
-            <Icon size={16} />{label}
-          </button>
-        ))}
-      </div>
+          </>
+        }
+      />
+      {!valid && <p role="alert" className="-mt-3 mb-4 text-xs text-tone-red-fg sm:text-right">Fim antes do início</p>}
+
+      <Tabs
+        ariaLabel="Relatórios"
+        className="mb-6"
+        items={TABS.map((t) => ({ value: t.key, label: t.label }))}
+        value={tab}
+        onChange={(key) => setParams({ aba: key }, { replace: true })}
+      />
 
       {tab === 'campanhas' && <CampanhasReport {...common} users={users} />}
       {tab === 'usuarios' && <UsuariosReport {...common} />}

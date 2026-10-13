@@ -6,7 +6,7 @@ export function DealBrief({ lead, className }: { lead: Parameters<typeof dealBri
   const d = dealBrief(lead)
   return (
     <div className={cn('min-w-0', className)}>
-      <p className="text-sm font-medium text-fg">{d.main}</p>
+      <p className="text-sm font-bold text-fg">{d.main}</p>
       {d.sub && <p className="text-xs text-fg-muted">{d.sub}</p>}
     </div>
   )

@@ -2,7 +2,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import { safeHref } from '../../../utils/safeUrl'
 import { listUsers } from '../../../api/users.api'
 import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users, TriangleAlert } from 'lucide-react'
-import { listDecision, LIST_DECISION_LABEL, LIST_DECISION_PILL, LIST_DECISION_DOT } from './classification'
+import { listDecision, LIST_DECISION_LABEL, LIST_DECISION_DOT, type ListDecisionKey } from './classification'
 import type { Lead, StatusSite, StatusContato, Responsavel, InvestigationState, DecisionFilter, ProgressFilter } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
@@ -18,18 +18,18 @@ export const SITE_LABEL: Record<StatusSite, string> = {
   verificar: 'Site a confirmar',
 }
 
-// Pill de presença digital. Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
+// Pill de presença digital (fundo claro do tom + texto escuro do tom). Sem site (laranja) é o lead mais quente; Site próprio (cinza) o menos interessante.
 export const SITE_PILL: Record<StatusSite, string> = {
-  sem_site: 'bg-tone-orange-solid/15 text-tone-orange-fg',
-  so_instagram: 'bg-tone-purple-solid/15 text-tone-purple-fg',
-  so_facebook: 'bg-tone-indigo-solid/15 text-tone-indigo-fg',
-  link_bio: 'bg-tone-sky-solid/15 text-tone-sky-fg',
-  so_ota: 'bg-tone-blue-solid/15 text-tone-blue-fg',
-  site_proprio: 'bg-tone-gray-solid/15 text-fg-muted',
-  fora_do_ar: 'bg-tone-red-solid/15 text-tone-red-fg',
-  sem_https: 'bg-tone-amber-solid/15 text-tone-amber-fg',
-  certificado_invalido: 'bg-tone-amber-solid/15 text-tone-amber-fg',
-  verificar: 'bg-tone-amber-solid/15 text-tone-amber-fg',
+  sem_site: 'bg-tone-orange-bg text-tone-orange-fg',
+  so_instagram: 'bg-tone-purple-bg text-tone-purple-fg',
+  so_facebook: 'bg-tone-indigo-bg text-tone-indigo-fg',
+  link_bio: 'bg-tone-sky-bg text-tone-sky-fg',
+  so_ota: 'bg-tone-blue-bg text-tone-blue-fg',
+  site_proprio: 'bg-tone-gray-bg text-tone-gray-fg',
+  fora_do_ar: 'bg-tone-red-bg text-tone-red-fg',
+  sem_https: 'bg-tone-amber-bg text-tone-amber-fg',
+  certificado_invalido: 'bg-tone-amber-bg text-tone-amber-fg',
+  verificar: 'bg-tone-amber-bg text-tone-amber-fg',
 }
 export const SITE_DOT: Record<StatusSite, string> = {
   sem_site: 'bg-tone-orange-solid',
@@ -44,21 +44,6 @@ export const SITE_DOT: Record<StatusSite, string> = {
   verificar: 'bg-tone-amber-solid',
 }
 
-// Fundo do card de métrica ativo, no tom do próprio status.
-export const SITE_TINT: Record<StatusSite | 'all', string> = {
-  all: 'bg-fg/[0.05]',
-  sem_site: 'bg-tone-orange-solid/[0.09]',
-  so_instagram: 'bg-tone-purple-solid/[0.09]',
-  so_facebook: 'bg-tone-indigo-solid/[0.09]',
-  link_bio: 'bg-tone-sky-solid/[0.09]',
-  so_ota: 'bg-tone-blue-solid/[0.09]',
-  site_proprio: 'bg-tone-gray-solid/[0.09]',
-  fora_do_ar: 'bg-tone-red-solid/[0.09]',
-  sem_https: 'bg-tone-amber-solid/[0.09]',
-  certificado_invalido: 'bg-tone-amber-solid/[0.09]',
-  verificar: 'bg-tone-amber-solid/[0.09]',
-}
-
 // "sem_site" com site próprio já achado e confirmado na busca (foundWebsite):
 // não é o mesmo lead frio de "sem site nenhum" — cor própria (teal) pra dar
 // pra diferenciar só de bater o olho, sem precisar ler a linha pequena embaixo.
@@ -67,7 +52,7 @@ export function isSiteAchadoForaDoGoogle(l: { statusSite: StatusSite; foundWebsi
 }
 
 const SITE_ACHADO_LABEL = 'Site achado (fora do Google)'
-const SITE_ACHADO_PILL = 'bg-tone-pink-solid/15 text-tone-pink-fg'
+const SITE_ACHADO_PILL = 'bg-tone-pink-bg text-tone-pink-fg'
 const SITE_ACHADO_DOT = 'bg-tone-pink-solid'
 
 export function SitePill({ status, className, reason, foundWebsite, foundWebsiteVerificar, foundSiteStatus }: {
@@ -80,7 +65,7 @@ export function SitePill({ status, className, reason, foundWebsite, foundWebsite
 }) {
   const achado = isSiteAchadoForaDoGoogle({ statusSite: status, foundWebsite: foundWebsite ?? null, foundWebsiteVerificar: !!foundWebsiteVerificar, foundSiteStatus: foundSiteStatus ?? null })
   return (
-    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${achado ? SITE_ACHADO_PILL : SITE_PILL[status]} ${className ?? ''}`}>
+    <span title={reason ?? undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold rounded-full pl-2 pr-2.5 py-1 ${achado ? SITE_ACHADO_PILL : SITE_PILL[status]} ${className ?? ''}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${achado ? SITE_ACHADO_DOT : SITE_DOT[status]}`} />
       {achado ? SITE_ACHADO_LABEL : SITE_LABEL[status]}
     </span>
@@ -92,8 +77,8 @@ export const DECISION_LABEL: Record<DecisionFilter, string> = {
   PROBABLY_NO_WEBSITE: 'Provavelmente sem site', SOCIAL_ONLY: 'Somente redes sociais', HAS_WEBSITE: 'Site confirmado', UNKNOWN: 'Em análise', CONFLICT: 'Revisar: conflito de site', SEM_DECISAO: 'Em análise (sem decisão)',
 }
 export const DECISION_PILL: Record<DecisionFilter, string> = {
-  PROBABLY_NO_WEBSITE: 'bg-tone-orange-solid/15 text-tone-orange-fg', SOCIAL_ONLY: 'bg-tone-purple-solid/15 text-tone-purple-fg', HAS_WEBSITE: 'bg-tone-gray-solid/15 text-fg-muted',
-  UNKNOWN: 'bg-tone-amber-solid/15 text-tone-amber-fg', CONFLICT: 'bg-tone-red-solid/15 text-tone-red-fg', SEM_DECISAO: 'bg-tone-gray-solid/10 text-fg-muted',
+  PROBABLY_NO_WEBSITE: 'bg-tone-orange-bg text-tone-orange-fg', SOCIAL_ONLY: 'bg-tone-purple-bg text-tone-purple-fg', HAS_WEBSITE: 'bg-tone-gray-bg text-tone-gray-fg',
+  UNKNOWN: 'bg-tone-amber-bg text-tone-amber-fg', CONFLICT: 'bg-tone-red-bg text-tone-red-fg', SEM_DECISAO: 'bg-tone-gray-bg text-tone-gray-fg',
 }
 export const DECISION_DOT: Record<DecisionFilter, string> = {
   PROBABLY_NO_WEBSITE: 'bg-tone-orange-solid', SOCIAL_ONLY: 'bg-tone-purple-solid', HAS_WEBSITE: 'bg-tone-gray-solid', UNKNOWN: 'bg-tone-amber-solid', CONFLICT: 'bg-tone-red-solid', SEM_DECISAO: 'bg-tone-gray-solid',
@@ -104,8 +89,8 @@ export const PROGRESS_LABEL: Record<ProgressFilter, string> = {
   PENDING: 'Na fila', PROCESSING: 'Processando', WAITING_QUOTA: 'Aguardando cota', WAITING_RETRY: 'Aguardando nova tentativa', DONE: 'Concluído', MANUAL_REVIEW: 'Revisão manual', LEGADO: 'Não investigado',
 }
 export const PROGRESS_PILL: Record<ProgressFilter, string> = {
-  PENDING: 'bg-tone-sky-solid/15 text-tone-sky-fg', PROCESSING: 'bg-tone-blue-solid/15 text-tone-blue-fg', WAITING_QUOTA: 'bg-tone-amber-solid/15 text-tone-amber-fg',
-  WAITING_RETRY: 'bg-tone-amber-solid/15 text-tone-amber-fg', DONE: 'bg-tone-green-solid/15 text-tone-green-fg', MANUAL_REVIEW: 'bg-tone-red-solid/15 text-tone-red-fg', LEGADO: 'bg-tone-gray-solid/10 text-fg-muted',
+  PENDING: 'bg-tone-sky-bg text-tone-sky-fg', PROCESSING: 'bg-tone-blue-bg text-tone-blue-fg', WAITING_QUOTA: 'bg-tone-amber-bg text-tone-amber-fg',
+  WAITING_RETRY: 'bg-tone-amber-bg text-tone-amber-fg', DONE: 'bg-tone-green-bg text-tone-green-fg', MANUAL_REVIEW: 'bg-tone-red-bg text-tone-red-fg', LEGADO: 'bg-tone-gray-bg text-tone-gray-fg',
 }
 export const PROGRESS_OPTIONS: ProgressFilter[] = ['WAITING_QUOTA', 'WAITING_RETRY', 'MANUAL_REVIEW', 'PENDING', 'PROCESSING', 'DONE', 'LEGADO']
 
@@ -133,11 +118,20 @@ export function DecisionPill({ lead, className }: { lead: Lead; className?: stri
   const d = decisionOf(lead)
   const conf = lead.websiteConfidence != null && lead.websiteStatus ? ` · confiança ${Math.round(lead.websiteConfidence * 100)}% (heurística)` : ''
   return (
-    <span title={`${reasonLabel(lead.websiteReason)}${conf}`.trim() || undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${DECISION_PILL[d]} ${className ?? ''}`}>
+    <span title={`${reasonLabel(lead.websiteReason)}${conf}`.trim() || undefined} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold rounded-full pl-2 pr-2.5 py-1 ${DECISION_PILL[d]} ${className ?? ''}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${DECISION_DOT[d]}`} />
       {DECISION_LABEL[d]}
     </span>
   )
+}
+
+// Pílula da decisão final em tokens de tom (mesmo significado das cores de classification.ts).
+const CLASSIFICATION_PILL: Record<ListDecisionKey, string> = {
+  HAS_WEBSITE: 'bg-tone-gray-bg text-tone-gray-fg',
+  PROBABLY_NO_WEBSITE: 'bg-tone-orange-bg text-tone-orange-fg',
+  SOCIAL_ONLY: 'bg-tone-purple-bg text-tone-purple-fg',
+  IN_ANALYSIS: 'bg-tone-amber-bg text-tone-amber-fg',
+  CONFLICT: 'bg-tone-red-bg text-tone-red-fg',
 }
 
 // Única classificação principal da lista: a decisão final acionável (evidências por fonte ficam na gaveta).
@@ -148,7 +142,7 @@ export function ClassificationPill({ lead, className }: { lead: Lead; className?
   const why = [lead.investigationWaitReason, lead.investigationNextAction ? `Próxima ação: ${actionLabel(lead.investigationNextAction)}` : ''].filter(Boolean).join(' — ')
   const title = [`${reasonLabel(lead.websiteReason)}${conf}${when}`.trim(), k === 'IN_ANALYSIS' ? why : ''].filter(Boolean).join(' — ') || undefined
   return (
-    <span title={title} data-decision={k} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium rounded-full pl-2 pr-2.5 py-1 ${LIST_DECISION_PILL[k]} ${className ?? ''}`}>
+    <span title={title} data-decision={k} className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold rounded-full pl-2 pr-2.5 py-1 ${CLASSIFICATION_PILL[k]} ${className ?? ''}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${LIST_DECISION_DOT[k]}`} />
       {LIST_DECISION_LABEL[k]}
     </span>
@@ -162,7 +156,7 @@ export function ProgressBadge({ lead, className }: { lead: Lead; className?: str
   const when = lead.investigationNextRunAt && (st === 'WAITING_QUOTA' || st === 'WAITING_RETRY') ? ` · volta em ${new Date(lead.investigationNextRunAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''
   const why = [lead.investigationWaitReason, lead.investigationNextAction ? `Próxima ação: ${actionLabel(lead.investigationNextAction)}` : ''].filter(Boolean).join(' — ')
   return (
-    <span title={why || undefined} className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium rounded-full px-2 py-0.5 ${PROGRESS_PILL[st]} ${className ?? ''}`}>
+    <span title={why || undefined} className={`inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold rounded-full px-2 py-0.5 ${PROGRESS_PILL[st]} ${className ?? ''}`}>
       {PROGRESS_LABEL[st]}{when}
     </span>
   )
@@ -190,15 +184,15 @@ export const CONTATO_LABEL: Record<StatusContato, string> = {
   negociando: 'Negociando', fechado: 'Fechado', recusado: 'Recusado',
 }
 export const CONTATO_COLOR: Record<StatusContato, string> = {
-  nao_contatado: 'bg-tone-gray-solid/15 text-fg-muted',
-  contato_1: 'bg-tone-sky-solid/15 text-tone-sky-fg',
-  contato_2: 'bg-tone-indigo-solid/15 text-tone-indigo-fg',
-  contato_3: 'bg-tone-purple-solid/15 text-tone-purple-fg',
-  reuniao_agendada: 'bg-tone-purple-solid/15 text-tone-purple-fg',
-  sem_retorno: 'bg-tone-slate-solid/15 text-tone-slate-fg',
-  negociando: 'bg-tone-blue-solid/15 text-tone-blue-fg',
-  fechado: 'bg-tone-green-solid/15 text-tone-green-fg',
-  recusado: 'bg-tone-red-solid/15 text-tone-red-fg',
+  nao_contatado: 'bg-tone-gray-bg text-tone-gray-fg',
+  contato_1: 'bg-tone-sky-bg text-tone-sky-fg',
+  contato_2: 'bg-tone-indigo-bg text-tone-indigo-fg',
+  contato_3: 'bg-tone-purple-bg text-tone-purple-fg',
+  reuniao_agendada: 'bg-tone-purple-bg text-tone-purple-fg',
+  sem_retorno: 'bg-tone-slate-bg text-tone-slate-fg',
+  negociando: 'bg-tone-blue-bg text-tone-blue-fg',
+  fechado: 'bg-tone-green-bg text-tone-green-fg',
+  recusado: 'bg-tone-red-bg text-tone-red-fg',
 }
 export const CONTATO_OPTIONS: StatusContato[] = ['nao_contatado', 'contato_1', 'contato_2', 'contato_3', 'reuniao_agendada', 'sem_retorno', 'negociando', 'fechado', 'recusado']
 // Responsáveis = usuários ativos do CRM (carregados uma vez por sessão; só ADMIN/MANAGER chegam aqui).
@@ -236,9 +230,9 @@ export function ResponsavelOptionTags() {
 export const NOTA_OPTIONS = [3, 3.5, 4, 4.5]
 export const PAGE_SIZES = [25, 50, 100, 200]
 
-export const selectClass = 'text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
-export const inputClass = 'w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2.5 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30'
-export const compactSelectClass = 'text-xs rounded-lg border border-border bg-surface text-fg px-2 py-1 outline-none cursor-pointer focus:border-orange-400'
+export const selectClass = 'min-h-[40px] text-sm rounded-lg border border-border bg-surface text-fg px-3 py-2 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30'
+export const inputClass = 'w-full min-h-[44px] text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 px-3 py-2.5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30'
+export const compactSelectClass = 'text-xs rounded-lg border border-border bg-surface text-fg px-2 py-1 outline-none cursor-pointer focus:border-primary-500'
 export const menuClass = 'absolute z-30 mt-1.5 min-w-[11rem] rounded-xl border border-border bg-surface shadow-lg py-1'
 export const menuItemClass = 'flex w-full items-center gap-2 px-3 py-2 text-sm text-left text-fg hover:bg-surface-hover disabled:opacity-40'
 
@@ -261,7 +255,7 @@ export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: s
   const outros = lead.ownerGroupNames ?? []
   return (
     <span title={outros.length ? `Também: ${outros.join(', ')}` : undefined}
-      className={`inline-flex items-center gap-1 rounded-full bg-tone-purple-solid/15 text-tone-purple-solid dark:text-tone-purple-fg text-[11px] font-medium px-2 py-0.5 ${className ?? ''}`}>
+      className={`inline-flex items-center gap-1 rounded-full bg-tone-purple-bg text-tone-purple-fg text-[11px] font-semibold px-2 py-0.5 ${className ?? ''}`}>
       <Users size={11} className="shrink-0" />Mesmo dono de {n} negócios
     </span>
   )
@@ -351,7 +345,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
     <div className={`flex flex-col gap-0.5 text-xs min-w-0 ${className ?? ''}`}>
       {lead.instagramHandle && (
         <a href={`https://instagram.com/${lead.instagramHandle}`} target="_blank" rel="noreferrer" onClick={stop}
-          className="inline-flex items-center gap-1 text-tone-purple-solid dark:text-tone-purple-fg hover:underline truncate">
+          className="inline-flex items-center gap-1 text-tone-purple-fg hover:underline truncate">
           <Instagram size={11} className="shrink-0" />@{lead.instagramHandle}
           {lead.instagramVerificar && <span className="shrink-0 text-tone-amber-fg">(possível @, confirmar)</span>}
         </a>
@@ -413,7 +407,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   return (
     <>
       {text.slice(0, start)}
-      <mark className="bg-orange-200 dark:bg-orange-500/30 text-inherit rounded-sm px-0.5">{text.slice(start, end)}</mark>
+      <mark className="bg-tone-amber-bg text-inherit rounded-sm px-0.5">{text.slice(start, end)}</mark>
       {text.slice(end)}
     </>
   )

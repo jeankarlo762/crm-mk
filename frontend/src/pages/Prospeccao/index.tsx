@@ -8,6 +8,8 @@ import { Spinner } from '../../components/ui/Spinner'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { SearchInput } from '../../components/ui/SearchInput'
+import { Segmented } from '../../components/ui/Segmented'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import * as leadApi from '../../api/lead.api'
@@ -81,38 +83,38 @@ function ImportPreviewModal({
           cadastrados, ou repetidos na própria planilha) são ignorados automaticamente.
         </p>
 
-        <div className="max-h-[55vh] overflow-y-auto border border-border rounded-lg">
+        <div className="max-h-[55vh] overflow-auto border border-border rounded-xl">
           <table className="w-full">
-            <thead className="sticky top-0 bg-surface-hover">
+            <thead className="sticky top-0 bg-background">
               <tr>
                 {['', 'Negócio', 'WhatsApp', 'Cidade/UF', 'Contato', ''].map((h) => (
-                  <th key={h} className="text-left px-2 py-2 text-[11px] font-semibold text-fg-muted uppercase tracking-wide">{h}</th>
+                  <th key={h} className="text-left px-2 py-2.5 text-[11px] uppercase tracking-wider italic font-semibold text-fg-muted border-b border-border">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {edited.map((row, i) => (
-                <tr key={i} className="border-t border-border">
+                <tr key={i} className="border-t border-border hover:bg-surface-hover">
                   <td className="px-2 py-1.5">
                     <input
                       type="checkbox"
                       checked={row.include}
                       onChange={(e) => updateRow(i, { include: e.target.checked })}
-                      className="w-4 h-4 rounded accent-orange-500"
+                      className="w-4 h-4 rounded accent-primary-500"
                     />
                   </td>
                   <td className="px-2 py-1.5">
                     <input
                       value={row.arenaName}
                       onChange={(e) => updateRow(i, { arenaName: e.target.value })}
-                      className="w-40 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-orange-400 outline-none"
+                      className="w-40 min-h-[32px] rounded-lg border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-primary-500 outline-none"
                     />
                   </td>
                   <td className="px-2 py-1.5">
                     <input
                       value={row.whatsapp}
                       onChange={(e) => updateRow(i, { whatsapp: e.target.value })}
-                      className="w-32 rounded-md border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-orange-400 outline-none"
+                      className="w-32 min-h-[32px] rounded-lg border border-border bg-surface px-2 py-1 text-xs text-fg focus:border-primary-500 outline-none"
                     />
                   </td>
                   <td className="px-2 py-1.5 text-xs text-fg-muted whitespace-nowrap">
@@ -599,118 +601,171 @@ export default function ProspeccaoPage() {
   const drawerLead = drawer ? leads.find((l) => l.id === drawer.id) ?? null : null
   const quotaHigh = quota?.limite ? quota.usadas >= quota.limite * 0.9 : false
 
+  const loadingBlock = (
+    <div className="flex items-center justify-center py-16 gap-3">
+      <Spinner size="md" className="text-primary-500" />
+      <span className="text-sm text-fg-muted">Carregando leads...</span>
+    </div>
+  )
+
+  // Barra da lista: busca por nome, ordem, contagem e o seletor Tabela/Kanban.
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div className="relative flex-1 min-w-[200px] max-w-sm">
+        <SearchInput
+          ref={searchRef}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setSearchInput('') }}
+          placeholder="Buscar empresa..."
+          aria-label="Buscar empresa pelo nome"
+          className="min-h-[40px] pr-10 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchInput && (
+          <button type="button" onClick={() => { setSearchInput(''); setSearch(''); searchRef.current?.focus() }} aria-label="Limpar busca" className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 inline-flex items-center justify-center rounded-md text-fg-muted hover:text-fg hover:bg-surface-hover">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={selectClass} aria-label="Ordenar por">
+        {(Object.keys(ORDEM_LABEL) as Ordem[]).map((o) => <option key={o} value={o}>Ordem: {ORDEM_LABEL[o]}</option>)}
+      </select>
+      {searchQ && <span className="text-[13px] text-fg-muted tabular-nums whitespace-nowrap"><strong className="font-semibold text-fg">{visible.length}</strong> de {filtered.length} leads</span>}
+      <Segmented
+        className="ml-auto"
+        size="sm"
+        ariaLabel="Layout"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'tabela', label: <><Table2 size={14} />Tabela</> },
+          { value: 'kanban', label: <><Kanban size={14} />Kanban</> },
+        ]}
+      />
+    </div>
+  )
+
   return (
     <>
     <PageHeader
       title="Prospecção"
       subtitle="Busque negócios por nicho e cidade e veja quem precisa de um site"
       action={
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
+        <>
           <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileChange} />
           {quota && (
-            <span className={cn('hidden sm:inline-flex items-center text-xs tabular-nums mr-2', quotaHigh ? 'text-tone-red-fg' : 'text-fg-muted')}>
+            <span className={cn('hidden sm:inline-flex items-center text-xs tabular-nums mr-1', quotaHigh ? 'text-tone-red-fg font-semibold' : 'text-fg-muted')}>
               {quota.limite != null ? `${quota.usadas.toLocaleString('pt-BR')} de ${quota.limite.toLocaleString('pt-BR')} buscas este mês` : `${quota.usadas.toLocaleString('pt-BR')} buscas este mês · orçamento não configurado`}
             </span>
           )}
           <ConsumoPanel />
-          <Button variant="ghost" className="h-9 !py-0" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
-            <Upload size={15} /> Importar
+          <Button variant="secondary" onClick={() => fileInputRef.current?.click()} loading={importing} disabled={!active}>
+            {!importing && <Upload size={16} />} Importar
           </Button>
           <DuplicatesButton onClick={() => setDupOpen(true)} />
           <ExportMenu exporting={exporting} disabled={!active || leads.length === 0} onExport={handleExport} />
-        </div>
+        </>
       }
     />
-      <div className={cn('flex flex-col gap-4', selected.size > 0 && 'pb-24')}>
-        {/* Abas por nicho */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-divider pb-3">
-          {loadingNichos ? <Spinner size="sm" /> : nichos.map((n) => (
-            <div
-              key={n.id}
-              className={cn('group inline-flex items-center gap-1 rounded-full border text-sm font-medium transition-colors',
-                n.id === activeId ? 'bg-orange-500 border-orange-500 text-white' : 'border-border text-fg-muted hover:border-orange-300')}
-            >
-              <button onClick={() => setActiveId(n.id)} className="pl-3.5 pr-1.5 py-1.5">{n.nome}</button>
-              <button
-                onClick={() => setDeletingNicho(n)}
-                className="pr-2.5 py-1.5 opacity-60 hover:opacity-100"
-                title="Apagar aba"
-                aria-label={`Apagar aba ${n.nome}`}
+      <div className={cn('flex flex-col gap-5', selected.size > 0 && 'pb-24')}>
+        {/* Abas por nicho: sublinhado vermelho na ativa; o X apaga a aba. */}
+        <div role="tablist" aria-label="Nichos" className="flex flex-wrap items-center gap-1 border-b border-border">
+          {loadingNichos ? <span className="px-3.5 min-h-[44px] flex items-center"><Spinner size="sm" className="text-primary-500" /></span> : nichos.map((n) => {
+            const on = n.id === activeId
+            return (
+              <div
+                key={n.id}
+                className={cn('group inline-flex items-center -mb-px border-b-2 transition-colors',
+                  on ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg')}
               >
-                <X size={13} />
-              </button>
-            </div>
-          ))}
+                <button type="button" role="tab" aria-selected={on} onClick={() => setActiveId(n.id)} className="min-h-[44px] pl-3.5 pr-1 text-sm italic font-semibold whitespace-nowrap">{n.nome}</button>
+                <button
+                  type="button"
+                  onClick={() => setDeletingNicho(n)}
+                  className="w-8 h-8 mr-1 inline-flex items-center justify-center rounded-md text-fg-muted opacity-50 hover:opacity-100 group-hover:opacity-100 hover:bg-surface-hover hover:text-fg focus-visible:opacity-100 transition-opacity"
+                  title="Apagar aba"
+                  aria-label={`Apagar aba ${n.nome}`}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )
+          })}
           {creating ? (
-            <form onSubmit={(e) => { e.preventDefault(); handleCreateNicho() }} className="inline-flex items-center gap-1.5">
+            <form onSubmit={(e) => { e.preventDefault(); handleCreateNicho() }} className="inline-flex items-center gap-1.5 py-1">
               <input
                 autoFocus
                 value={newNome}
                 onChange={(e) => setNewNome(e.target.value)}
                 placeholder="Nome do nicho"
                 maxLength={80}
-                className="text-sm rounded-full border border-orange-300 bg-surface text-fg px-3.5 py-1.5 outline-none focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/30"
+                aria-label="Nome do nicho"
+                className="min-h-[36px] text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 px-3 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30"
               />
-              <button type="submit" className="p-1.5 rounded-full bg-orange-500 text-white" title="Criar aba" aria-label="Criar aba"><Check size={14} /></button>
-              <button type="button" onClick={() => { setCreating(false); setNewNome('') }} className="p-1.5 rounded-full text-fg-muted hover:text-fg" title="Cancelar" aria-label="Cancelar"><X size={14} /></button>
+              <button type="submit" className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-primary-500 hover:bg-primary-600 text-white" title="Criar aba" aria-label="Criar aba"><Check size={15} /></button>
+              <button type="button" onClick={() => { setCreating(false); setNewNome('') }} className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover" title="Cancelar" aria-label="Cancelar"><X size={15} /></button>
             </form>
           ) : (
             <button
+              type="button"
               onClick={() => setCreating(true)}
-              className="inline-flex items-center gap-1 text-sm font-medium px-3.5 py-1.5 rounded-full border border-dashed border-border text-fg-muted hover:border-orange-400 hover:text-orange-600"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 text-sm italic font-semibold text-fg-muted hover:text-fg"
             >
-              <Plus size={14} /> Nova aba
+              <Plus size={15} /> Nova aba
             </button>
           )}
         </div>
 
         {!active ? (
           !loadingNichos && (
-            <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
+            <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted bg-surface border border-border rounded-xl shadow-card dark:shadow-none">
               <Target size={40} className="opacity-40" />
-              <p className="text-sm">Crie uma aba com o nicho que você quer prospectar, por exemplo "Clínica de Estética".</p>
+              <p className="text-sm text-center px-4">Crie uma aba com o nicho que você quer prospectar, por exemplo "Clínica de Estética".</p>
             </div>
           )
         ) : (
           <>
-            <form onSubmit={(e) => { e.preventDefault(); handleBuscar() }} className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-                <input
-                  value={cidades}
-                  onChange={(e) => setCidades(e.target.value)}
-                  placeholder="Cidades separadas por vírgula. Ex: Tubarão, Itajaí - SC"
-                  className={cn(inputClass, 'pl-9')}
-                />
+            <form onSubmit={(e) => { e.preventDefault(); handleBuscar() }} className="flex flex-col gap-3.5 p-[18px] bg-surface border border-border rounded-xl shadow-card dark:shadow-none">
+              <div className="flex flex-wrap items-end gap-2.5">
+                <div className="flex flex-col gap-1.5 flex-[1_1_200px] min-w-0">
+                  <span className="text-xs font-semibold text-fg-muted">Nicho</span>
+                  <span className="min-h-[44px] flex items-center px-3 rounded-lg border border-border bg-background text-sm text-fg truncate">{active.nome}</span>
+                </div>
+                <label className="flex flex-col gap-1.5 flex-[3_1_320px] min-w-0 text-xs font-semibold text-fg-muted">
+                  Cidades
+                  <input
+                    value={cidades}
+                    onChange={(e) => setCidades(e.target.value)}
+                    placeholder="Cidades separadas por vírgula. Ex: Tubarão, Itajaí - SC"
+                    className={cn(inputClass, 'bg-background font-normal')}
+                  />
+                </label>
+                <Button type="submit" className="min-h-[44px] px-5" loading={buscando} disabled={!cidades.trim()}>
+                  {!buscando && <Search size={16} />}{buscando ? 'Buscando...' : 'Buscar'}
+                </Button>
               </div>
-              <button
-                type="submit"
-                disabled={buscando || !cidades.trim()}
-                className="inline-flex items-center justify-center gap-2 text-sm font-semibold rounded-xl px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white disabled:bg-border disabled:text-fg-muted disabled:hover:bg-border disabled:cursor-not-allowed"
-              >
-                {buscando && <Spinner size="sm" />}{buscando ? 'Buscando...' : 'Buscar'}
-              </button>
-              <button
-                type="button"
-                onClick={handleEnriquecer}
-                disabled={enriquecendo || leads.length === 0}
-                title="Retoma o enriquecimento (Google Details) dos leads que ficaram aguardando por limite de orçamento"
-                className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Retomar enriquecimento
-              </button>
-              <button
-                type="button"
-                onClick={handlePreencherEstados}
-                disabled={preenchendoUf}
-                title="Descobre a UF dos prospects sem estado pelo endereço do Google ou pela cidade (tabela do IBGE)"
-                className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl px-4 py-2.5 border border-border text-fg hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {preenchendoUf ? <Spinner size="sm" /> : <MapPinned size={15} />} Preencher estados
-              </button>
-              <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className={selectClass} aria-label="Ordenar por">
-                {(Object.keys(ORDEM_LABEL) as Ordem[]).map((o) => <option key={o} value={o}>Ordem: {ORDEM_LABEL[o]}</option>)}
-              </select>
+              <div className="flex flex-wrap items-center gap-2 pt-3.5 border-t border-border">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleEnriquecer}
+                  disabled={enriquecendo || leads.length === 0}
+                  title="Retoma o enriquecimento (Google Details) dos leads que ficaram aguardando por limite de orçamento"
+                >
+                  {enriquecendo ? <Spinner size="sm" /> : <Sparkles size={15} />} Retomar enriquecimento
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handlePreencherEstados}
+                  disabled={preenchendoUf}
+                  title="Descobre a UF dos prospects sem estado pelo endereço do Google ou pela cidade (tabela do IBGE)"
+                >
+                  {preenchendoUf ? <Spinner size="sm" /> : <MapPinned size={15} />} Preencher estados
+                </Button>
+              </div>
             </form>
 
             {resumoBusca && (() => {
@@ -719,12 +774,12 @@ export default function ProspeccaoPage() {
                 ? d.retomarEm ? `Retomam quando o orçamento renovar, em ${new Date(d.retomarEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Retomam quando o orçamento do Google Details for liberado (verifique a configuração).'
                 : 'Podem ser retomados agora em "Retomar enriquecimento".'
               return (
-                <div role="status" className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-fg">
+                <div role="status" className="rounded-xl border border-border bg-surface shadow-card dark:shadow-none px-4 py-3.5 text-sm text-fg">
                   <p>
-                    <strong>{resumoBusca.encontrados}</strong> descoberto(s) · <strong>{d.selecionados}</strong> enriquecido(s) nesta execução (telefone, site e avaliações via Google Details)
-                    {d.aguardando > 0 && <> · <strong>{d.aguardando}</strong> aguardando Details por limite de {d.motivoEspera === 'SALDO' ? 'orçamento' : 'lote da execução'}</>}
+                    <strong className="font-semibold">{resumoBusca.encontrados}</strong> descoberto(s) · <strong className="font-semibold">{d.selecionados}</strong> enriquecido(s) nesta execução (telefone, site e avaliações via Google Details)
+                    {d.aguardando > 0 && <> · <strong className="font-semibold">{d.aguardando}</strong> aguardando Details por limite de {d.motivoEspera === 'SALDO' ? 'orçamento' : 'lote da execução'}</>}
                   </p>
-                  {d.aguardando > 0 && <p className="text-fg-muted mt-1">{quando} Sem Details, o lead fica "sem decisão" e não consome busca web nem Instagram.</p>}
+                  {d.aguardando > 0 && <p className="text-[13px] text-fg-muted mt-1">{quando} Sem Details, o lead fica "sem decisão" e não consome busca web nem Instagram.</p>}
                 </div>
               )
             })()}
@@ -749,68 +804,28 @@ export default function ProspeccaoPage() {
               onPageSize={setPageSize}
             />
 
-            <div className="flex items-center gap-3">
-              <div className="relative flex-1 max-w-md">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none" />
-                <input
-                  ref={searchRef}
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Escape') setSearchInput('') }}
-                  placeholder="Buscar empresa..."
-                  aria-label="Buscar empresa pelo nome"
-                  className={cn(inputClass, 'pl-9 pr-9')}
-                />
-                {searchInput && (
-                  <button type="button" onClick={() => { setSearchInput(''); setSearch(''); searchRef.current?.focus() }} aria-label="Limpar busca" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-fg-muted hover:text-fg hover:bg-surface-hover">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-              {searchQ && <span className="text-sm text-fg-muted tabular-nums whitespace-nowrap">{visible.length} de {filtered.length} leads</span>}
-              <div role="group" aria-label="Layout" className="ml-auto inline-flex rounded-lg border border-border overflow-hidden text-sm">
-                {([{ v: 'tabela', label: 'Tabela', Icon: Table2 }, { v: 'kanban', label: 'Kanban', Icon: Kanban }] as const).map(({ v, label, Icon }) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setView(v)}
-                    aria-pressed={view === v}
-                    className={cn('inline-flex items-center gap-1.5 px-3 py-1.5', view === v ? 'bg-orange-500 text-white' : 'text-fg-muted hover:bg-surface-hover')}
-                  >
-                    <Icon size={14} />{label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {view === 'kanban' ? (
-              loadingLeads ? (
-                <div className="flex items-center justify-center py-16 gap-3">
-                  <Spinner size="md" />
-                  <span className="text-sm text-fg-muted">Carregando leads...</span>
-                </div>
-              ) : (
-                <LeadsKanban
-                  leads={visible}
-                  query={search}
-                  selected={selected}
-                  updatingId={updatingId}
-                  onToggle={toggleLead}
-                  onOpen={(lead, focusNotes = false) => setDrawer({ id: lead.id, focusNotes })}
-                  onMove={moveToStatus}
-                />
-              )
+              <>
+                <div className="bg-surface border border-border rounded-xl shadow-card dark:shadow-none p-4">{toolbar}</div>
+                {loadingLeads ? loadingBlock : (
+                  <LeadsKanban
+                    leads={visible}
+                    query={search}
+                    selected={selected}
+                    updatingId={updatingId}
+                    onToggle={toggleLead}
+                    onOpen={(lead, focusNotes = false) => setDrawer({ id: lead.id, focusNotes })}
+                    onMove={moveToStatus}
+                  />
+                )}
+              </>
             ) : (
-            <div className="bg-surface rounded-xl border border-border overflow-hidden">
-              {loadingLeads ? (
-                <div className="flex items-center justify-center py-16 gap-3">
-                  <Spinner size="md" />
-                  <span className="text-sm text-fg-muted">Carregando leads...</span>
-                </div>
-              ) : visible.length === 0 ? (
+            <div className="bg-surface rounded-xl border border-border shadow-card dark:shadow-none overflow-hidden">
+              <div className="p-4 border-b border-border">{toolbar}</div>
+              {loadingLeads ? loadingBlock : visible.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted">
                   <Target size={40} className="opacity-40" />
-                  <p className="text-sm">{searchQ && filtered.length ? `Nenhuma empresa encontrada para '${search.trim()}'` : leads.length ? 'Nenhum lead com esses filtros. Ajuste os chips ou limpe os filtros.' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
+                  <p className="text-sm text-center px-4">{searchQ && filtered.length ? `Nenhuma empresa encontrada para '${search.trim()}'` : leads.length ? 'Nenhum lead com esses filtros. Ajuste os chips ou limpe os filtros.' : 'Nenhum lead nessa aba ainda. Busque por uma ou mais cidades.'}</p>
                 </div>
               ) : (
                 <LeadsTable
@@ -829,17 +844,17 @@ export default function ProspeccaoPage() {
                 />
               )}
               {!loadingLeads && visible.length > pageSize && (
-                <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-border">
-                  <p className="text-xs text-fg-muted">
-                    {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, visible.length)} de {visible.length} · Página {currentPage} de {totalPages}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-border">
+                  <p className="text-[13px] text-fg-muted tabular-nums">
+                    Mostrando {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, visible.length)} de <strong className="font-semibold text-fg">{visible.length}</strong> · Página {currentPage} de {totalPages}
                   </p>
                   <div className="flex gap-2">
-                    <button onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed">
+                    <Button variant="secondary" size="sm" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
                       <ChevronLeft size={14} /> Anterior
-                    </button>
-                    <button onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-lg border border-border text-fg-muted hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed">
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages}>
                       Próxima <ChevronRight size={14} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}

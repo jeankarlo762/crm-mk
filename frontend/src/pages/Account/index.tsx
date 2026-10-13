@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { PageHeader } from '../../components/layout/AppLayout'
+import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
@@ -70,35 +70,46 @@ export default function AccountPage() {
 
   return (
     <>
-      <PageHeader title="Minha conta" subtitle={user ? `${ROLE_LABELS[user.role]} · ${email}` : undefined} />
+      <div className="max-w-[960px] mx-auto flex flex-col gap-5">
+        <header className="flex flex-wrap items-center gap-[18px] p-6 rounded-xl bg-surface border border-border shadow-card dark:shadow-none">
+          <Avatar name={name || user?.name || '?'} color={color} size="lg" />
+          <div className="flex flex-col gap-1 min-w-0">
+            <h1 className="text-2xl sm:text-[26px] leading-tight font-extrabold text-fg">Minha conta</h1>
+            {user && (
+              <p className="text-sm text-fg-muted break-words">
+                {[name || user.name, ROLE_LABELS[user.role], email].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+        </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-5xl">
-        <Card>
-          <h2 className="text-base font-semibold text-fg mb-4">Dados pessoais</h2>
-          <div className="flex flex-col gap-4">
+        <Card className="flex flex-col gap-4">
+          <h2 className="text-base font-bold text-fg">Dados pessoais</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
             <Input label="E-mail" value={email} disabled />
             <Input label="Telefone" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <ColorField label="Minha cor no calendário" value={color} onChange={setColor} />
-            <div className="flex justify-end">
-              <Button onClick={saveProfile} loading={savingProfile} disabled={!name.trim()}>Salvar</Button>
-            </div>
+          </div>
+          <ColorField label="Minha cor no calendário" value={color} onChange={setColor} />
+          <div className="flex justify-end">
+            <Button onClick={saveProfile} loading={savingProfile} disabled={!name.trim()}>Salvar</Button>
           </div>
         </Card>
 
         <GoogleCalendarCard />
 
-        <Card>
-          <h2 className="text-base font-semibold text-fg mb-4">Alterar senha</h2>
-          <div className="flex flex-col gap-4">
+        <Card className="flex flex-col gap-4">
+          <h2 className="text-base font-bold text-fg">Alterar senha</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             <Input label="Senha atual" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-            <Input label="Nova senha (mín. 8 caracteres, letras e números)" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+            <Input label="Nova senha" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
             <Input label="Confirmar nova senha" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-            <div className="flex justify-end">
-              <Button onClick={savePassword} loading={savingPwd} disabled={!current || next.length < 8 || !confirm}>
-                Alterar senha
-              </Button>
-            </div>
+          </div>
+          <p className="text-[12.5px] text-fg-muted">Mínimo de 8 caracteres, com letras e números.</p>
+          <div className="flex justify-end">
+            <Button variant="secondary" onClick={savePassword} loading={savingPwd} disabled={!current || next.length < 8 || !confirm}>
+              Alterar senha
+            </Button>
           </div>
         </Card>
       </div>

@@ -4,6 +4,7 @@ import { Download, type LucideIcon } from 'lucide-react'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
+import { Stat, StatGrid } from '../../components/ui/Stat'
 import { errMsg } from '../../utils/apiError'
 
 export const tooltipStyle = {
@@ -21,33 +22,20 @@ export const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).
 export const fmtDateTime = (iso: string | null | undefined) =>
   (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—')
 
-const TONES = {
-  primary: 'bg-primary-soft text-primary-soft-fg',
-  green: 'bg-tone-green-bg text-tone-green-fg',
-  sky: 'bg-tone-sky-bg text-tone-sky-fg',
-  amber: 'bg-tone-amber-bg text-tone-amber-fg',
-  purple: 'bg-tone-purple-bg text-tone-purple-fg',
-  red: 'bg-tone-red-bg text-tone-red-fg',
+export type Tone = 'primary' | 'green' | 'sky' | 'amber' | 'purple' | 'red'
+
+// Redesenho: indicadores sem "azulejo" colorido. O ícone fica pequeno e neutro ao lado do rótulo;
+// o tom só pinta o número quando ele é alerta (vermelho) ou resultado bom (verde).
+const VALUE_TONE: Record<Tone, 'default' | 'green' | 'red' | 'amber'> = {
+  primary: 'default', sky: 'default', purple: 'default', green: 'default', amber: 'default', red: 'red',
 }
-export type Tone = keyof typeof TONES
 
 export function Kpi({ icon: Icon, label, value, hint, tone = 'primary' }: { icon: LucideIcon; label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
-  return (
-    <Card className="flex items-start gap-3" padding={false}>
-      <div className="flex items-start gap-3 p-4 min-w-0">
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${TONES[tone]}`}><Icon size={18} /></div>
-        <div className="min-w-0">
-          <p className="text-xs text-fg-muted">{label}</p>
-          <p className="text-xl font-bold text-fg mt-0.5 truncate">{value}</p>
-          {hint && <p className="text-xs text-fg-muted mt-0.5">{hint}</p>}
-        </div>
-      </div>
-    </Card>
-  )
+  return <Stat icon={<Icon size={14} />} label={label} value={value} hint={hint} tone={VALUE_TONE[tone]} />
 }
 
 export function KpiGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">{children}</div>
+  return <StatGrid className="mb-6">{children}</StatGrid>
 }
 
 export function Section({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
@@ -55,7 +43,7 @@ export function Section({ title, hint, action, children }: { title: string; hint
     <Card className="mb-6">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
-          <h2 className="text-base font-semibold text-fg">{title}</h2>
+          <h2 className="text-base font-bold text-fg">{title}</h2>
           {hint && <p className="text-xs text-fg-muted mt-0.5">{hint}</p>}
         </div>
         {action}
@@ -74,11 +62,11 @@ export function ChartBox({ height = 240, children }: { height?: number; children
 export interface Col<T> { key: string; header: string; cell: (r: T) => ReactNode; align?: 'right'; total?: ReactNode }
 export function ReportTable<T>({ cols, rows, rowKey, empty = 'Sem dados no período', onRowClick }: { cols: Col<T>[]; rows: T[]; rowKey: (r: T) => string; empty?: string; onRowClick?: (r: T) => void }) {
   const hasTotal = cols.some((c) => c.total !== undefined)
-  const th = 'px-3 py-2 text-xs font-semibold text-fg-muted uppercase tracking-wide whitespace-nowrap'
+  const th = 'px-3 py-2.5 text-[11px] italic font-semibold text-fg-muted uppercase tracking-wider whitespace-nowrap'
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
       <table className="min-w-full text-sm">
-        <thead className="bg-surface-hover">
+        <thead className="bg-background">
           <tr>{cols.map((c) => <th key={c.key} className={`${th} ${c.align === 'right' ? 'text-right' : 'text-left'}`}>{c.header}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -86,12 +74,12 @@ export function ReportTable<T>({ cols, rows, rowKey, empty = 'Sem dados no perí
             <tr><td colSpan={cols.length} className="px-3 py-8 text-center text-fg-muted">{empty}</td></tr>
           ) : rows.map((r) => (
             <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={onRowClick ? 'cursor-pointer hover:bg-surface-hover' : undefined}>
-              {cols.map((c) => <td key={c.key} className={`px-3 py-2 text-fg whitespace-nowrap ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>{c.cell(r)}</td>)}
+              {cols.map((c) => <td key={c.key} className={`px-3 py-2.5 text-fg whitespace-nowrap ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>{c.cell(r)}</td>)}
             </tr>
           ))}
         </tbody>
         {hasTotal && rows.length > 0 && (
-          <tfoot className="bg-surface-hover font-semibold">
+          <tfoot className="bg-background font-bold">
             <tr>{cols.map((c, i) => <td key={c.key} className={`px-3 py-2 text-fg ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>{c.total ?? (i === 0 ? 'Total' : '')}</td>)}</tr>
           </tfoot>
         )}
@@ -119,7 +107,7 @@ export function useReport<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 export function ReportState({ loading, hasData, children }: { loading: boolean; hasData: boolean; children: ReactNode }) {
-  if (!hasData) return loading ? <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div> : null
+  if (!hasData) return loading ? <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div> : null
   return <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{children}</div>
 }
 

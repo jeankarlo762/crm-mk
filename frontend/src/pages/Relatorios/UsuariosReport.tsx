@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Users, UserCheck, ShieldCheck, Briefcase, Mail, Phone, CalendarClock, LogIn } from 'lucide-react'
+import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Card } from '../../components/ui/Card'
 import * as api from '../../api/reports.api'
@@ -18,8 +19,8 @@ const ACTIVITY: Record<string, string> = { NOTE: 'Notas', CALL: 'Ligações', WH
 function Stat({ label, value, tone }: { label: string; value: string | number; tone?: 'red' | 'green' }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] text-fg-muted leading-tight">{label}</p>
-      <p className={`text-sm font-semibold tabular-nums truncate ${tone === 'red' ? 'text-tone-red-solid' : tone === 'green' ? 'text-tone-green-solid' : 'text-fg'}`}>{value}</p>
+      <p className="text-[11.5px] text-fg-muted leading-tight">{label}</p>
+      <p className={`text-sm font-bold tabular-nums truncate ${tone === 'red' ? 'text-tone-red-fg' : tone === 'green' ? 'text-tone-green-fg' : 'text-fg'}`}>{value}</p>
     </div>
   )
 }
@@ -27,7 +28,7 @@ function Stat({ label, value, tone }: { label: string; value: string | number; t
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="border-t border-border pt-3">
-      <p className="text-[11px] font-semibold text-fg-muted uppercase tracking-wide mb-2">{title}</p>
+      <p className="text-[11px] italic font-semibold text-fg-muted uppercase tracking-wider mb-2">{title}</p>
       <div className="grid grid-cols-3 gap-x-3 gap-y-2">{children}</div>
     </div>
   )
@@ -36,12 +37,13 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 function UserCard({ u, onOpen }: { u: UserReportRow; onOpen: () => void }) {
   const acts = Object.entries(ACTIVITY).map(([k, label]) => `${label}: ${u.activities.byType[k] ?? 0}`).join(' · ')
   return (
-    <Card className={`cursor-pointer transition-shadow hover:shadow-md ${u.active ? '' : 'opacity-70'}`}>
-      <div role="button" tabIndex={0} aria-label={`Ver detalhes de ${u.name}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}>
-      <div className="flex items-start justify-between gap-2">
+    <Card className={`!p-5 cursor-pointer transition-colors hover:border-primary-500/40 focus-within:ring-2 focus-within:ring-primary-500/30 ${u.active ? '' : 'opacity-70'}`}>
+      <div role="button" tabIndex={0} aria-label={`Ver detalhes de ${u.name}`} onClick={onOpen} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }} className="focus:outline-none">
+      <div className="flex items-start gap-3">
+        <Avatar name={u.name} size="md" />
         <div className="min-w-0">
-          <h3 className="font-semibold text-fg truncate">{u.name}</h3>
-          <div className="flex items-center gap-1.5 mt-1"><Badge label={ROLE[u.role].label} variant={ROLE[u.role].variant} /><Badge label={u.active ? 'Ativo' : 'Inativo'} variant={u.active ? 'green' : 'gray'} /></div>
+          <h3 className="text-base font-bold text-fg truncate">{u.name}</h3>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1"><Badge label={ROLE[u.role].label} variant={ROLE[u.role].variant} /><Badge label={u.active ? 'Ativo' : 'Inativo'} variant={u.active ? 'green' : 'gray'} /></div>
         </div>
       </div>
       <ul className="mt-3 mb-3 space-y-1 text-xs text-fg-muted">
@@ -92,7 +94,7 @@ function UserCard({ u, onOpen }: { u: UserReportRow; onOpen: () => void }) {
           <Stat label="Tickets resolvidos" value={nf.format(u.support.resolved)} />
         </Group>
       </div>
-      <p className="mt-3 text-xs text-orange-600 dark:text-orange-400">Clique para ver clientes, oportunidades e registros</p>
+      <p className="mt-4 text-xs italic font-semibold text-primary-soft-fg">Clique para ver clientes, oportunidades e registros</p>
       </div>
     </Card>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { CheckCircle, ClipboardList, Link2Off, WifiOff } from 'lucide-react'
+import { CheckCircle, Link2Off, WifiOff } from 'lucide-react'
 import { Toaster } from 'react-hot-toast'
 import { getPublicBriefing, type PublicBriefing } from '../../api/onboarding.api'
 import { Wizard } from './Wizard'
@@ -8,9 +8,24 @@ import { Button } from './ui'
 
 type Phase = 'loading' | 'notFound' | 'error' | 'form' | 'submitted' | 'done'
 
+/** Marca do Grupo MK (mesmo desenho do menu do CRM). */
+function MkLogo() {
+  return (
+    <span className="w-10 h-10 rounded-[10px] bg-white border border-gray-200 shadow-sm flex items-center justify-center shrink-0">
+      <svg viewBox="0 0 1300 560" width="28" height="13" role="img" aria-label="Grupo MK">
+        <g fill="#B80000">
+          <path d="M110 30 L250 30 L345 325 L580 30 L720 30 L615 530 L478 530 L530 280 L330 510 L265 510 L185 290 L135 530 L0 530 Z" />
+          <path d="M760 30 L895 30 L850 245 L1095 30 L1300 30 L1010 285 L1215 530 L1050 530 L915 350 L855 400 L825 530 L690 530 Z" />
+        </g>
+      </svg>
+    </span>
+  )
+}
+
+// Página pública: tema claro fixo (independe do tema do CRM), com a identidade MK.
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
       <Toaster position="top-center" />
       {children}
     </div>
@@ -21,9 +36,10 @@ function Message({ icon, title, text, action }: { icon: ReactNode; title: string
   return (
     <Shell>
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center">
-        <div className="text-gray-300">{icon}</div>
-        <h1 className="text-xl font-semibold text-gray-800">{title}</h1>
-        <p className="text-sm text-gray-500 max-w-sm">{text}</p>
+        <MkLogo />
+        <div className="mt-4 text-gray-300">{icon}</div>
+        <h1 className="text-2xl font-extrabold text-gray-900">{title}</h1>
+        <p className="text-sm text-gray-600 max-w-sm leading-relaxed">{text}</p>
         {action}
       </div>
     </Shell>
@@ -51,7 +67,7 @@ export default function BriefingPublicPage() {
     return (
       <Shell>
         <div className="min-h-screen flex items-center justify-center">
-          <div className="h-8 w-8 rounded-full border-4 border-orange-200 border-t-orange-500 animate-spin" />
+          <div className="h-8 w-8 rounded-full border-4 border-primary-100 border-t-primary-500 animate-spin" role="status" aria-label="Carregando" />
         </div>
       </Shell>
     )
@@ -70,20 +86,22 @@ export default function BriefingPublicPage() {
     )
   }
   if (phase === 'submitted') {
-    return <Message icon={<CheckCircle size={56} className="text-green-500" />} title="Briefing já enviado, obrigado" text={`Recebemos as informações de ${data.customerName}. Nossa equipe dará continuidade.`} />
+    return <Message icon={<CheckCircle size={56} className="text-green-600" />} title="Briefing já enviado, obrigado" text={`Recebemos as informações de ${data.customerName}. Nossa equipe dará continuidade.`} />
   }
   if (phase === 'done') {
-    return <Message icon={<CheckCircle size={56} className="text-green-500" />} title="Recebemos suas informações!" text="Obrigado por responder. Nossa equipe dará continuidade ao seu atendimento." />
+    return <Message icon={<CheckCircle size={56} className="text-green-600" />} title="Recebemos suas informações!" text="Obrigado por responder. Nossa equipe dará continuidade ao seu atendimento." />
   }
 
   return (
     <Shell>
-      <header className="bg-gradient-to-r from-orange-500 to-orange-600 px-4 py-6 text-center text-white shadow-md">
-        <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center mx-auto mb-2">
-          <ClipboardList size={24} />
+      <header className="bg-white border-b border-gray-200 border-t-4 border-t-primary-500">
+        <div className="max-w-xl mx-auto px-4 py-5 flex items-center gap-3.5">
+          <MkLogo />
+          <div className="min-w-0 flex flex-col gap-0.5">
+            <span className="text-xs italic font-semibold text-gray-500 truncate">{data.name}</span>
+            <h1 className="text-xl sm:text-2xl leading-tight font-extrabold text-gray-900 break-words">{data.customerName}</h1>
+          </div>
         </div>
-        <h1 className="text-xl font-bold">{data.customerName}</h1>
-        <p className="text-sm text-white/80">{data.name}</p>
       </header>
 
       {token && (
@@ -97,7 +115,7 @@ export default function BriefingPublicPage() {
       )}
 
       <footer className="border-t border-gray-200 py-5 text-center">
-        <p className="text-xs text-gray-400">Grupo MK</p>
+        <p className="text-xs italic font-semibold text-gray-400">Grupo MK</p>
       </footer>
     </Shell>
   )

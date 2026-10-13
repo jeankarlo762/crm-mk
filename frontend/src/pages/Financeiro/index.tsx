@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
-import { DollarSign, TrendingUp, Wrench, Users, FileSignature, UserMinus } from 'lucide-react'
+import { FileSignature } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Badge } from '../../components/ui/Badge'
-import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
+import { Segmented } from '../../components/ui/Segmented'
 import { Spinner } from '../../components/ui/Spinner'
+import { Stat, StatGrid } from '../../components/ui/Stat'
 import { Table } from '../../components/ui/Table'
 import * as financialApi from '../../api/financial.api'
 import { CONTRACT_STATUS_LABEL, type FinancialOverview } from '../../api/financial.api'
@@ -16,6 +17,11 @@ import { formatCurrency } from '../../utils/format'
 import { openCustomerOverview } from '../../store/customerOverview.store'
 
 type Period = 'month' | 'quarter' | 'year' | 'custom'
+
+// Bolinha de status dos contratos: rascunho cinza, aguardando âmbar, assinado verde, cancelado vermelho.
+const CONTRACT_DOT: Record<keyof typeof CONTRACT_STATUS_LABEL, string> = {
+  DRAFT: 'bg-tone-gray-fg', SENT: 'bg-tone-amber-solid', SIGNED: 'bg-tone-green-solid', CANCELLED: 'bg-tone-red-solid',
+}
 
 function toInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -55,77 +61,77 @@ export default function FinanceiroPage() {
     setRange(rangeFor(p))
   }
 
-  const stats = data ? [
-    { label: 'MRR (receita mensal recorrente)', value: formatCurrency(data.mrr), icon: DollarSign, tone: 'text-green-600 bg-green-50 dark:bg-green-900/20' },
-    { label: 'ARR (receita anual)', value: formatCurrency(data.arr), icon: TrendingUp, tone: 'text-sky-600 bg-sky-50 dark:bg-sky-900/20' },
-    { label: 'Ticket médio por cliente ativo', value: formatCurrency(data.averageTicket), icon: Users, tone: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-    { label: 'Implantação no período', value: formatCurrency(data.setupRevenue), icon: Wrench, tone: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
-    { label: 'Novos clientes no período', value: String(data.newCustomersInPeriod), icon: Users, tone: 'text-teal-600 bg-teal-50 dark:bg-teal-900/20' },
-    { label: 'Cancelamentos no período', value: String(data.churnedInPeriod), icon: UserMinus, tone: 'text-red-600 bg-red-50 dark:bg-red-900/20' },
-  ] : []
-
   const rows = data ? data.customers.filter((c) => !onlyActive || c.active) : []
 
   return (
     <>
       <PageHeader
         title="Financeiro"
-        subtitle={data ? `${data.activeCustomers} de ${data.totalCustomers} cliente(s) ativos com contrato assinado · MRR vem da mensalidade de cada cliente` : 'Receita recorrente e de implantação dos clientes'}
+        subtitle={data
+          ? <><strong className="font-semibold text-fg">{data.activeCustomers}</strong> de <strong className="font-semibold text-fg">{data.totalCustomers}</strong> cliente(s) ativos com contrato assinado · MRR vem da mensalidade de cada cliente</>
+          : 'Receita recorrente e de implantação dos clientes'}
+        action={
+          <>
+            <Segmented<Period>
+              ariaLabel="Período"
+              options={[{ value: 'month', label: 'Este mês' }, { value: 'quarter', label: 'Trimestre' }, { value: 'year', label: 'Este ano' }]}
+              value={period}
+              onChange={(p) => { if (p !== 'custom') selectPeriod(p) }}
+            />
+            <div className="w-40"><Input aria-label="De" title="De" type="date" value={range.startDate} onChange={(e) => { setRange((r) => ({ ...r, startDate: e.target.value })); setPeriod('custom') }} /></div>
+            <div className="w-40"><Input aria-label="Até" title="Até" type="date" value={range.endDate} onChange={(e) => { setRange((r) => ({ ...r, endDate: e.target.value })); setPeriod('custom') }} /></div>
+          </>
+        }
       />
-
-      <Card className="mb-5 !p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex gap-1.5">
-            {([['month', 'Este mês'], ['quarter', 'Trimestre'], ['year', 'Este ano']] as const).map(([p, label]) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => selectPeriod(p)}
-                className={cn('px-3 py-1.5 rounded-lg text-xs font-medium transition-colors', period === p ? 'bg-orange-500 text-white' : 'bg-surface-hover text-fg-muted hover:text-fg')}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="h-6 w-px bg-border hidden sm:block" />
-          <Input label="De" type="date" value={range.startDate} onChange={(e) => { setRange((r) => ({ ...r, startDate: e.target.value })); setPeriod('custom') }} className="w-40" />
-          <Input label="Até" type="date" value={range.endDate} onChange={(e) => { setRange((r) => ({ ...r, endDate: e.target.value })); setPeriod('custom') }} className="w-40" />
-          <p className="text-xs text-fg-muted basis-full sm:basis-auto">Só contam clientes com contrato assinado (lead ganho sem assinatura não entra). O período filtra implantação, novos clientes e cancelamentos; o MRR é sempre o atual.</p>
-        </div>
-      </Card>
+      <p className="-mt-2 mb-5 text-[13px] text-fg-muted">Só contam clientes com contrato assinado (lead ganho sem assinatura não entra). O período filtra implantação, novos clientes e cancelamentos; o MRR é sempre o atual.</p>
 
       {loading && !data ? (
-        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : data && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
-            {stats.map((s) => (
-              <Card key={s.label} className="!p-4">
-                <div className={cn('w-9 h-9 rounded-lg flex items-center justify-center mb-2', s.tone)}><s.icon size={18} /></div>
-                <p className="text-xl font-bold text-fg truncate">{s.value}</p>
-                <p className="text-xs text-fg-muted mt-0.5">{s.label}</p>
-              </Card>
+          <section className="flex flex-wrap gap-4 mb-5">
+            {/* Painel escuro de destaque: só o número principal da tela (MRR) e o ARR ao lado. */}
+            <div className="flex-[2_1_460px] flex flex-wrap items-end gap-x-10 gap-y-6 p-6 sm:p-7 rounded-xl bg-gray-900 text-white shadow-card dark:shadow-none dark:ring-1 dark:ring-border">
+              <div className="flex flex-col gap-2 min-w-0">
+                <span className="text-[13px] italic font-semibold text-white/70">MRR · receita mensal recorrente</span>
+                <span className="text-4xl sm:text-[46px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.mrr)}</span>
+                <span className="text-[13px] text-white/70">{data.activeCustomers} cliente(s) ativos</span>
+              </div>
+              <div className="flex flex-col gap-2 min-w-0 pl-6 border-l border-white/15">
+                <span className="text-[13px] italic font-semibold text-white/70">ARR · receita anual</span>
+                <span className="text-[28px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.arr)}</span>
+                <span className="text-[13px] text-white/70">MRR × 12</span>
+              </div>
+            </div>
+            <StatGrid className="flex-[1_1_380px]" min={180}>
+              <Stat label="Ticket médio por cliente ativo" value={formatCurrency(data.averageTicket)} />
+              <Stat label="Implantação no período" value={formatCurrency(data.setupRevenue)} />
+              <Stat label="Novos clientes no período" value={String(data.newCustomersInPeriod)} tone={data.newCustomersInPeriod ? 'green' : 'default'} />
+              <Stat label="Cancelamentos no período" value={String(data.churnedInPeriod)} tone={data.churnedInPeriod ? 'red' : 'default'} />
+            </StatGrid>
+          </section>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-5 px-4 py-3 rounded-xl border border-border bg-surface shadow-card dark:shadow-none">
+            <span className="inline-flex items-center gap-2 text-sm font-bold text-fg"><FileSignature size={16} className="text-fg-muted" aria-hidden="true" />Contratos</span>
+            {(Object.keys(CONTRACT_STATUS_LABEL) as (keyof typeof CONTRACT_STATUS_LABEL)[]).map((s) => (
+              <Link key={s} to={`/contratos?status=${s}`} className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-full border border-border text-[13px] text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors">
+                <span className={cn('w-2 h-2 rounded-full', CONTRACT_DOT[s])} />
+                {CONTRACT_STATUS_LABEL[s]}: <span className="italic font-extrabold text-fg">{data.contractsByStatus[s] ?? 0}</span>
+              </Link>
             ))}
           </div>
 
-          <Card className="mb-5 !p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <FileSignature size={16} className="text-fg-muted" />
-              <span className="text-sm font-medium text-fg">Contratos</span>
-              {(Object.keys(CONTRACT_STATUS_LABEL) as (keyof typeof CONTRACT_STATUS_LABEL)[]).map((s) => (
-                <Link key={s} to={`/contratos?status=${s}`} className="text-sm text-fg-muted hover:text-fg">
-                  {CONTRACT_STATUS_LABEL[s]}: <span className="font-semibold text-fg">{data.contractsByStatus[s] ?? 0}</span>
-                </Link>
-              ))}
-            </div>
-          </Card>
-
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-fg">Faturamento por cliente</h2>
-            <label className="flex items-center gap-2 text-sm text-fg-muted cursor-pointer select-none">
-              <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} className="w-4 h-4 rounded accent-orange-500" />
-              Só ativos
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h2 className="text-base font-bold text-fg">
+              Faturamento por cliente <span className="ml-1 text-[13px] not-italic font-normal text-fg-muted">{rows.length} cliente(s)</span>
+            </h2>
+            <Segmented
+              ariaLabel="Situação"
+              size="sm"
+              options={[{ value: 'active', label: 'Só ativos' }, { value: 'all', label: 'Todos' }]}
+              value={onlyActive ? 'active' : 'all'}
+              onChange={(v) => setOnlyActive(v === 'active')}
+            />
           </div>
           <Table
             data={rows}
@@ -133,12 +139,12 @@ export default function FinanceiroPage() {
             onRowClick={(c) => openCustomerOverview(c.id)}
             emptyMessage="Nenhum cliente ainda. Eles entram aqui depois que o primeiro contrato é assinado."
             columns={[
-              { key: 'name', header: 'Cliente', cell: (c) => <span className="font-medium text-fg hover:underline">{c.name}</span> },
+              { key: 'name', header: 'Cliente', cell: (c) => <span className="font-semibold text-fg hover:underline">{c.name}</span> },
               { key: 'status', header: 'Situação', cell: (c) => <Badge label={c.active ? 'Ativo' : 'Cancelado'} variant={c.active ? 'green' : 'red'} /> },
-              { key: 'mrr', header: 'Mensalidade', cell: (c) => <span className={cn('whitespace-nowrap font-semibold', c.active ? 'text-green-600 dark:text-green-400' : 'text-fg-muted line-through')}>{formatCurrency(c.mrrValue)}</span> },
-              { key: 'setup', header: 'Implantação', cell: (c) => <span className="whitespace-nowrap">{formatCurrency(c.setupFee)}</span> },
-              { key: 'contracts', header: 'Contratos assinados', cell: (c) => c.signedContracts },
-              { key: 'owner', header: 'Vendedor', cell: (c) => c.ownerName ?? '—' },
+              { key: 'mrr', header: 'Mensalidade', className: 'text-right', cell: (c) => <span className={cn('whitespace-nowrap font-bold tabular-nums', c.active ? 'text-fg' : 'text-fg-muted line-through')}>{formatCurrency(c.mrrValue)}</span> },
+              { key: 'setup', header: 'Implantação', className: 'text-right', cell: (c) => <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatCurrency(c.setupFee)}</span> },
+              { key: 'contracts', header: 'Contratos assinados', className: 'text-center', cell: (c) => c.signedContracts },
+              { key: 'owner', header: 'Vendedor', cell: (c) => <span className="whitespace-nowrap">{c.ownerName ?? '—'}</span> },
               { key: 'since', header: 'Cliente desde', cell: (c) => <span className="whitespace-nowrap text-fg-muted">{new Date(c.clientSince).toLocaleDateString('pt-BR')}</span> },
             ]}
           />

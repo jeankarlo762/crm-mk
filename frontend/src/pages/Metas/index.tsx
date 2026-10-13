@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Plus, Pencil, Trash2, Trophy, Users as UsersIcon, User as UserIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, Trophy, Users as UsersIcon } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
+import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Input'
@@ -10,6 +11,7 @@ import { Textarea } from '../../components/ui/Textarea'
 import { Modal } from '../../components/ui/Modal'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
+import { Segmented } from '../../components/ui/Segmented'
 import { Spinner } from '../../components/ui/Spinner'
 import { useCommercialData } from '../../hooks/useCommercialData'
 import * as api from '../../api/commercial.api'
@@ -60,7 +62,15 @@ function formatValue(metric: GoalMetric, v: number): string {
 function barColor(percent: number, status: Goal['status']): string {
   if (percent >= 100) return 'bg-tone-green-solid'
   if (status === 'ENDED') return 'bg-tone-red-solid'
-  return 'bg-orange-500'
+  return 'bg-tone-sky-solid'
+}
+
+/** Pílula de situação com base no status que a API já devolve (+ meta batida). */
+function situation(goal: Goal): { label: string; className: string } {
+  if (goal.percent >= 100) return { label: 'Meta batida', className: 'bg-tone-green-bg text-tone-green-fg' }
+  if (goal.status === 'ENDED') return { label: 'Encerrada', className: 'bg-tone-red-bg text-tone-red-fg' }
+  if (goal.status === 'UPCOMING') return { label: `Começa em ${fmtShort(goal.periodStart)}`, className: 'bg-tone-gray-bg text-tone-gray-fg' }
+  return { label: 'Em andamento', className: 'bg-tone-sky-bg text-tone-sky-fg' }
 }
 
 interface FormState { title: string; metric: GoalMetric; target: string; periodStart: string; periodEnd: string; ownerId: string; notes: string }
@@ -74,42 +84,55 @@ function GoalCard({ goal, canManage, onEdit, onDelete }: { goal: Goal; canManage
   const m = METRICS[goal.metric]
   const pct = Math.min(goal.percent, 100)
   const left = Math.max(goal.target - goal.current, 0)
+  const sit = situation(goal)
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-semibold text-fg truncate">{goal.title || m.label}</p>
-          <p className="text-xs text-fg-muted mt-0.5">{goal.title ? `${m.label} · ` : ''}{fmtShort(goal.periodStart)} a {fmtShort(goal.periodEnd)}</p>
+    <Card className="flex flex-col gap-4 !p-[22px]">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0 flex flex-col gap-1">
+          <span className="text-xs italic font-semibold text-fg-muted">{m.label}</span>
+          <h2 className="text-base font-bold text-fg truncate">{goal.title || m.label}</h2>
         </div>
         {canManage && (
-          <div className="flex shrink-0">
-            <button onClick={onEdit} aria-label="Editar meta" className="p-2 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg"><Pencil size={15} /></button>
-            <button onClick={onDelete} aria-label="Excluir meta" className="p-2 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg"><Trash2 size={15} /></button>
+          <div className="flex gap-0.5 shrink-0">
+            <button onClick={onEdit} aria-label="Editar meta" className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg"><Pencil size={16} /></button>
+            <button onClick={onDelete} aria-label="Excluir meta" className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg"><Trash2 size={16} /></button>
           </div>
         )}
       </div>
 
-      <div className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
-        {goal.owner ? <><UserIcon size={12} /> {goal.owner.name}</> : <><UsersIcon size={12} /> Equipe toda</>}
-        {goal.status === 'UPCOMING' && <span className="ml-2 rounded-full bg-surface-hover px-2 py-0.5">começa em {fmtShort(goal.periodStart)}</span>}
-        {goal.status === 'ENDED' && <span className="ml-2 rounded-full bg-surface-hover px-2 py-0.5">encerrada</span>}
+      <div className="flex items-baseline justify-between gap-2.5">
+        <span className={cn('text-4xl leading-none italic font-extrabold tracking-tight tabular-nums', goal.percent >= 100 ? 'text-tone-green-fg' : 'text-fg')}>
+          {goal.percent.toLocaleString('pt-BR')}%
+        </span>
+        <span className="text-[13px] text-fg-muted text-right tabular-nums">
+          <strong className="font-semibold text-fg">{formatValue(goal.metric, goal.current)}</strong> de {formatValue(goal.metric, goal.target)}
+        </span>
       </div>
 
       <div>
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-2xl font-bold text-fg tabular-nums">{formatValue(goal.metric, goal.current)}</p>
-          <p className="text-sm text-fg-muted tabular-nums">de {formatValue(goal.metric, goal.target)}</p>
-        </div>
-        <div className="mt-2 h-2.5 rounded-full bg-surface-hover overflow-hidden" role="progressbar" aria-valuenow={Math.round(goal.percent)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-2.5 rounded-full bg-surface-hover overflow-hidden" role="progressbar" aria-valuenow={Math.round(goal.percent)} aria-valuemin={0} aria-valuemax={100}>
           <div className={cn('h-full rounded-full transition-all', barColor(goal.percent, goal.status))} style={{ width: `${pct}%` }} />
         </div>
-        <p className="mt-1.5 text-xs text-fg-muted">
+        <p className="mt-2 text-xs text-fg-muted">
           {goal.percent >= 100
-            ? <span className="inline-flex items-center gap-1 text-tone-green-fg font-medium"><Trophy size={12} /> Meta batida · {goal.percent.toLocaleString('pt-BR')}%</span>
-            : `${goal.percent.toLocaleString('pt-BR')}% · faltam ${formatValue(goal.metric, left)}`}
+            ? <span className="inline-flex items-center gap-1 text-tone-green-fg font-semibold"><Trophy size={12} /> Meta batida</span>
+            : `faltam ${formatValue(goal.metric, left)}`}
         </p>
       </div>
-      {goal.notes && <p className="text-xs text-fg-muted border-t border-border pt-2">{goal.notes}</p>}
+
+      {goal.notes && <p className="text-xs text-fg-muted">{goal.notes}</p>}
+
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-border text-[12.5px]">
+        <span className="flex items-center gap-2 min-w-0 text-fg-muted">
+          {goal.owner ? (
+            <Avatar name={goal.owner.name} size="xs" />
+          ) : (
+            <span className="w-6 h-6 rounded-full bg-primary-soft text-primary-soft-fg flex items-center justify-center shrink-0" aria-hidden="true"><UsersIcon size={12} /></span>
+          )}
+          <span className="truncate">{goal.owner ? goal.owner.name : 'Equipe toda'} · {fmtShort(goal.periodStart)} a {fmtShort(goal.periodEnd)}</span>
+        </span>
+        <span className={cn('rounded-full px-2.5 py-0.5 text-xs italic font-semibold whitespace-nowrap', sit.className)}>{sit.label}</span>
+      </div>
     </Card>
   )
 }
@@ -143,10 +166,13 @@ export default function MetasPage() {
 
   useEffect(() => { void load() }, [load])
 
-  const summary = useMemo(() => {
-    const hit = goals.filter((g) => g.percent >= 100).length
-    return `${goals.length} meta(s)${goals.length ? ` · ${hit} batida(s)` : ''}`
-  }, [goals])
+  const hitCount = useMemo(() => goals.filter((g) => g.percent >= 100).length, [goals])
+  const summary = (
+    <>
+      <strong className="font-semibold text-fg">{goals.length}</strong> meta(s)
+      {goals.length > 0 && <> · <strong className="font-semibold text-fg">{hitCount}</strong> batida(s)</>}
+    </>
+  )
 
   function set<K extends keyof FormState>(k: K, v: FormState[K]) {
     setForm((f) => ({ ...f, [k]: v }))
@@ -233,20 +259,22 @@ export default function MetasPage() {
         action={canManage ? <Button onClick={openNew}><Plus size={16} /> Nova meta</Button> : undefined}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <Select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value as GoalPeriodFilter)} options={PERIOD_OPTIONS} />
+      <div className="flex flex-wrap items-center gap-2.5 mb-5">
+        <Segmented ariaLabel="Período" value={period} onChange={setPeriod} options={PERIOD_OPTIONS} className="max-w-full overflow-x-auto" />
         {canManage && (
-          <Select
-            aria-label="Filtrar por vendedor"
-            value={ownerFilter}
-            onChange={(e) => setOwnerFilter(e.target.value)}
-            options={[{ value: '', label: 'Todos' }, { value: 'team', label: 'Equipe toda' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
-          />
+          <div className="w-full sm:w-56">
+            <Select
+              aria-label="Filtrar por vendedor"
+              value={ownerFilter}
+              onChange={(e) => setOwnerFilter(e.target.value)}
+              options={[{ value: '', label: 'Todos' }, { value: 'team', label: 'Equipe toda' }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+            />
+          </div>
         )}
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
       ) : goals.length === 0 ? (
         <Card>
           <EmptyState
@@ -257,7 +285,7 @@ export default function MetasPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))' }}>
           {goals.map((g) => (
             <GoalCard key={g.id} goal={g} canManage={canManage} onEdit={() => openEdit(g)} onDelete={() => setToDelete(g)} />
           ))}
@@ -276,7 +304,7 @@ export default function MetasPage() {
           </>
         }
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2"><Input label="Nome (opcional)" placeholder="Ex.: Meta de outubro" value={form.title} onChange={(e) => set('title', e.target.value)} /></div>
           <div>
             <Select label="O que medir" value={form.metric} onChange={(e) => set('metric', e.target.value as GoalMetric)} options={METRIC_OPTIONS} />

@@ -189,10 +189,10 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
         </>
       }
     >
-      <form onSubmit={(e) => { e.preventDefault(); void submit(false)() }} className="flex flex-col gap-6">
+      <form onSubmit={(e) => { e.preventDefault(); void submit(false)() }} className="flex flex-col gap-6 [&>section+section]:pt-6 [&>section+section]:border-t [&>section+section]:border-border">
         {/* Cliente */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <h3 className="sm:col-span-2 text-sm font-semibold text-fg">Cliente</h3>
+        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <h3 className="sm:col-span-2 text-base font-bold text-fg">Cliente</h3>
           {!editing && !lead && (
             <div className="sm:col-span-2">
               <Select
@@ -217,16 +217,16 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
 
         {/* O que foi fechado */}
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold text-fg">O que foi fechado</h3>
+          <h3 className="text-base font-bold text-fg">O que foi fechado</h3>
           <Textarea label="Resumo do que foi contratado" rows={3} placeholder="Ex.: Plataforma ArenaHub com implantação completa e treinamento da equipe." {...register('scope')} />
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Itens incluídos</p>
+            <p className="text-[13px] font-semibold text-fg-muted">Itens incluídos</p>
             {fields.length === 0 && <p className="text-xs text-fg-muted">Nenhum item. Liste o que está incluído (plataforma, implantação, treinamento, suporte...).</p>}
             {fields.map((f, i) => (
               <div key={f.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_auto] gap-2 items-start">
                 <Input aria-label={`Item ${i + 1}`} placeholder="Item (ex.: Plataforma ArenaHub)" {...register(`items.${i}.name` as const)} />
                 <Input aria-label={`Descrição do item ${i + 1}`} placeholder="Descrição (opcional)" {...register(`items.${i}.description` as const)} />
-                <button type="button" onClick={() => remove(i)} aria-label={`Remover item ${i + 1}`} className="p-2 rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg self-center">
+                <button type="button" onClick={() => remove(i)} aria-label={`Remover item ${i + 1}`} className="w-11 h-11 flex items-center justify-center rounded-lg text-fg-muted hover:bg-tone-red-bg hover:text-tone-red-fg">
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -239,8 +239,8 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
 
         {/* Investimento */}
         <section className="flex flex-col gap-4">
-          <h3 className="text-sm font-semibold text-fg">Investimento</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <h3 className="text-base font-bold text-fg">Investimento</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <Input label="Valor mensal (R$)" type="number" step="0.01" min="0" error={errors.monthlyValue?.message} {...register('monthlyValue', money)} />
             <Input label="Valor de implantação (R$)" type="number" step="0.01" min="0" error={errors.setupValue?.message} {...register('setupValue', money)} />
             <Select
@@ -252,7 +252,7 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
 
           {/* Cenários de prazo */}
           <div>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Prazo do contrato</p>
+            <p className="text-[13px] font-semibold text-fg-muted mb-2">Prazo do contrato</p>
             <div role="radiogroup" aria-label="Prazo do contrato" className="grid grid-cols-3 gap-3">
               {TERM_OPTIONS.map((t) => {
                 const selected = term === String(t)
@@ -265,12 +265,12 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
                     onClick={() => setValue('termMonths', String(t) as FormData['termMonths'], { shouldDirty: true })}
                     className={cn(
                       'rounded-xl border px-3 py-3 text-left transition-colors',
-                      selected ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20 ring-1 ring-orange-400' : 'border-border hover:bg-surface-hover',
+                      selected ? 'border-primary-500 ring-1 ring-primary-500 bg-primary-soft' : 'border-border bg-surface hover:bg-surface-hover',
                     )}
                   >
-                    <span className="block text-sm font-semibold text-fg">{t} meses</span>
+                    <span className="block text-sm italic font-semibold text-fg">{t} meses</span>
                     <span className="block text-xs text-fg-muted mt-0.5">Total do contrato</span>
-                    <span className="block text-sm font-semibold text-fg mt-1">{formatCurrency(dealTotal(m, s, t))}</span>
+                    <span className="block text-lg italic font-extrabold text-fg mt-1">{formatCurrency(dealTotal(m, s, t))}</span>
                   </button>
                 )
               })}
@@ -279,8 +279,8 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
         </section>
 
         {/* Condições */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <h3 className="sm:col-span-3 text-sm font-semibold text-fg">Condições</h3>
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <h3 className="sm:col-span-3 text-base font-bold text-fg">Condições</h3>
           <Input label="Dia do vencimento" type="number" min="1" max="31" placeholder="Ex.: 10" error={errors.paymentDay?.message} {...register('paymentDay')} />
           <Input label="Início previsto" type="date" {...register('startDate')} />
           <Input label="Proposta válida até" type="date" {...register('validUntil')} />

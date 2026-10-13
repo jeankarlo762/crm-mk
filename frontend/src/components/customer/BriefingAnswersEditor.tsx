@@ -93,9 +93,9 @@ export const BriefingAnswersEditor = forwardRef<BriefingAnswersEditorHandle, Pro
 
   return (
     // O formulário do briefing tem tema claro fixo (é o mesmo do link público), então fica num painel claro.
-    <div data-briefing-editor className="rounded-xl bg-gray-50 text-gray-900 p-3 sm:p-4 flex flex-col gap-5">
+    <div data-briefing-editor className="rounded-xl border border-border bg-gray-50 text-gray-900 p-4 sm:p-5 flex flex-col gap-6">
       {serverList.length > 0 && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800">
           <p className="font-semibold">Não foi possível salvar. Corrija:</p>
           <ul className="mt-1 list-disc pl-5 space-y-0.5">
             {serverList.map((e, i) => <li key={i}>{labelOf(e.fieldId) ? `${labelOf(e.fieldId)}: ` : ''}{e.message}</li>)}
@@ -104,7 +104,7 @@ export const BriefingAnswersEditor = forwardRef<BriefingAnswersEditorHandle, Pro
       )}
       {steps.map((s) => (
         <section key={s.key}>
-          {steps.length > 1 && <h3 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-2">{s.title}</h3>}
+          {steps.length > 1 && <h3 className="text-base font-bold text-gray-900 mb-3">{s.title}</h3>}
           <DynamicForm fields={s.fields} values={values} errors={errors} categories={categories} onChange={handleChange} />
         </section>
       ))}

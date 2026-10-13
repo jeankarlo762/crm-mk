@@ -7,8 +7,10 @@ import {
 } from 'lucide-react'
 import { Modal } from '../ui/Modal'
 import { Badge } from '../ui/Badge'
+import { Avatar } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { Spinner } from '../ui/Spinner'
+import { Tabs } from '../ui/Tabs'
 import { cn } from '../../utils/cn'
 import { errMsg } from '../../utils/apiError'
 import { formatCurrency, formatDateTime, formatPhone, timeAgo, whatsappLink } from '../../utils/format'
@@ -46,15 +48,15 @@ function Info({ label, children, className }: { label: string; children: ReactNo
   return (
     <div className={cn('min-w-0', className)}>
       <dt className="text-xs text-fg-muted">{label}</dt>
-      <dd className="text-sm text-fg break-words">{children ?? '—'}</dd>
+      <dd className="text-sm text-fg mt-0.5 break-words">{children ?? '—'}</dd>
     </div>
   )
 }
 
 function SectionTitle({ icon, children, action }: { icon: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 mb-2">
-      <h3 className="text-sm font-semibold text-fg inline-flex items-center gap-1.5"><span className="text-fg-muted">{icon}</span>{children}</h3>
+    <div className="flex items-center justify-between gap-2 mb-3">
+      <h3 className="text-base font-bold text-fg inline-flex items-center gap-2"><span className="text-fg-muted">{icon}</span>{children}</h3>
       {action}
     </div>
   )
@@ -72,21 +74,21 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
   const owner = c.lead?.owner?.name
   const place = [c.lead?.city, c.lead?.state].filter(Boolean).join(' / ')
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 [&>section+section]:pt-6 [&>section+section]:border-t [&>section+section]:border-border">
       <section>
         <SectionTitle icon={<Building2 size={15} />}>Cadastro</SectionTitle>
         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
           <Info label="Contato">{c.contactName}</Info>
           <Info label="Telefone">
             {c.phone ? (
-              <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-orange-600 dark:text-orange-400 hover:underline">{formatPhone(c.phone)}</a>
+              <a href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" className="text-primary-soft-fg font-semibold hover:underline">{formatPhone(c.phone)}</a>
             ) : null}
           </Info>
           <Info label="E-mail">{c.email}</Info>
           <Info label="CPF / CNPJ">{c.document}</Info>
-          <Info label="Mensalidade">{formatCurrency(c.mrrValue)}</Info>
+          <Info label="Mensalidade"><span className="font-bold">{formatCurrency(c.mrrValue)}</span></Info>
           <Info label="Implantação">{formatCurrency(c.setupFee)}</Info>
-          <Info label="Vendedor">{owner}</Info>
+          <Info label="Vendedor">{owner && <span className="inline-flex items-center gap-1.5"><Avatar name={owner} size="xs" />{owner}</span>}</Info>
           <Info label="Origem">{c.lead?.source}</Info>
           <Info label="Cidade / UF">{place || null}</Info>
           <Info label="Cliente desde">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</Info>
@@ -106,10 +108,10 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
         <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
           <Info label="Etapa">{`${ONBOARDING_LABEL[c.onboardingStage] ?? c.onboardingStage} · ${timeAgo(c.onboardingStageChangedAt)}`}</Info>
           <Info label="Briefing de cadastro">
-            <button type="button" onClick={() => onGoTo('CADASTRO')} className="hover:opacity-80"><BriefingStatusBadge b={c.cadastroBriefing} /></button>
+            <button type="button" onClick={() => onGoTo('CADASTRO')} className="min-h-[32px] hover:opacity-80"><BriefingStatusBadge b={c.cadastroBriefing} /></button>
           </Info>
           <Info label="Briefing de configuração">
-            <button type="button" onClick={() => onGoTo('CONFIGURACAO')} className="hover:opacity-80"><BriefingStatusBadge b={c.configBriefing} /></button>
+            <button type="button" onClick={() => onGoTo('CONFIGURACAO')} className="min-h-[32px] hover:opacity-80"><BriefingStatusBadge b={c.configBriefing} /></button>
           </Info>
           <Info label="Arena no ArenaHub">
             {c.provisionedAt ? `Criada em ${formatDateTime(c.provisionedAt)}` : c.arenahubTenantId ? 'Vinculada' : 'Ainda não criada'}
@@ -119,12 +121,12 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
           </Info>
           {c.deliveryMeetLink && !c.deliveredAt && (
             <Info label="Reunião de entrega">
-              <a href={safeHref(c.deliveryMeetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-400 hover:underline"><Video size={13} /> Abrir link</a>
+              <a href={safeHref(c.deliveryMeetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-soft-fg font-semibold hover:underline"><Video size={13} /> Abrir link</a>
             </Info>
           )}
         </dl>
         {c.provisionError && (
-          <p className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm text-red-700 dark:text-red-400">
+          <p className="mt-3 flex items-start gap-2 rounded-lg bg-tone-red-bg px-3.5 py-2.5 text-sm text-tone-red-fg">
             <AlertTriangle size={15} className="mt-0.5 shrink-0" /> <span className="break-words">Erro ao criar a arena: {c.provisionError}</span>
           </p>
         )}
@@ -133,22 +135,22 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
       <section>
         <SectionTitle
           icon={<FileSignature size={15} />}
-          action={<Link to="/contratos" onClick={onNavigate} className="text-xs text-orange-600 dark:text-orange-400 hover:underline">Ver contratos</Link>}
+          action={<Link to="/contratos" onClick={onNavigate} className="inline-flex items-center min-h-[32px] text-xs italic text-primary-soft-fg font-semibold hover:underline">Ver contratos</Link>}
         >
           Contratos
         </SectionTitle>
         {c.contracts.length === 0 ? (
           <p className="text-sm text-fg-muted">{CONTRACT_STATE_LABEL.NONE}.</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <ul className="divide-y divide-border rounded-[10px] border border-border">
             {c.contracts.map((k) => (
-              <li key={k.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                <span className="font-medium text-fg">{k.title}</span>
+              <li key={k.id} className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm hover:bg-surface-hover transition-colors">
+                <span className="font-semibold text-fg">{k.title}</span>
                 <Badge label={CONTRACT_STATE_LABEL[k.status]} variant={CONTRACT_VARIANT[k.status]} />
-                <span className="text-fg-muted">{formatCurrency(k.monthlyValue)}/mês</span>
+                <span className="text-fg"><strong className="font-bold">{formatCurrency(k.monthlyValue)}</strong><span className="text-fg-muted">/mês</span></span>
                 <span className="text-xs text-fg-muted ml-auto">{k.signedAt ? `assinado em ${formatDateTime(k.signedAt)}` : `criado em ${formatDateTime(k.createdAt)}`}</span>
                 {k.signedPdfUrl && (
-                  <a href={safeHref(k.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400 hover:underline"><ExternalLink size={12} /> PDF</a>
+                  <a href={safeHref(k.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs italic text-primary-soft-fg font-semibold hover:underline"><ExternalLink size={12} /> PDF</a>
                 )}
               </li>
             ))}
@@ -159,18 +161,18 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
       <section>
         <SectionTitle
           icon={<LifeBuoy size={15} />}
-          action={<Link to="/suporte" onClick={onNavigate} className="text-xs text-orange-600 dark:text-orange-400 hover:underline">Ver tickets</Link>}
+          action={<Link to="/suporte" onClick={onNavigate} className="inline-flex items-center min-h-[32px] text-xs italic text-primary-soft-fg font-semibold hover:underline">Ver tickets</Link>}
         >
           Suporte {c.openTickets > 0 && <Badge label={`${c.openTickets} em aberto`} variant="orange" className="ml-1" />}
         </SectionTitle>
         {c.tickets.length === 0 ? (
           <p className="text-sm text-fg-muted">Nenhum ticket.</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
+          <ul className="divide-y divide-border rounded-[10px] border border-border">
             {c.tickets.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+              <li key={t.id} className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-sm hover:bg-surface-hover transition-colors">
                 <Badge label={TICKET_STATUS_LABEL[t.status as TicketStatus] ?? t.status} status={t.status} />
-                <span className="text-fg truncate">{t.title}</span>
+                <span className="font-medium text-fg truncate">{t.title}</span>
                 <span className="text-xs text-fg-muted ml-auto">{timeAgo(t.createdAt)}</span>
               </li>
             ))}
@@ -200,7 +202,7 @@ function BriefingTab({
   if (!b) {
     return (
       <div className="flex flex-col items-center text-center gap-3 py-10">
-        <ClipboardList size={36} className="text-fg-muted" />
+        <span className="w-14 h-14 rounded-full bg-surface-hover flex items-center justify-center text-fg-muted"><ClipboardList size={26} /></span>
         <p className="text-sm text-fg">O briefing {what} ainda não foi enviado para este cliente.</p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => onSend(false)} loading={busy}><Send size={14} /> Gerar link para o cliente</Button>
@@ -214,13 +216,13 @@ function BriefingTab({
     return (
       <div className="flex flex-col gap-3">
         {b.status === 'PENDING' && (
-          <p className="rounded-lg bg-yellow-100/60 dark:bg-yellow-900/20 px-3 py-2 text-sm text-yellow-800 dark:text-yellow-400">
+          <p className="rounded-lg bg-tone-amber-bg px-3.5 py-2.5 text-sm text-tone-amber-fg">
             O cliente ainda não respondeu. Ao salvar, o briefing passa a contar como respondido e o cliente segue para a próxima etapa
             {type === 'CONFIGURACAO' ? ' (a arena é criada no ArenaHub com estes dados).' : '.'}
           </p>
         )}
         {b.status === 'SUBMITTED' && type === 'CONFIGURACAO' && c.provisionedAt && (
-          <p className="rounded-lg bg-surface-hover px-3 py-2 text-sm text-fg-muted">
+          <p className="rounded-lg bg-surface-hover px-3.5 py-2.5 text-sm text-fg-muted">
             A arena já foi criada no ArenaHub. Salvar aqui atualiza o briefing no CRM, mas não altera a arena: ajustes já aplicados devem ser feitos no ArenaHub.
           </p>
         )}
@@ -366,34 +368,31 @@ function OverviewDialog({ customerId }: { customerId: string }) {
   return (
     <Modal open onClose={handleClose} title={title} size="xl" footer={footer}>
       {loading && !data ? (
-        <div className="flex justify-center py-16"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
       ) : data ? (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2 -mt-1">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge label={ONBOARDING_LABEL[data.onboardingStage] ?? data.onboardingStage} variant="sky" />
             {data.archivedAt ? <Badge label="Arquivado" variant="gray" /> : data.active ? <Badge label="Ativo" variant="green" /> : <Badge label="Cancelado" variant="red" />}
             {loading && <Spinner size="sm" className="text-fg-muted" />}
           </div>
 
-          <div className="flex gap-1 border-b border-border" role="tablist">
-            {TABS.filter((t) => t.key !== 'DOCUMENTOS' || canSeeDocs).map((t) => (
-              <button
-                key={t.key}
-                role="tab"
-                aria-selected={tab === t.key}
-                onClick={() => goTo(t.key)}
-                className={cn(
-                  'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5',
-                  tab === t.key ? 'border-orange-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg',
-                )}
-              >
-                {t.label}
-                {(t.key === 'CADASTRO' || t.key === 'CONFIGURACAO') && (t.key === 'CADASTRO' ? data.cadastroBriefing : data.configBriefing)?.status === 'PENDING' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" aria-label="aguardando o cliente" />
-                )}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            ariaLabel="Seções do cliente"
+            value={tab}
+            onChange={goTo}
+            items={TABS.filter((t) => t.key !== 'DOCUMENTOS' || canSeeDocs).map((t) => ({
+              value: t.key,
+              label: (
+                <>
+                  {t.label}
+                  {(t.key === 'CADASTRO' || t.key === 'CONFIGURACAO') && (t.key === 'CADASTRO' ? data.cadastroBriefing : data.configBriefing)?.status === 'PENDING' && (
+                    <span className="w-2 h-2 rounded-full bg-tone-amber-solid" aria-label="aguardando o cliente" />
+                  )}
+                </>
+              ),
+            }))}
+          />
 
           {tab === 'overview' ? (
             <OverviewTab c={data} onGoTo={goTo} onNavigate={close} />

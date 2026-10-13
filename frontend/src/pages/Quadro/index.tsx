@@ -4,10 +4,12 @@ import {
   DndContext, DragOverlay, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { AlignLeft, ArrowLeft, ArrowRight, Calendar, Check, CheckCircle2, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { AlignLeft, ArrowLeft, ArrowRight, Calendar, Check, Link2, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
+import { Avatar } from '../../components/ui/Avatar'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { useCommercialData } from '../../hooks/useCommercialData'
@@ -15,8 +17,7 @@ import * as api from '../../api/commercial.api'
 import type { BoardList, Task } from '../../types'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
-import { initials } from '../../utils/format'
-import { dayKey } from '../Calendario/dates'
+import { dayKey, todayKey } from '../Calendario/dates'
 import { CardModal } from './CardModal'
 
 const dueLabel = (iso: string) => dayKey(iso).split('-').reverse().slice(0, 2).join('/')
@@ -29,25 +30,50 @@ const collision: CollisionDetection = (args) => {
   return hits.length ? hits : rectIntersection(args)
 }
 
+type DueState = 'late' | 'today' | 'next'
+
+/** Situação do prazo: atrasado (passou do horário), vence hoje ou futuro. Mesmo critério de atraso de antes. */
+function dueState(task: Task): DueState | null {
+  if (!task.dueAt) return null
+  if (!task.done && new Date(task.dueAt) < new Date()) return 'late'
+  if (!task.done && dayKey(task.dueAt) === todayKey()) return 'today'
+  return 'next'
+}
+
+const DUE_TONE: Record<DueState, string> = {
+  late: 'bg-tone-red-bg text-tone-red-fg',
+  today: 'bg-tone-amber-bg text-tone-amber-fg',
+  next: 'bg-tone-gray-bg text-tone-gray-fg',
+}
+
 function CardView({ task, dragging }: { task: Task; dragging?: boolean }) {
-  const overdue = !task.done && !!task.dueAt && new Date(task.dueAt) < new Date()
+  const due = dueState(task)
   return (
-    <div className={cn('rounded-lg border border-border bg-surface p-2.5 shadow-sm text-left', dragging ? 'shadow-lg rotate-2' : 'hover:shadow-md')}>
-      <p className={cn('text-sm text-fg break-words', task.done && 'line-through text-fg-muted')}>{task.title}</p>
-      {(task.dueAt || task.description || task.lead || task.assignee) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {task.dueAt && (
-            <span className={cn('inline-flex items-center gap-1 text-[11px] rounded px-1.5 py-0.5', task.done ? 'bg-tone-green-bg text-tone-green-fg' : overdue ? 'bg-tone-red-bg text-tone-red-fg' : 'bg-surface-hover text-fg-muted')}>
-              <Calendar size={11} />{dueLabel(task.dueAt)}
-            </span>
-          )}
-          {task.description && <AlignLeft size={13} className="text-fg-muted" aria-label="Tem descrição" />}
-          {task.lead && <span className="text-[11px] rounded px-1.5 py-0.5 bg-tone-sky-bg text-tone-sky-fg truncate max-w-[140px]" title={task.lead.name}>{task.lead.name}</span>}
-          {task.assignee && (
-            <span title={task.assignee.name} className="ml-auto w-6 h-6 rounded-full bg-primary-soft text-primary-soft-fg text-[10px] font-bold flex items-center justify-center shrink-0">
-              {initials(task.assignee.name)}
-            </span>
-          )}
+    <div
+      className={cn(
+        'flex flex-col gap-2.5 rounded-[10px] border border-border bg-surface p-3.5 text-left shadow-card dark:shadow-none transition-shadow',
+        dragging ? 'shadow-lg rotate-2' : 'hover:border-fg-muted/40',
+        task.done && 'opacity-70',
+      )}
+    >
+      <p className={cn('text-[13.5px] leading-snug font-semibold text-fg break-words', task.done && 'line-through text-fg-muted')}>{task.title}</p>
+      {task.lead && (
+        <span className="self-start inline-flex items-center gap-1.5 max-w-full rounded-md bg-surface-hover px-2 py-0.5 text-xs text-fg-muted" title={task.lead.name}>
+          <Link2 size={12} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">{task.lead.name}</span>
+        </span>
+      )}
+      {(due || task.description || task.assignee) && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {task.dueAt && due && (
+              <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold', DUE_TONE[due])}>
+                <Calendar size={12} aria-hidden="true" />{dueLabel(task.dueAt)}
+              </span>
+            )}
+            {task.description && <AlignLeft size={14} className="text-fg-muted" aria-label="Tem descrição" />}
+          </div>
+          {task.assignee && <Avatar name={task.assignee.name} size="xs" />}
         </div>
       )}
     </div>
@@ -63,7 +89,7 @@ function DraggableCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
       {...drag.listeners}
       {...drag.attributes}
       onClick={onOpen}
-      className={cn('cursor-grab active:cursor-grabbing touch-none', drag.isDragging && 'opacity-40', drop.isOver && !drag.isDragging && 'ring-2 ring-orange-400 rounded-lg')}
+      className={cn('cursor-grab active:cursor-grabbing touch-none', drag.isDragging && 'opacity-40', drop.isOver && !drag.isDragging && 'ring-2 ring-primary-500 rounded-[10px]')}
     >
       <CardView task={task} />
     </div>
@@ -89,8 +115,8 @@ function AddCard({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="w-full flex items-center gap-1.5 text-sm text-fg-muted hover:text-fg hover:bg-surface-hover rounded-lg px-2 py-1.5">
-        <Plus size={15} /> Adicionar cartão
+      <button type="button" onClick={() => setOpen(true)} className="w-full flex items-center gap-2 min-h-[40px] px-2.5 rounded-lg text-[13px] italic font-semibold text-fg-muted hover:text-fg hover:bg-surface">
+        <Plus size={16} /> Adicionar cartão
       </button>
     )
   }
@@ -106,11 +132,11 @@ function AddCard({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
           if (e.key === 'Escape') { setOpen(false); setTitle('') }
         }}
         placeholder="Título do cartão..."
-        className="w-full rounded-lg border border-border bg-surface px-2.5 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400 resize-none"
+        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30 resize-none"
       />
       <div className="flex items-center gap-2">
         <Button size="sm" onClick={() => void submit()} loading={busy} disabled={!title.trim()}>Adicionar</Button>
-        <button type="button" onClick={() => { setOpen(false); setTitle('') }} aria-label="Cancelar" className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover"><X size={16} /></button>
+        <button type="button" onClick={() => { setOpen(false); setTitle('') }} aria-label="Cancelar" className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface hover:text-fg"><X size={16} /></button>
       </div>
     </div>
   )
@@ -143,10 +169,10 @@ function Column({ list, tasks, index, total, canManage, onOpen, onAdd, onRename,
     else setName(list.name)
   }
 
-  const item = 'w-full flex items-center gap-2 px-3 py-2 text-sm text-fg hover:bg-surface-hover text-left'
+  const item = 'w-full flex items-center gap-2 min-h-[40px] px-3 text-sm text-fg hover:bg-surface-hover text-left disabled:opacity-40'
   return (
-    <div className="w-72 shrink-0 flex flex-col max-h-[calc(100vh-260px)] rounded-xl bg-surface-hover/70 border border-border">
-      <div className="flex items-center gap-2 px-3 pt-3 pb-2">
+    <section aria-label={list.name} className="w-[296px] max-w-[85vw] shrink-0 flex flex-col gap-2.5 max-h-[calc(100vh-240px)] rounded-xl bg-surface-hover p-3">
+      <div className="flex items-center gap-2 px-1 pt-1">
         {editing ? (
           <input
             autoFocus
@@ -154,21 +180,25 @@ function Column({ list, tasks, index, total, canManage, onOpen, onAdd, onRename,
             onChange={(e) => setName(e.target.value)}
             onBlur={commitName}
             onKeyDown={(e) => { if (e.key === 'Enter') commitName(); if (e.key === 'Escape') { setEditing(false); setName(list.name) } }}
-            className="flex-1 min-w-0 rounded-md border border-orange-400 bg-surface px-2 py-1 text-sm font-semibold text-fg focus:outline-none"
+            className="flex-1 min-w-0 min-h-[36px] rounded-lg border border-primary-500 bg-surface px-2 text-sm font-bold text-fg focus:outline-none focus:ring-2 focus:ring-orange-400/30"
             maxLength={120}
           />
         ) : (
-          <h3 className="flex-1 min-w-0 text-sm font-semibold text-fg truncate" title={list.name}>{list.name}</h3>
+          <h2 className="flex-1 min-w-0 flex items-center gap-2 text-[13.5px] font-bold text-fg" title={list.name}>
+            <span className="truncate">{list.name}</span>
+            <span className="shrink-0 bg-surface border border-border rounded-full px-2 text-[11.5px] not-italic font-semibold text-fg-muted tabular-nums">{tasks.length}</span>
+          </h2>
         )}
-        {list.kind === 'DONE' && <span title="Cartões desta lista contam como concluídos"><CheckCircle2 size={15} className="text-tone-green-solid shrink-0" /></span>}
-        <span className="text-xs text-fg-muted bg-surface rounded-full px-2 py-0.5 tabular-nums">{tasks.length}</span>
+        {list.kind === 'DONE' && (
+          <span title="Cartões desta lista contam como concluídos" className="shrink-0 rounded-full bg-tone-green-bg text-tone-green-fg px-2 py-0.5 text-[11px] italic font-semibold">Concluídos</span>
+        )}
         {canManage && (
           <div className="relative">
-            <button type="button" onClick={() => setMenu((v) => !v)} aria-label={`Ações da lista ${list.name}`} className="p-1 rounded-md text-fg-muted hover:bg-surface"><MoreHorizontal size={16} /></button>
+            <button type="button" onClick={() => setMenu((v) => !v)} aria-label={`Ações da lista ${list.name}`} className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface hover:text-fg"><MoreHorizontal size={16} /></button>
             {menu && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setMenu(false)} />
-                <div className="absolute right-0 top-8 z-20 w-56 rounded-lg border border-border bg-surface shadow-lg py-1">
+                <div className="absolute right-0 top-10 z-20 w-60 rounded-xl border border-border bg-surface shadow-lg py-1">
                   <button className={item} onClick={() => { setMenu(false); setEditing(true) }}><Pencil size={14} /> Renomear</button>
                   <button className={item} disabled={index === 0} onClick={() => { setMenu(false); onMove(list.id, -1) }}><ArrowLeft size={14} /> Mover para a esquerda</button>
                   <button className={item} disabled={index === total - 1} onClick={() => { setMenu(false); onMove(list.id, 1) }}><ArrowRight size={14} /> Mover para a direita</button>
@@ -183,11 +213,11 @@ function Column({ list, tasks, index, total, canManage, onOpen, onAdd, onRename,
         )}
       </div>
 
-      <div ref={setNodeRef} className={cn('flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-2 min-h-[48px] rounded-lg transition-colors', isOver && 'bg-primary-soft/40')}>
+      <div ref={setNodeRef} className={cn('flex-1 overflow-y-auto -mx-1 px-1 py-0.5 flex flex-col gap-2.5 min-h-[48px] rounded-lg transition-colors', isOver && 'bg-primary-soft/40')}>
         {tasks.map((t) => <DraggableCard key={t.id} task={t} onOpen={() => onOpen(t)} />)}
       </div>
-      <div className="px-2 pb-2"><AddCard onAdd={(title) => onAdd(list.id, title)} /></div>
-    </div>
+      <AddCard onAdd={(title) => onAdd(list.id, title)} />
+    </section>
   )
 }
 
@@ -225,6 +255,8 @@ export default function QuadroPage() {
   )
   const all = useMemo(() => lists.flatMap((l) => l.tasks), [lists])
   const activeTask = activeId ? all.find((t) => t.id === activeId) : undefined
+  const lateCount = all.filter((t) => dueState(t) === 'late').length
+  const todayCount = all.filter((t) => dueState(t) === 'today').length
 
   async function addCard(listId: string, title: string) {
     try {
@@ -300,35 +332,41 @@ export default function QuadroPage() {
 
   return (
     <>
-      <PageHeader title="Quadro de tarefas" subtitle="Arraste os cartões entre as listas, como no Trello" />
-
-      <div className="flex flex-wrap items-center gap-3 mb-5">
-        <div className="relative w-full max-w-xs">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar cartões"
-            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
-          />
-        </div>
-        {canAssign && (
-          <div className="w-56">
-            <Select aria-label="Responsável" value={assignee} onChange={(e) => { setAssignee(e.target.value); setMine(false) }} options={[{ value: '', label: 'Todos os responsáveis' }, { value: 'none', label: 'Sem responsável' }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
-          </div>
-        )}
-        <label className="inline-flex items-center gap-2 text-sm text-fg-muted cursor-pointer select-none">
-          <input type="checkbox" checked={mine} onChange={(e) => { setMine(e.target.checked); if (e.target.checked) setAssignee('') }} className="w-4 h-4 rounded accent-orange-500" />
-          Somente meus cartões
-        </label>
-      </div>
+      <PageHeader
+        title="Quadro de tarefas"
+        subtitle={
+          <span className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {!loading && (
+              <>
+                <span><strong className={cn('font-bold', lateCount > 0 ? 'text-tone-red-fg' : 'text-fg')}>{lateCount}</strong> atrasada(s)</span>
+                <span><strong className="font-semibold text-fg">{todayCount}</strong> para hoje</span>
+              </>
+            )}
+            <span>Arraste os cartões entre as listas, como no Trello</span>
+          </span>
+        }
+        action={
+          <>
+            <SearchInput value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar cartões" wrapperClassName="w-full sm:w-[280px]" />
+            {canAssign && (
+              <div className="w-full sm:w-56">
+                <Select aria-label="Responsável" value={assignee} onChange={(e) => { setAssignee(e.target.value); setMine(false) }} options={[{ value: '', label: 'Todos os responsáveis' }, { value: 'none', label: 'Sem responsável' }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
+              </div>
+            )}
+            <label className="inline-flex items-center gap-2 min-h-[44px] text-sm text-fg-muted cursor-pointer select-none">
+              <input type="checkbox" checked={mine} onChange={(e) => { setMine(e.target.checked); if (e.target.checked) setAssignee('') }} className="w-4 h-4 rounded accent-primary-500" />
+              Somente meus cartões
+            </label>
+          </>
+        }
+      />
 
       {loading ? (
-        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={(e: DragStartEvent) => setActiveId(String(e.active.id))} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-          <div className="overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-            <div className="flex gap-4 items-start min-w-max">
+          <div className="scroll-x overflow-x-auto pb-3 -mx-4 px-4 sm:mx-0 sm:px-0">
+            <div className="flex gap-3.5 items-start min-w-max">
               {shown.map((l, i) => (
                 <Column
                   key={l.id}
@@ -347,10 +385,10 @@ export default function QuadroPage() {
               ))}
 
               {canAssign && (
-                <div className="w-72 shrink-0">
+                <div className="w-[272px] shrink-0">
                   {newList === null ? (
-                    <button type="button" onClick={() => setNewList('')} className="w-full flex items-center gap-2 rounded-xl border border-dashed border-border px-3 py-3 text-sm text-fg-muted hover:text-fg hover:border-orange-400">
-                      <Plus size={15} /> Nova lista
+                    <button type="button" onClick={() => setNewList('')} className="w-full min-h-[52px] flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border px-3 text-[13.5px] italic font-semibold text-fg-muted hover:text-fg hover:border-fg-muted/50">
+                      <Plus size={16} /> Nova lista
                     </button>
                   ) : (
                     <form
@@ -360,12 +398,12 @@ export default function QuadroPage() {
                         if (!name) return
                         void run(() => api.createTaskList({ name }), 'Não foi possível criar a lista').then(() => setNewList(null))
                       }}
-                      className="rounded-xl bg-surface-hover/70 border border-border p-2 flex flex-col gap-2"
+                      className="rounded-xl bg-surface-hover p-3 flex flex-col gap-2.5"
                     >
-                      <input autoFocus value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="Nome da lista" maxLength={120} className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm text-fg focus:border-orange-500 focus:outline-none" />
+                      <input autoFocus value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="Nome da lista" maxLength={120} className="min-h-[40px] rounded-lg border border-border bg-surface px-3 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30" />
                       <div className="flex items-center gap-2">
                         <Button size="sm" type="submit" disabled={!newList.trim()}>Criar lista</Button>
-                        <button type="button" onClick={() => setNewList(null)} aria-label="Cancelar" className="p-1.5 rounded-lg text-fg-muted hover:bg-surface"><X size={16} /></button>
+                        <button type="button" onClick={() => setNewList(null)} aria-label="Cancelar" className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-fg-muted hover:bg-surface hover:text-fg"><X size={16} /></button>
                       </div>
                     </form>
                   )}

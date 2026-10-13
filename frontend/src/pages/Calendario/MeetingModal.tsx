@@ -199,21 +199,21 @@ export function MeetingModal({ open, meeting, defaultDate, defaultStart, users, 
         }
       >
         {meeting && (
-          <div className="mb-4 rounded-xl border border-border bg-surface-hover/60 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <p className="text-sm font-semibold text-fg flex items-center gap-2"><Video size={16} /> Mensagem para o cliente</p>
+          <div className="mb-5 rounded-xl border border-border bg-background p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <p className="text-sm font-bold text-fg flex items-center gap-2"><Video size={16} className="text-fg-muted" /> Mensagem para o cliente</p>
               <div className="flex flex-wrap gap-2">
                 {meeting.meetLink && (
-                  <a href={safeHref(meeting.meetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-border text-fg hover:bg-surface-hover">
+                  <a href={safeHref(meeting.meetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-border bg-surface text-[13px] italic font-semibold text-fg hover:bg-surface-hover">
                     <ExternalLink size={14} /> Abrir o Meet
                   </a>
                 )}
                 <Button size="sm" onClick={() => void copyText(meeting.clientMessage, 'Mensagem copiada. É só colar no WhatsApp do cliente.')}>
-                  <Copy size={14} className="mr-1.5" />Copiar mensagem do cliente
+                  <Copy size={14} />Copiar mensagem do cliente
                 </Button>
               </div>
             </div>
-            <textarea readOnly value={meeting.clientMessage} rows={9} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg resize-none" aria-label="Mensagem para o cliente" />
+            <textarea readOnly value={meeting.clientMessage} rows={9} className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg resize-none focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30" aria-label="Mensagem para o cliente" />
             {!meeting.meetLink && (
               <p className="text-xs text-fg-muted mt-2">
                 {meeting.ownerGoogleConnected
@@ -224,13 +224,13 @@ export function MeetingModal({ open, meeting, defaultDate, defaultStart, users, 
             {meeting.googleSyncError && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-tone-red-bg text-tone-red-fg text-xs px-3 py-2">
                 <span>Falha ao sincronizar com o Google: {meeting.googleSyncError}</span>
-                <Button size="sm" variant="secondary" onClick={() => void resync()} loading={syncing}><RefreshCw size={13} className="mr-1.5" />Sincronizar de novo</Button>
+                <Button size="sm" variant="secondary" onClick={() => void resync()} loading={syncing}><RefreshCw size={13} />Sincronizar de novo</Button>
               </div>
             )}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div className="sm:col-span-3"><Input label="Título *" placeholder="Ex.: Apresentação do sistema" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <Input label="Data *" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <Input label="Início *" type="time" value={start} onChange={(e) => changeStart(e.target.value)} />

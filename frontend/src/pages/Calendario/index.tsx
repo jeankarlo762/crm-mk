@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarCheck, ChevronLeft, ChevronRight, Plus, Video } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Segmented } from '../../components/ui/Segmented'
 import { Spinner } from '../../components/ui/Spinner'
 import * as calendarApi from '../../api/calendar.api'
 import type { CalendarUser, GoogleStatus, Meeting } from '../../api/calendar.api'
 import { useAuthStore } from '../../store/auth.store'
 import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
+import { safeHref } from '../../utils/safeUrl'
 import {
-  addDays, addMonths, dayKey, endOfDay, monthGrid, monthLabel, monthStart, startOfDay, todayKey, weekDays,
+  addDays, addMonths, dayKey, dayLabel, endOfDay, monthGrid, monthLabel, monthStart, startOfDay, timeOf, todayKey, weekDays,
 } from './dates'
 import { MeetingModal } from './MeetingModal'
-import { MonthView, WeekView } from './Views'
+import { MonthView, WeekView, colorOf } from './Views'
 
 type View = 'mes' | 'semana'
 
@@ -101,19 +104,26 @@ export default function CalendarioPage() {
   const title = view === 'mes' ? monthLabel(cursor) : `${weekDays(cursor)[0].split('-').reverse().slice(0, 2).join('/')} a ${weekDays(cursor)[6].split('-').reverse().join('/')}`
   const month = monthStart(cursor).slice(0, 7)
   const count = visible.filter((m) => m.status !== 'CANCELLED').length
+  // Painel "Hoje": só quando o dia de hoje está no intervalo já carregado.
+  const todayList = days.includes(today) ? [...(byDay.get(today) ?? [])].sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt)) : null
 
   return (
     <>
       <PageHeader
         title="Calendário"
-        subtitle="Reuniões da equipe, sincronizadas com o Google Calendar e com link do Meet"
+        subtitle={
+          <span className="inline-flex items-center gap-2">
+            {google?.connected && <span className="w-2 h-2 rounded-full bg-tone-green-solid shrink-0" aria-hidden="true" />}
+            Reuniões da equipe, sincronizadas com o Google Calendar e com link do Meet
+          </span>
+        }
         action={<Button onClick={() => setModal({ meeting: null, date: today, start: nextHalfHour() })}><Plus size={16} /> Nova reunião</Button>}
       />
 
       {google?.configured && !google.connected && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-card dark:shadow-none">
           <p className="text-sm text-fg flex items-center gap-2">
-            <CalendarCheck size={16} className="text-orange-500" />
+            <CalendarCheck size={16} className="text-primary-500 shrink-0" />
             Conecte o seu Google Calendar para criar o link do Meet automaticamente nas suas reuniões.
           </p>
           <Button size="sm" onClick={() => void connectGoogle()}>Conectar com o Google</Button>
@@ -125,63 +135,119 @@ export default function CalendarioPage() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <div className="inline-flex items-center gap-1">
-          <button onClick={() => move(-1)} aria-label="Anterior" className="p-2 rounded-lg border border-border text-fg-muted hover:bg-surface-hover"><ChevronLeft size={16} /></button>
-          <Button variant="secondary" size="sm" onClick={() => setCursor(today)}>Hoje</Button>
-          <button onClick={() => move(1)} aria-label="Próximo" className="p-2 rounded-lg border border-border text-fg-muted hover:bg-surface-hover"><ChevronRight size={16} /></button>
-        </div>
-        <h2 className="text-lg font-semibold text-fg capitalize">{title}</h2>
-        <span className="text-sm text-fg-muted">{count} reunião(ões)</span>
-        <div role="group" aria-label="Visão" className="ml-auto inline-flex rounded-lg border border-border overflow-hidden text-sm">
-          {([['mes', 'Mês'], ['semana', 'Semana']] as const).map(([v, label]) => (
-            <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className={cn('px-3 py-1.5', view === v ? 'bg-orange-500 text-white' : 'text-fg-muted hover:bg-surface-hover')}>{label}</button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <Card padding={false} className="flex-[3_1_640px] min-w-0 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-border">
+            <Button variant="secondary" onClick={() => setCursor(today)}>Hoje</Button>
+            <div className="flex gap-0.5">
+              <button onClick={() => move(-1)} aria-label="Anterior" className="inline-flex items-center justify-center w-10 h-10 rounded-lg text-fg hover:bg-surface-hover"><ChevronLeft size={18} /></button>
+              <button onClick={() => move(1)} aria-label="Próximo" className="inline-flex items-center justify-center w-10 h-10 rounded-lg text-fg hover:bg-surface-hover"><ChevronRight size={18} /></button>
+            </div>
+            <h2 className="text-xl font-extrabold text-fg capitalize">{title}</h2>
+            <span className="text-[13px] text-fg-muted"><strong className="font-semibold text-fg">{count}</strong> reunião(ões)</span>
+            <div className="ml-auto flex flex-wrap items-center gap-2.5">
+              {users.length > 1 && (
+                <div role="group" aria-label="Usuários" className="flex flex-wrap gap-1.5">
+                  {users.map((u) => {
+                    const off = hidden.has(u.id)
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => toggleUser(u.id)}
+                        aria-pressed={!off}
+                        title={off ? 'Mostrar reuniões deste usuário' : 'Ocultar reuniões deste usuário'}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-full border border-border bg-surface text-[12.5px] font-semibold transition-opacity',
+                          off ? 'text-fg-muted opacity-50' : 'text-fg',
+                        )}
+                      >
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: u.color }} />
+                        {u.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <Segmented<View>
+                ariaLabel="Visão"
+                size="sm"
+                value={view}
+                onChange={setView}
+                options={[{ value: 'mes', label: 'Mês' }, { value: 'semana', label: 'Semana' }]}
+              />
+            </div>
+          </div>
+
+          {loading && meetings.length === 0 ? (
+            <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
+          ) : view === 'mes' ? (
+            <MonthView
+              days={days}
+              month={month}
+              today={today}
+              byDay={byDay}
+              onDay={(key) => setModal({ meeting: null, date: key, start: '09:00' })}
+              onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
+              onMore={(key) => { setCursor(key); setView('semana') }}
+            />
+          ) : (
+            <WeekView
+              days={days}
+              today={today}
+              byDay={byDay}
+              onSlot={(key, time) => setModal({ meeting: null, date: key, start: time })}
+              onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
+            />
+          )}
+        </Card>
+
+        {todayList && (
+          <Card className="flex-[1_1_280px] min-w-0 flex flex-col gap-3 !p-5" >
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs italic font-semibold text-fg-muted capitalize">Hoje · {dayLabel(today)}</span>
+              <h2 className="text-lg font-extrabold text-fg">
+                {todayList.length} reunião(ões)
+              </h2>
+            </div>
+            {todayList.length === 0 ? (
+              <p className="text-sm text-fg-muted">Nenhuma reunião para hoje.</p>
+            ) : (
+              todayList.map((m) => (
+                <article key={m.id} className={cn('flex flex-col gap-2 p-3.5 rounded-[10px] border border-border', (m.status === 'CANCELLED' || m.status === 'NO_SHOW') && 'opacity-60')}>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
+                    className="flex flex-col gap-1.5 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/40"
+                  >
+                    <span className="w-full flex items-center justify-between gap-2">
+                      <span className="text-[15px] italic font-extrabold text-fg tabular-nums">{timeOf(m.startsAt)}</span>
+                      {m.owner && (
+                        <span className="flex items-center gap-1.5 min-w-0 text-xs text-fg-muted">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colorOf(m) }} />
+                          <span className="truncate">{m.owner.name}</span>
+                        </span>
+                      )}
+                    </span>
+                    <span className={cn('text-[13.5px] font-semibold text-fg', m.status === 'CANCELLED' && 'line-through')}>{m.title}</span>
+                    <span className="text-[12.5px] text-fg-muted">{m.clientName}</span>
+                  </button>
+                  {m.meetLink && (
+                    <a
+                      href={safeHref(m.meetLink)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-lg border border-border text-[13px] italic font-semibold text-fg hover:bg-surface-hover"
+                    >
+                      <Video size={15} /> Entrar no Meet
+                    </a>
+                  )}
+                </article>
+              ))
+            )}
+          </Card>
+        )}
       </div>
-
-      {users.length > 1 && (
-        <div className="flex flex-wrap gap-2 mb-4" aria-label="Usuários">
-          {users.map((u) => {
-            const off = hidden.has(u.id)
-            return (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => toggleUser(u.id)}
-                aria-pressed={!off}
-                title={off ? 'Mostrar reuniões deste usuário' : 'Ocultar reuniões deste usuário'}
-                className={cn('inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-opacity', off ? 'border-border text-fg-muted opacity-50' : 'border-border text-fg')}
-              >
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: u.color }} />
-                {u.name}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {loading && meetings.length === 0 ? (
-        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
-      ) : view === 'mes' ? (
-        <MonthView
-          days={days}
-          month={month}
-          today={today}
-          byDay={byDay}
-          onDay={(key) => setModal({ meeting: null, date: key, start: '09:00' })}
-          onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
-          onMore={(key) => { setCursor(key); setView('semana') }}
-        />
-      ) : (
-        <WeekView
-          days={days}
-          today={today}
-          byDay={byDay}
-          onSlot={(key, time) => setModal({ meeting: null, date: key, start: time })}
-          onMeeting={(m) => setModal({ meeting: m, date: dayKey(m.startsAt), start: '09:00' })}
-        />
-      )}
 
       <MeetingModal
         open={!!modal}

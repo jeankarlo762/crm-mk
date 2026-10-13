@@ -36,8 +36,8 @@ export function ScrollX({ children, className }: { children: ReactNode; classNam
       </div>
       {overflow && !atEnd && (
         <>
-          <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-14 bg-gradient-to-l from-white dark:from-gray-900 to-transparent rounded-r-xl" />
-          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold uppercase tracking-wide text-orange-600 bg-white/90 dark:bg-gray-900/90 border border-orange-200 dark:border-orange-900 px-2 py-1 rounded-full shadow-sm">
+          <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-14 bg-gradient-to-l from-surface to-transparent rounded-r-xl" />
+          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] italic font-semibold uppercase tracking-wide text-primary-soft-fg bg-surface/90 border border-border px-2 py-1 rounded-full shadow-card">
             deslize →
           </span>
         </>

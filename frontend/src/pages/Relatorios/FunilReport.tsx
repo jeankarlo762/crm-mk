@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Users, Wallet, Trophy, AlarmClock, ArrowRightLeft } from 'lucide-react'
+import { Badge } from '../../components/ui/Badge'
 import { Select } from '../../components/ui/Select'
 import * as api from '../../api/reports.api'
 import { formatCurrency } from '../../utils/format'
 import { ChartBox, CsvButton, Kpi, KpiGrid, ReportState, ReportTable, Section, axisProps, downloadCsv, fmtPct, nf, tooltipStyle, useReport } from './shared'
 
 const KIND: Record<string, string> = { OPEN: 'Em andamento', WON: 'Ganho', LOST: 'Perdido' }
+const KIND_VARIANT: Record<string, 'sky' | 'green' | 'red'> = { OPEN: 'sky', WON: 'green', LOST: 'red' }
+const kindBadge = (kind: string) => <Badge label={KIND[kind] ?? kind} variant={KIND_VARIANT[kind] ?? 'gray'} />
 
 export default function FunilReport({ from, to, users }: { from?: string; to?: string; users: { id: string; name: string }[] }) {
   const [ownerId, setOwnerId] = useState('')
@@ -20,7 +23,7 @@ export default function FunilReport({ from, to, users }: { from?: string; to?: s
 
   return (
     <>
-      <div className="flex flex-wrap gap-3 mb-4 items-end">
+      <div className="flex flex-wrap items-end gap-2.5 mb-5">
         <div className="w-56"><Select label="Responsável" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} options={[{ value: '', label: 'Toda a equipe' }, { value: 'none', label: 'Sem responsável' }, ...users.map((u) => ({ value: u.id, label: u.name }))]} /></div>
         <div className="ml-auto"><CsvButton onClick={exportCsv} disabled={!data} /></div>
       </div>
@@ -43,7 +46,7 @@ export default function FunilReport({ from, to, users }: { from?: string; to?: s
                     <YAxis type="category" dataKey="name" width={120} {...axisProps} />
                     <Tooltip contentStyle={tooltipStyle} cursor={{ fill: 'currentColor', fillOpacity: 0.08 }}
                       formatter={(value, _n, item) => [`${value} lead(s) · ${formatCurrency(Number(item.payload.value))}`, 'Etapa']} />
-                    <Bar dataKey="count" radius={[0, 4, 4, 0]}>{data.stages.map((s) => <Cell key={s.id} fill={s.color} />)}</Bar>
+                    <Bar dataKey="count" radius={[0, 4, 4, 0]} maxBarSize={22}>{data.stages.map((s) => <Cell key={s.id} fill={s.color} />)}</Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </ChartBox>
@@ -52,13 +55,13 @@ export default function FunilReport({ from, to, users }: { from?: string; to?: s
             <Section title="Detalhe por etapa" hint={`Entradas no período = movimentações para a etapa (${nf.format(data.totals.movesInPeriod)} no total).`}>
               <ReportTable rows={data.stages} rowKey={(s) => s.id}
                 cols={[
-                  { key: 'name', header: 'Etapa', cell: (s) => <span className="inline-flex items-center gap-2 font-medium"><span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.name}</span>, total: 'Total' },
-                  { key: 'kind', header: 'Tipo', cell: (s) => KIND[s.kind] },
+                  { key: 'name', header: 'Etapa', cell: (s) => <span className="inline-flex items-center gap-2 font-semibold"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.color }} />{s.name}</span>, total: 'Total' },
+                  { key: 'kind', header: 'Tipo', cell: (s) => kindBadge(s.kind) },
                   { key: 'count', header: 'Leads', align: 'right', cell: (s) => nf.format(s.count), total: nf.format(data.totals.leads) },
                   { key: 'share', header: '% do funil', align: 'right', cell: (s) => fmtPct(s.share) },
-                  { key: 'value', header: 'Valor', align: 'right', cell: (s) => formatCurrency(s.value) },
+                  { key: 'value', header: 'Valor', align: 'right', cell: (s) => <span className="font-bold">{formatCurrency(s.value)}</span> },
                   { key: 'days', header: 'Dias médios na etapa', align: 'right', cell: (s) => (s.kind === 'OPEN' ? s.avgDaysInStage.toLocaleString('pt-BR') : '—') },
-                  { key: 'stuck', header: 'Parados', align: 'right', cell: (s) => (s.kind === 'OPEN' ? <span className={s.stuck ? 'text-tone-red-solid font-semibold' : ''}>{nf.format(s.stuck)}</span> : '—'), total: nf.format(data.totals.stuck) },
+                  { key: 'stuck', header: 'Parados', align: 'right', cell: (s) => (s.kind === 'OPEN' ? <span className={s.stuck ? 'text-tone-red-fg font-semibold' : ''}>{nf.format(s.stuck)}</span> : '—'), total: nf.format(data.totals.stuck) },
                   { key: 'entered', header: 'Entradas no período', align: 'right', cell: (s) => <span className="inline-flex items-center gap-1"><ArrowRightLeft size={12} className="text-fg-muted" />{nf.format(s.enteredInPeriod)}</span>, total: nf.format(data.totals.movesInPeriod) },
                 ]} />
             </Section>
@@ -66,7 +69,7 @@ export default function FunilReport({ from, to, users }: { from?: string; to?: s
             <Section title="Leads por responsável e etapa">
               <ReportTable rows={data.owners} rowKey={(o) => o.key}
                 cols={[
-                  { key: 'label', header: 'Responsável', cell: (o) => <span className="font-medium">{o.label}</span> },
+                  { key: 'label', header: 'Responsável', cell: (o) => <span className="font-semibold">{o.label}</span> },
                   ...data.stages.map((s) => ({ key: s.id, header: s.name, align: 'right' as const, cell: (o: (typeof data.owners)[number]) => nf.format(o.byStage[s.id] ?? 0) })),
                   { key: 'total', header: 'Total', align: 'right', cell: (o) => <strong>{nf.format(o.total)}</strong> },
                 ]} />

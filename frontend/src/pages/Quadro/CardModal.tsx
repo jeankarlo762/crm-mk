@@ -108,7 +108,7 @@ export function CardModal({ task, lists, users, canAssign, onClose, onSaved }: P
           </>
         }
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="sm:col-span-2"><Input label="Título *" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
           <div className="sm:col-span-2"><Textarea label="Descrição" rows={4} placeholder="Detalhes, links, o que precisa ser feito..." value={description} onChange={(e) => setDescription(e.target.value)} /></div>
           <Select label="Lista" value={listId} onChange={(e) => setListId(e.target.value)} options={lists.map((l) => ({ value: l.id, label: l.name }))} />

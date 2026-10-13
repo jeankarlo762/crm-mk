@@ -34,7 +34,7 @@ export function ConsumoPanel() {
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ top: r.bottom + 6, right: Math.max(16, window.innerWidth - r.right) }); setOpen((o) => !o) }} aria-expanded={open} title="Consumo das APIs e bloqueios"
-        className={cn('inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border px-2.5 h-9', blocked ? 'border-tone-amber-solid text-tone-amber-fg' : 'border-border text-fg-muted hover:bg-surface-hover hover:text-fg')}>
+        aria-label="Consumo das APIs e bloqueios" className={cn('inline-flex items-center gap-1.5 text-[13px] italic font-semibold rounded-lg border px-3 min-h-[40px] min-w-[40px] justify-center transition-colors', blocked ? 'border-tone-amber-solid bg-tone-amber-bg text-tone-amber-fg' : 'border-border bg-surface text-fg hover:bg-surface-hover')}>
         {blocked ? <TriangleAlert size={14} /> : <Gauge size={14} />}<span className="hidden md:inline">Consumo</span>
       </button>
       {open && data && (
@@ -43,10 +43,10 @@ export function ConsumoPanel() {
             const p = data.usage[k]
             const pausa = data.integracoes.find((i) => i.provider === (k.startsWith('GOOGLE_') ? 'GOOGLE_PLACES' : k)) // as duas operações do Google compartilham a credencial
             return (
-              <div key={k} className="flex flex-col gap-1 min-w-0 break-words [overflow-wrap:anywhere] pb-3 border-b border-divider last:border-0 last:pb-0">
+              <div key={k} className="flex flex-col gap-1 min-w-0 break-words [overflow-wrap:anywhere] pb-3 border-b border-border last:border-0 last:pb-0">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-semibold text-fg min-w-0">{NOME[k]}</span>
-                  {p.bloqueio ? <span className="shrink-0 text-[11px] font-medium rounded-full px-2 py-0.5 bg-tone-amber-solid/15 text-tone-amber-fg">{BLOQUEIO[p.bloqueio.code] ?? p.bloqueio.code}</span> : <span className="shrink-0 text-[11px] font-medium rounded-full px-2 py-0.5 bg-tone-green-solid/15 text-tone-green-fg">Ativo</span>}
+                  <span className="text-sm font-bold text-fg min-w-0">{NOME[k]}</span>
+                  {p.bloqueio ? <span className="shrink-0 text-[11px] italic font-semibold rounded-full px-2.5 py-0.5 bg-tone-amber-bg text-tone-amber-fg">{BLOQUEIO[p.bloqueio.code] ?? p.bloqueio.code}</span> : <span className="shrink-0 text-[11px] italic font-semibold rounded-full px-2.5 py-0.5 bg-tone-green-bg text-tone-green-fg">Ativo</span>}
                 </div>
                 {(['H', 'M'] as const).filter((w) => p.janelas[w].orcamento != null).map((w) => (
                   <p key={w} className="text-xs text-fg-muted tabular-nums">Por {JANELA[w]}: {p.janelas[w].usado} de {p.janelas[w].efetivo} (saldo {p.janelas[w].saldo}){p.janelas[w].proximoReset ? ` · próximo reset ${new Date(p.janelas[w].proximoReset as string).toLocaleString('pt-BR')}` : ''}</p>
@@ -54,14 +54,14 @@ export function ConsumoPanel() {
                 {p.capGratuitoDocumentado && <p className="text-[11px] text-fg-muted">Franquia gratuita documentada: {p.capGratuitoDocumentado}/mês</p>}
                 {p.bloqueio && <p className="text-xs text-tone-amber-fg">{p.bloqueio.detail}{p.bloqueio.retryAt ? ` · libera em ${new Date(p.bloqueio.retryAt).toLocaleString('pt-BR')}` : ''}</p>}
                 {pausa && (
-                  <button type="button" disabled={busy === k} onClick={() => retomar(k)} className="self-start inline-flex items-center gap-1 text-xs font-medium text-orange-600 dark:text-orange-400 hover:underline disabled:opacity-50">
+                  <button type="button" disabled={busy === k} onClick={() => retomar(k)} className="self-start inline-flex items-center gap-1 min-h-[32px] text-xs italic font-semibold text-primary-soft-fg hover:underline disabled:opacity-50">
                     <PlugZap size={12} />Credencial corrigida? Retomar integração
                   </button>
                 )}
               </div>
             )
           })}
-          <p className="text-[11px] text-fg-muted border-t border-divider pt-2 break-words [overflow-wrap:anywhere]">
+          <p className="text-[11px] text-fg-muted border-t border-border pt-2 break-words [overflow-wrap:anywhere]">
             Poupadas por cache: {data.metrics.callsSavedByCache} · negadas por orçamento: {data.metrics.callsSkippedByQuota}. {data.limitacoes[0]}
           </p>
         </div>

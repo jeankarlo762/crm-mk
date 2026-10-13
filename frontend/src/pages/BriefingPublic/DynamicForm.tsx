@@ -246,7 +246,7 @@ function MultiSelectField({ options, value, onChange }: { options: string[]; val
             type="checkbox"
             checked={value.includes(opt)}
             onChange={() => toggle(opt)}
-            className="w-4 h-4 rounded border-gray-300 accent-orange-500 shrink-0"
+            className="w-4 h-4 rounded border-gray-300 accent-primary-500 shrink-0"
           />
           <span className="text-sm text-gray-700">{opt}</span>
         </label>
@@ -262,8 +262,8 @@ function BooleanField({ value, onChange }: { value: boolean | undefined; onChang
         type="button"
         onClick={() => onChange(true)}
         className={cn(
-          'flex-1 py-2 rounded-lg border text-sm font-medium transition-colors',
-          value === true ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-300 text-gray-600 hover:border-orange-300',
+          'flex-1 min-h-[44px] rounded-lg border text-sm italic font-semibold transition-colors',
+          value === true ? 'bg-primary-500 border-primary-500 text-white' : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400',
         )}
       >
         Sim
@@ -272,8 +272,8 @@ function BooleanField({ value, onChange }: { value: boolean | undefined; onChang
         type="button"
         onClick={() => onChange(false)}
         className={cn(
-          'flex-1 py-2 rounded-lg border text-sm font-medium transition-colors',
-          value === false ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-300 text-gray-600 hover:border-orange-300',
+          'flex-1 min-h-[44px] rounded-lg border text-sm italic font-semibold transition-colors',
+          value === false ? 'bg-primary-500 border-primary-500 text-white' : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400',
         )}
       >
         Não
@@ -297,9 +297,9 @@ function CourtsListField({ value, onChange, errors }: RowProps<BriefingCourtItem
       {value.map((c, idx) => (
         <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-400">Quadra {idx + 1}</span>
+            <span className="text-xs italic font-semibold text-gray-500">Quadra {idx + 1}</span>
             {value.length > 1 && (
-              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover quadra" aria-label={`Remover quadra ${idx + 1}`}>
+              <button type="button" onClick={() => remove(idx)} className="w-9 h-9 -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remover quadra" aria-label={`Remover quadra ${idx + 1}`}>
                 <Trash2 size={15} />
               </button>
             )}
@@ -336,14 +336,14 @@ function BusinessHoursField({ value, onChange, errors }: RowProps<BriefingBusine
       {value.map((h, idx) => (
         <div key={h.dayOfWeek} className={cn('flex items-center gap-3 p-2.5 rounded-xl border flex-wrap', errors?.[`${idx}.closeTime`] || errors?.[`${idx}.bufferMinutes`] ? 'border-red-400' : 'border-gray-200')}>
           <label className="flex items-center gap-2 w-36 shrink-0 cursor-pointer">
-            <input type="checkbox" checked={h.active} onChange={(e) => update(h.dayOfWeek, { active: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
+            <input type="checkbox" checked={h.active} onChange={(e) => update(h.dayOfWeek, { active: e.target.checked })} className="w-4 h-4 rounded accent-primary-500" />
             <span className="text-sm text-gray-700">{DAY_NAMES[h.dayOfWeek]}</span>
           </label>
           {h.active ? (
             <div className="flex items-center gap-2 flex-wrap">
-              <input type="time" value={h.openTime} onChange={(e) => update(h.dayOfWeek, { openTime: e.target.value })} className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm" />
+              <input type="time" value={h.openTime} onChange={(e) => update(h.dayOfWeek, { openTime: e.target.value })} className="min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
               <span className="text-gray-400 text-sm">até</span>
-              <input type="time" value={h.closeTime} onChange={(e) => update(h.dayOfWeek, { closeTime: e.target.value })} className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm" />
+              <input type="time" value={h.closeTime} onChange={(e) => update(h.dayOfWeek, { closeTime: e.target.value })} className="min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20" />
               <input
                 type="number"
                 min={0}
@@ -353,7 +353,7 @@ function BusinessHoursField({ value, onChange, errors }: RowProps<BriefingBusine
                 onChange={(e) => update(h.dayOfWeek, { bufferMinutes: Math.max(0, Number(e.target.value) || 0) })}
                 aria-label={`Intervalo entre reservas em minutos, ${DAY_NAMES[h.dayOfWeek]}`}
                 title="Intervalo entre reservas (min)"
-                className="w-16 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm"
+                className="w-16 min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               />
               <span className="text-xs text-gray-400 whitespace-nowrap">min intervalo</span>
             </div>
@@ -384,7 +384,7 @@ function PaymentFeesField({ value, onChange, errors }: RowProps<BriefingPaymentF
               value={f.feePercent}
               onChange={(e) => update(f.method, Number(e.target.value))}
               aria-label={`Taxa de ${METHOD_LABELS[f.method]} em porcentagem`}
-              className="w-full pr-6 py-1.5 pl-2 text-sm rounded-lg border border-gray-300 bg-white text-right"
+              className="w-full min-h-[40px] pr-6 pl-2 text-sm rounded-lg border border-gray-300 bg-white text-right focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             />
             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">%</span>
           </div>
@@ -410,8 +410,8 @@ function BarProductsField({ value, onChange, errors, categories }: RowProps<Brie
       {value.map((p, idx) => (
         <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-400">Produto {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover produto" aria-label={`Remover produto ${idx + 1}`}>
+            <span className="text-xs italic font-semibold text-gray-500">Produto {idx + 1}</span>
+            <button type="button" onClick={() => remove(idx)} className="w-9 h-9 -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remover produto" aria-label={`Remover produto ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -460,8 +460,8 @@ function UsersField({ value, onChange, errors }: RowProps<BriefingUserItem[]>) {
         return (
           <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-gray-400">Usuário {idx + 1}</span>
-              <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover usuário" aria-label={`Remover usuário ${idx + 1}`}>
+              <span className="text-xs italic font-semibold text-gray-500">Usuário {idx + 1}</span>
+              <button type="button" onClick={() => remove(idx)} className="w-9 h-9 -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remover usuário" aria-label={`Remover usuário ${idx + 1}`}>
                 <Trash2 size={15} />
               </button>
             </div>
@@ -514,8 +514,8 @@ function TimePeriodsField({ value, onChange, errors, warnings }: RowProps<Briefi
       {value.map((p, idx) => (
         <div key={idx} className="flex flex-col gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-400">Faixa {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover faixa" aria-label={`Remover faixa ${idx + 1}`}>
+            <span className="text-xs italic font-semibold text-gray-500">Faixa {idx + 1}</span>
+            <button type="button" onClick={() => remove(idx)} className="w-9 h-9 -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remover faixa" aria-label={`Remover faixa ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -535,8 +535,8 @@ function TimePeriodsField({ value, onChange, errors, warnings }: RowProps<Briefi
                     type="button"
                     onClick={() => toggleWeekday(idx, day)}
                     className={cn(
-                      'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',
-                      on ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-gray-300 text-gray-600',
+                      'min-w-[40px] min-h-[36px] px-2.5 rounded-lg text-xs italic font-semibold border transition-colors',
+                      on ? 'bg-primary-500 border-primary-500 text-white' : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400',
                     )}
                   >
                     {label}
@@ -551,7 +551,7 @@ function TimePeriodsField({ value, onChange, errors, warnings }: RowProps<Briefi
           </div>
           {warnings?.[`${idx}.promoPrice`] && !errors?.[`${idx}.promoPrice`] && <WarnText>{warnings[`${idx}.promoPrice`]}</WarnText>}
           <label className="flex items-center gap-2 cursor-pointer select-none">
-            <input type="checkbox" checked={!!p.premium} onChange={(e) => update(idx, { premium: e.target.checked })} className="w-4 h-4 rounded accent-orange-500" />
+            <input type="checkbox" checked={!!p.premium} onChange={(e) => update(idx, { premium: e.target.checked })} className="w-4 h-4 rounded accent-primary-500" />
             <span className="text-sm text-gray-700">Horário mais desejado (destaque)</span>
           </label>
         </div>
@@ -577,8 +577,8 @@ function CouponsField({ value, onChange, errors }: RowProps<BriefingCouponItem[]
       {value.map((c, idx) => (
         <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-gray-50 border border-gray-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-400">Cupom {idx + 1}</span>
-            <button type="button" onClick={() => remove(idx)} className="text-gray-400 hover:text-red-600" title="Remover cupom" aria-label={`Remover cupom ${idx + 1}`}>
+            <span className="text-xs italic font-semibold text-gray-500">Cupom {idx + 1}</span>
+            <button type="button" onClick={() => remove(idx)} className="w-9 h-9 -my-1.5 -mr-1.5 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" title="Remover cupom" aria-label={`Remover cupom ${idx + 1}`}>
               <Trash2 size={15} />
             </button>
           </div>
@@ -626,9 +626,9 @@ function BarCategoriesField({ value, onChange, errors }: RowProps<string[]>) {
               placeholder="Bebidas, Lanches, Acessórios..."
               aria-label={`Categoria ${idx + 1}`}
               aria-invalid={errors?.[`${idx}`] ? true : undefined}
-              className={cn('flex-1 rounded-lg border bg-white px-3 py-2 text-base sm:text-sm', errors?.[`${idx}`] ? 'border-red-500' : 'border-gray-300')}
+              className={cn('flex-1 min-h-[44px] rounded-lg border bg-white px-3 py-2 text-base sm:text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20', errors?.[`${idx}`] ? 'border-red-500' : 'border-gray-300')}
             />
-            <button type="button" onClick={() => remove(idx)} className="p-1.5 text-gray-400 hover:text-red-600" aria-label={`Remover categoria ${idx + 1}`}><Trash2 size={14} /></button>
+            <button type="button" onClick={() => remove(idx)} className="w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remover categoria ${idx + 1}`}><Trash2 size={14} /></button>
           </div>
           {errors?.[`${idx}`] && <ErrorText>{errors[`${idx}`]}</ErrorText>}
         </div>
@@ -682,10 +682,10 @@ function FieldRenderer({ field, value, issues, categories, onChange }: { field: 
   return (
     <div className="flex flex-col gap-1.5">
       <div>
-        <label className="text-sm font-semibold text-gray-800">
-          {field.label}{isEffectivelyRequired(field) && <span className="text-orange-500"> *</span>}
+        <label className="text-[15px] font-semibold text-gray-900">
+          {field.label}{isEffectivelyRequired(field) && <span className="text-primary-500"> *</span>}
         </label>
-        {field.helpText && <p className="text-xs text-gray-400 mt-0.5">{field.helpText}</p>}
+        {field.helpText && <p className="text-[13px] text-gray-500 mt-0.5">{field.helpText}</p>}
       </div>
 
       {field.fieldType === 'TEXT' && (
@@ -778,7 +778,7 @@ export function DynamicForm({ fields, values, errors, categories, onChange }: Dy
   return (
     <div className="flex flex-col gap-4">
       {fields.map((field) => (
-        <div key={field.id} className="bg-white border border-gray-100 rounded-2xl shadow-sm p-4 sm:p-5">
+        <div key={field.id} className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 sm:p-5">
           <FieldRenderer field={field} value={values[field.id]} issues={errors[field.id]} categories={categories} onChange={(v) => onChange(field.id, v)} />
         </div>
       ))}

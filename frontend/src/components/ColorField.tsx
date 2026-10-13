@@ -5,9 +5,10 @@ export const COLOR_PALETTE = ['#f97316', '#0ea5e9', '#8b5cf6', '#16a34a', '#ec48
 
 /** Escolha de cor: bolinhas da paleta + seletor livre. */
 export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
+  const custom = !COLOR_PALETTE.includes(value.toLowerCase())
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>
+      <span className="text-[13px] font-semibold text-fg-muted">{label}</span>
       <div className="flex flex-wrap items-center gap-2">
         {COLOR_PALETTE.map((c) => (
           <button
@@ -16,12 +17,23 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
             onClick={() => onChange(c)}
             aria-label={`Usar a cor ${c}`}
             aria-pressed={value.toLowerCase() === c}
-            className={cn('w-7 h-7 rounded-full border-2 transition-transform hover:scale-110', value.toLowerCase() === c ? 'border-fg ring-2 ring-offset-1 ring-orange-400' : 'border-transparent')}
+            className={cn(
+              'w-10 h-10 rounded-full border-[3px] shadow-[inset_0_0_0_3px_rgb(var(--surface))] transition-transform hover:scale-105',
+              value.toLowerCase() === c ? 'border-fg' : 'border-transparent',
+            )}
             style={{ backgroundColor: c }}
           />
         ))}
-        <label className="inline-flex items-center gap-2 ml-1 text-xs text-fg-muted cursor-pointer">
-          <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="w-8 h-8 p-0 border border-border rounded cursor-pointer bg-transparent" aria-label="Escolher outra cor" />
+        <label className="inline-flex items-center gap-2 ml-1 min-h-[40px] text-xs italic font-semibold text-fg-muted hover:text-fg cursor-pointer">
+          <span
+            className={cn(
+              'relative w-10 h-10 rounded-full border-[3px] shadow-[inset_0_0_0_3px_rgb(var(--surface))] flex items-center justify-center',
+              custom ? 'border-fg' : 'border-dashed border-border',
+            )}
+            style={custom ? { backgroundColor: value } : undefined}
+          >
+            <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" aria-label="Escolher outra cor" />
+          </span>
           Outra cor
         </label>
       </div>

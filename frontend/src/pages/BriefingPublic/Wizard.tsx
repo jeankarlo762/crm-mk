@@ -182,15 +182,15 @@ export function Wizard({ token, data, onDone, onAlreadySubmitted }: WizardProps)
           onSelect={goTo}
         />
       )}
-      <main className="max-w-xl mx-auto px-4 py-6">
+      <main className="max-w-xl mx-auto px-4 py-6 sm:py-8">
         {multi && (
-          <h2 ref={titleRef} tabIndex={-1} className="text-lg font-bold text-gray-900 mb-4 focus:outline-none">
+          <h2 ref={titleRef} tabIndex={-1} className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 mb-5 focus:outline-none">
             {current.title}
           </h2>
         )}
 
         {serverList.length > 0 && (
-          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
             <p className="font-semibold">Não foi possível enviar. Corrija:</p>
             <ul className="mt-1 list-disc pl-5 space-y-0.5">
               {serverList.map((e, i) => (
@@ -204,7 +204,7 @@ export function Wizard({ token, data, onDone, onAlreadySubmitted }: WizardProps)
 
         {!multi && <div className="mt-2"><SaveIndicator status={draft.status} /></div>}
 
-        <div className="mt-6 pb-10 flex items-center gap-3">
+        <div className="mt-6 pb-10 flex items-center gap-2.5">
           {multi && step > 0 && (
             <Button type="button" variant="secondary" onClick={handleBack} disabled={submitting} aria-label="Voltar para a etapa anterior">
               <ArrowLeft size={16} /> Voltar
@@ -214,12 +214,12 @@ export function Wizard({ token, data, onDone, onAlreadySubmitted }: WizardProps)
             <Button
               type="button" onClick={handleSubmit} loading={submitting}
               aria-label={multi ? 'Enviar briefing' : 'Enviar respostas'}
-              className="flex-1 py-3 text-base shadow-lg shadow-orange-500/30"
+              className="flex-1 min-h-[48px] text-base shadow-md shadow-primary-500/20"
             >
               <CheckCircle size={18} /> {multi ? 'Enviar briefing' : 'Enviar respostas'}
             </Button>
           ) : (
-            <Button type="button" onClick={handleContinue} aria-label="Continuar para a próxima etapa" className="flex-1 py-3 text-base shadow-lg shadow-orange-500/30">
+            <Button type="button" onClick={handleContinue} aria-label="Continuar para a próxima etapa" className="flex-1 min-h-[48px] text-base shadow-md shadow-primary-500/20">
               Continuar <ArrowRight size={16} />
             </Button>
           )}

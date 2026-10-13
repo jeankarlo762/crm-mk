@@ -19,8 +19,8 @@ function MemberLine({ m, tone }: { m: DuplicateMember; tone: 'keep' | 'remove' |
   }[tone]
   return (
     <div className="flex items-center gap-2 text-sm py-1">
-      <span className={`shrink-0 w-24 text-center text-[11px] font-semibold rounded-full px-2 py-0.5 ${cls}`}>{label}</span>
-      <span className={`font-medium truncate ${tone === 'remove' ? 'text-fg-muted line-through' : 'text-fg'}`}>{m.arenaName}</span>
+      <span className={`shrink-0 w-24 text-center text-[11px] italic font-semibold rounded-full px-2 py-0.5 ${cls}`}>{label}</span>
+      <span className={`font-semibold truncate ${tone === 'remove' ? 'text-fg-muted line-through' : 'text-fg'}`}>{m.arenaName}</span>
       <span className="text-xs text-fg-muted truncate">
         {[m.city, m.state].filter(Boolean).join(' / ')} · {CONTATO_LABEL[m.status as keyof typeof CONTATO_LABEL] ?? m.status}
         {m.campaigns > 0 ? ` · ${m.campaigns} envio(s) de campanha` : ''}
@@ -85,7 +85,7 @@ export function DuplicatesModal({ open, onClose, onDone }: { open: boolean; onCl
       }
     >
       {loading || !plan ? (
-        <div className="flex justify-center py-10"><Spinner /></div>
+        <div className="flex justify-center py-10"><Spinner className="text-primary-500" /></div>
       ) : plan.groups.length === 0 ? (
         <p className="text-sm text-fg-muted py-6 text-center">Nenhuma duplicata encontrada. Não há leads com o mesmo celular.</p>
       ) : (
@@ -98,10 +98,10 @@ export function DuplicatesModal({ open, onClose, onDone }: { open: boolean; onCl
           </p>
           <div className="max-h-[50vh] overflow-y-auto space-y-2 pr-1">
             {plan.groups.map((g) => (
-              <label key={g.groupId} className={`block rounded-lg border border-border p-3 cursor-pointer ${skipped.has(g.groupId) ? 'opacity-50' : ''}`}>
+              <label key={g.groupId} className={`block rounded-xl border border-border bg-surface p-3.5 cursor-pointer hover:bg-surface-hover transition-colors ${skipped.has(g.groupId) ? 'opacity-50' : ''}`}>
                 <div className="flex items-center gap-2 mb-1">
-                  <input type="checkbox" className="w-4 h-4 accent-orange-500" checked={!skipped.has(g.groupId)} onChange={() => toggle(g.groupId)} />
-                  <span className="text-xs text-fg-muted">{formatPhone(g.phone.replace(/^\+55/, ''))}</span>
+                  <input type="checkbox" className="w-4 h-4 rounded accent-primary-500" checked={!skipped.has(g.groupId)} onChange={() => toggle(g.groupId)} />
+                  <span className="text-xs font-semibold text-fg-muted tabular-nums">{formatPhone(g.phone.replace(/^\+55/, ''))}</span>
                 </div>
                 <MemberLine m={g.keep} tone={g.keep.hasLead ? 'protected' : 'keep'} />
                 {g.protectedMembers.map((m) => <MemberLine key={m.id} m={m} tone="protected" />)}
@@ -117,7 +117,7 @@ export function DuplicatesModal({ open, onClose, onDone }: { open: boolean; onCl
 
 export function DuplicatesButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="ghost" className="h-9 !py-0" onClick={onClick}>
+    <Button variant="secondary" onClick={onClick}>
       <CopyMinus size={15} /> Remover duplicatas
     </Button>
   )

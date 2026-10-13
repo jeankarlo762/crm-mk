@@ -13,7 +13,7 @@ const fmtTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocal
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-fg">{title}</h3>
+      <h3 className="text-base font-bold text-fg">{title}</h3>
       {children}
     </section>
   )
@@ -39,12 +39,12 @@ function ClassificationSection({ lead }: { lead: Lead }) {
       {conf && (
         <p className="text-xs text-fg-muted break-words [overflow-wrap:anywhere]">
           {conf.valid ? `Site confirmado (${conf.source ?? '—'}) em ${fmtTime(conf.confirmedAt)}, revalidado em ${fmtTime(conf.revalidatedAt)}: ` : conf.url ? `Confirmação anterior NÃO vigente${conf.legacy ? ' (legado, sem evidência)' : ''}: ` : ''}
-          {conf.url && <a href={safeHref(conf.url)} target="_blank" rel="noreferrer" className="text-orange-700 dark:text-orange-300 hover:underline">{conf.url}</a>}
+          {conf.url && <a href={safeHref(conf.url)} target="_blank" rel="noreferrer" className="text-primary-soft-fg font-semibold hover:underline">{conf.url}</a>}
         </p>
       )}
 
       {(st !== 'DONE' || waiting) && lead.investigationState && (
-        <div className="rounded-xl border border-border px-3 py-2 text-xs text-fg-muted flex flex-col gap-0.5 min-w-0 break-words [overflow-wrap:anywhere]">
+        <div className="rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs text-fg-muted flex flex-col gap-0.5 min-w-0 break-words [overflow-wrap:anywhere]">
           <span><b className="text-fg">{PROGRESS_LABEL[st]}</b>{lead.investigationNextAction ? ` · próxima ação: ${actionLabel(lead.investigationNextAction)}` : ''}</span>
           {lead.investigationWaitReason && <span>Motivo: {lead.investigationWaitReason}</span>}
           {waiting && lead.investigationNextRunAt && <span>Retoma automaticamente em {fmtTime(lead.investigationNextRunAt)} (tentativas: {lead.investigationAttempts}).</span>}
@@ -55,8 +55,8 @@ function ClassificationSection({ lead }: { lead: Lead }) {
 
       {cov?.blocked && cov.blocked.length > 0 && <p className="text-xs text-tone-amber-fg break-words [overflow-wrap:anywhere]">Etapas pendentes por bloqueio: {cov.blocked.map((b) => `${actionLabel(b.step) || b.step} (${b.code})`).join(', ')}. Cota esgotada ou erro nunca contam como "sem site".</p>}
 
-      <div className="rounded-xl border border-border px-3 py-2 text-xs flex flex-col gap-1.5 min-w-0 break-words [overflow-wrap:anywhere]">
-        <b className="text-fg">Evidências por fonte <span className="font-normal text-fg-muted">(não são a decisão final)</span></b>
+      <div className="rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs flex flex-col gap-1.5 min-w-0 break-words [overflow-wrap:anywhere]">
+        <b className="text-fg font-semibold">Evidências por fonte <span className="font-normal text-fg-muted">(não são a decisão final)</span></b>
         {sourceEvidence(lead).map((e) => (
           <p key={e.source} className="text-fg-muted break-words [overflow-wrap:anywhere]"><span className="text-fg">{e.source}:</span> {e.text}{e.at ? ` · coletado em ${fmtTime(e.at)}` : ''}{e.fromCache ? ' · do cache' : ''}</p>
         ))}
@@ -65,7 +65,7 @@ function ClassificationSection({ lead }: { lead: Lead }) {
 
       {evid.length > 0 && (
         <details className="text-xs text-fg-muted">
-          <summary className="cursor-pointer text-fg">Evidências ({evid.length})</summary>
+          <summary className="cursor-pointer text-fg italic font-semibold min-h-[32px] flex items-center">Evidências ({evid.length})</summary>
           <ul className="mt-1.5 flex flex-col gap-1">
             {evid.map((e, i) => (
               <li key={i} className="break-words [overflow-wrap:anywhere]">
@@ -128,24 +128,24 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
     ...(siteDirty ? { foundWebsite: site.trim() || null } : {}),
     ...(handleDirty ? { instagramHandle: handle.trim() || null } : {}),
   })
-  const inputClass = 'w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400'
-  const linkClass = 'inline-flex items-center gap-2 text-sm text-orange-700 dark:text-orange-300 hover:underline min-w-0'
+  const inputClass = 'w-full min-h-[44px] text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 px-3 py-2 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30'
+  const linkClass = 'inline-flex items-center gap-2 min-h-[32px] text-sm font-semibold text-primary-soft-fg hover:underline min-w-0'
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`Detalhes de ${lead.arenaName}`}>
       <div className="absolute inset-0 bg-overlay/40" onClick={onClose} />
       <aside className="relative w-full max-w-md h-full bg-surface border-l border-border shadow-xl flex flex-col">
-        <header className="flex items-start gap-3 p-5 border-b border-border">
+        <header className="flex items-start gap-3 px-5 py-4 border-b border-border">
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold text-fg truncate" title={lead.arenaName}>{lead.arenaName}</h2>
+            <h2 className="text-lg font-extrabold text-fg truncate" title={lead.arenaName}>{lead.arenaName}</h2>
             <ClassificationPill lead={lead} className="mt-1.5" />
             <OwnerGroupBadge lead={lead} className="mt-1.5" />
             <SiteExtras lead={lead} className="mt-1.5" />
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg"><X size={18} /></button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-6">
+        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-6 [&>section+section]:border-t [&>section+section]:border-border [&>section+section]:pt-5">
           <ClassificationSection lead={lead} />
 
           <Section title="Endereço">
@@ -168,10 +168,10 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
           </Section>
 
           <Section title="Site e Instagram">
-            <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Site próprio {lead.siteManual && '(manual)'}
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Site próprio {lead.siteManual && '(manual)'}
               <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://exemplo.com.br" className={inputClass} />
             </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Instagram {lead.instagramManual && '(manual)'}
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Instagram {lead.instagramManual && '(manual)'}
               <input value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@exemplo" className={inputClass} />
             </label>
             {(instagramStats(lead) || lead.businessDiscoveryCheckedAt) && (
@@ -187,13 +187,13 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
           </Section>
 
           <Section title="Contato">
-            <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Status de contato
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Status de contato
               <select value={lead.status} onChange={(e) => onContato(lead, e.target.value as StatusContato)} className={selectClass}>
                 {CONTATO_OPTIONS.map((s) => <option key={s} value={s}>{CONTATO_LABEL[s]}</option>)}
               </select>
             </label>
             {onArea && (
-              <label className="flex flex-col gap-1 text-xs font-medium text-fg-muted">Área do Grupo MK
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Área do Grupo MK
                 <select value={lead.area ?? ''} onChange={(e) => onArea(lead, (e.target.value || null) as Area | null)} className={selectClass}>
                   <option value="">Sem área definida</option>
                   {AREA_OPTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
@@ -221,7 +221,7 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Anote o que foi combinado com esse lead"
-              className="w-full text-sm rounded-xl border border-border bg-surface text-fg placeholder:text-fg-muted px-3 py-2 outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-400"
+              className="w-full text-sm rounded-lg border border-border bg-surface text-fg placeholder:text-fg-muted/70 px-3 py-2.5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30"
             />
             <div className="flex justify-end">
               <Button onClick={() => onSaveNotes(lead, notes)} loading={saving} disabled={!dirty}>Salvar notas</Button>

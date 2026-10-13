@@ -33,14 +33,14 @@ function isEmpty(v: unknown): boolean {
 
 function MiniTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-[10px] border border-border">
       <table className="min-w-full text-sm">
-        <thead className="bg-surface-hover/60">
-          <tr>{head.map((h) => <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-fg-muted whitespace-nowrap">{h}</th>)}</tr>
+        <thead className="bg-background">
+          <tr>{head.map((h) => <th key={h} className="px-3 py-2.5 text-left text-[11px] uppercase tracking-wider italic font-semibold text-fg-muted whitespace-nowrap border-b border-border">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-border">
           {rows.map((r, i) => (
-            <tr key={i}>{r.map((c, j) => <td key={j} className="px-3 py-2 text-fg whitespace-nowrap">{c}</td>)}</tr>
+            <tr key={i} className="hover:bg-surface-hover transition-colors">{r.map((c, j) => <td key={j} className="px-3 py-2 text-fg whitespace-nowrap">{c}</td>)}</tr>
           ))}
         </tbody>
       </table>
@@ -51,7 +51,7 @@ function MiniTable({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
 function Chips({ items }: { items: string[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {items.map((t) => <span key={t} className="rounded-full bg-surface-hover px-2.5 py-0.5 text-xs text-fg">{t}</span>)}
+      {items.map((t) => <span key={t} className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-fg">{t}</span>)}
     </div>
   )
 }
@@ -79,7 +79,7 @@ function AnswerValue({ field, value }: { field: BriefingField; value: unknown })
           {INFO_LABELS.filter(([k]) => o[k]).map(([k, label]) => (
             <div key={k} className="min-w-0">
               <dt className="text-xs text-fg-muted">{label}</dt>
-              <dd className="text-fg break-words">{o[k]}</dd>
+              <dd className="text-fg mt-0.5 break-words">{o[k]}</dd>
             </div>
           ))}
         </dl>
@@ -156,9 +156,9 @@ export function BriefingAnswersView({ fields, answers }: { fields: BriefingField
       {fields.map((f) => {
         const v = answers?.[f.id]
         return (
-          <section key={f.id} className="py-3 first:pt-0 last:pb-0">
-            <h4 className="text-sm font-semibold text-fg mb-1.5">{f.label}</h4>
-            {isEmpty(v) ? <p className="text-sm text-fg-muted italic">Sem resposta</p> : <AnswerValue field={f} value={v} />}
+          <section key={f.id} className="py-4 first:pt-0 last:pb-0">
+            <h4 className="text-sm font-bold text-fg mb-2">{f.label}</h4>
+            {isEmpty(v) ? <p className="text-sm text-fg-muted">Sem resposta</p> : <AnswerValue field={f} value={v} />}
           </section>
         )
       })}

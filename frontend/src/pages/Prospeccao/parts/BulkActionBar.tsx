@@ -4,7 +4,8 @@ import { Button } from '../../../components/ui/Button'
 import type { StatusContato, Responsavel } from '../../../api/lead.api'
 import { CONTATO_LABEL, CONTATO_OPTIONS, ResponsavelMenuItems, menuClass, menuItemClass, useClickOutside } from './shared'
 
-const barBtn = 'inline-flex items-center gap-1.5 text-sm font-medium rounded-lg border border-border bg-surface text-fg hover:bg-surface-hover px-3 py-2 disabled:opacity-50'
+// Ações sobre a barra escura (bg-fg / text-surface): botões transparentes que herdam a cor.
+const barBtn = 'inline-flex items-center gap-1.5 min-h-[40px] text-[13px] italic font-semibold rounded-lg text-surface hover:bg-surface/10 px-3 transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-surface/40'
 
 function UpMenu({ label, icon, disabled, children }: { label: string; icon: React.ReactNode; disabled: boolean; children: (close: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -37,15 +38,15 @@ export function BulkActionBar({
   if (count === 0) return null
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-4xl">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface shadow-xl px-4 py-3">
-        <span className="text-sm font-semibold text-fg tabular-nums">{count} selecionado(s)</span>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-fg text-surface shadow-xl pl-4 pr-2 py-2">
+        <span className="text-[13px] italic font-bold tabular-nums mr-1">{count} selecionado(s)</span>
         {!allSelected && (
-          <button type="button" onClick={onSelectAll} className="text-sm font-medium text-orange-600 dark:text-orange-400 hover:underline">
+          <button type="button" onClick={onSelectAll} className="min-h-[40px] px-2 text-[13px] italic font-semibold text-surface/80 underline underline-offset-2 hover:text-surface">
             Selecionar os {total} filtrados
           </button>
         )}
-        <span className="hidden sm:block h-6 w-px bg-border" />
-        <Button onClick={onCampaign} disabled={busy}><MessageCircle size={15} /> Enviar campanha WhatsApp</Button>
+        <span className="hidden sm:block h-6 w-px bg-surface/20 mx-1" />
+        <Button size="sm" onClick={onCampaign} disabled={busy} className="min-h-[40px]"><MessageCircle size={15} /> Enviar campanha WhatsApp</Button>
         <UpMenu label="Atribuir responsável" icon={<UserPlus size={15} />} disabled={busy}>
           {(close) => (
             <>
@@ -57,8 +58,8 @@ export function BulkActionBar({
         <UpMenu label="Mudar status" icon={<ListChecks size={15} />} disabled={busy}>
           {(close) => CONTATO_OPTIONS.map((s) => <button key={s} role="menuitem" className={menuItemClass} onClick={() => { close(); onStatus(s) }}>{CONTATO_LABEL[s]}</button>)}
         </UpMenu>
-        <button type="button" className={`${barBtn} text-tone-red-fg`} onClick={onDelete} disabled={busy}><Trash2 size={15} /> Excluir</button>
-        <button type="button" onClick={onClear} className="ml-auto p-1.5 rounded-lg text-fg-muted hover:bg-surface-hover" aria-label="Limpar seleção" title="Limpar seleção"><X size={16} /></button>
+        <button type="button" className={barBtn} onClick={onDelete} disabled={busy}><Trash2 size={15} /> Excluir</button>
+        <button type="button" onClick={onClear} className="ml-auto w-10 h-10 inline-flex items-center justify-center rounded-lg text-surface/70 hover:text-surface hover:bg-surface/10" aria-label="Limpar seleção" title="Limpar seleção"><X size={16} /></button>
       </div>
     </div>
   )

@@ -32,7 +32,7 @@ const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
   DRAFT: 'Rascunho', RUNNING: 'Em andamento', PAUSED: 'Pausada', DONE: 'Concluída',
 }
 const CAMPAIGN_STATUS_COLOR: Record<CampaignStatus, string> = {
-  DRAFT: 'bg-surface-hover text-fg-muted',
+  DRAFT: 'bg-tone-gray-bg text-tone-gray-fg',
   RUNNING: 'bg-tone-green-bg text-tone-green-fg',
   PAUSED: 'bg-tone-amber-bg text-tone-amber-fg',
   DONE: 'bg-tone-blue-bg text-tone-blue-fg',
@@ -41,16 +41,16 @@ const RECIPIENT_STATUS_LABEL: Record<RecipientStatus, string> = {
   PENDING: 'Pendente', SENT: 'Enviada', FAILED: 'Falhou', SKIPPED: 'Ignorada',
 }
 const RECIPIENT_STATUS_COLOR: Record<RecipientStatus, string> = {
-  PENDING: 'bg-surface-hover text-fg-muted',
+  PENDING: 'bg-tone-gray-bg text-tone-gray-fg',
   SENT: 'bg-tone-green-bg text-tone-green-fg',
   FAILED: 'bg-tone-red-bg text-tone-red-fg',
-  SKIPPED: 'bg-surface-hover text-fg-muted',
+  SKIPPED: 'bg-tone-gray-bg text-tone-gray-fg',
 }
 
 const WA_STATUS_CONFIG = {
   connected: { label: 'Conectado', color: 'bg-tone-green-bg text-tone-green-fg', icon: CheckCircle2 },
-  connecting: { label: 'Aguardando QR', color: 'bg-tone-orange-bg text-orange-700 dark:bg-orange-900/30 dark:text-orange-400', icon: Loader2 },
-  disconnected: { label: 'Desconectado', color: 'bg-surface-hover text-fg-muted', icon: XCircle },
+  connecting: { label: 'Aguardando QR', color: 'bg-tone-amber-bg text-tone-amber-fg', icon: Loader2 },
+  disconnected: { label: 'Desconectado', color: 'bg-tone-gray-bg text-tone-gray-fg', icon: XCircle },
 }
 
 // ── Conexão WhatsApp da campanha (QR, não-oficial) ──────────────────────────
@@ -106,40 +106,21 @@ function WhatsAppConnectionCard() {
   const StatusIcon = statusCfg.icon
 
   return (
-    <div className="bg-surface rounded-xl border border-border p-5 flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-tone-green-solid/10 flex items-center justify-center shrink-0">
-            <QrCode size={18} className="text-tone-green-fg" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-fg">WhatsApp da campanha</p>
-            <p className="text-xs text-fg-muted">Conexão não-oficial (QR Code), separada do WhatsApp de cada arena</p>
-          </div>
-        </div>
-        <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full', statusCfg.color)}>
-          <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
-          {statusCfg.label}
+    <div className="bg-surface rounded-xl border border-border shadow-card dark:shadow-none px-5 py-4 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className={cn('w-11 h-11 rounded-xl flex items-center justify-center shrink-0', statusCfg.color)} aria-hidden="true">
+          <QrCode size={22} />
         </span>
-      </div>
-
-      {info.status === 'connecting' && (
-        <div className="flex flex-col items-center gap-2 py-2">
-          {info.qr ? (
-            <>
-              <img src={info.qr} alt="QR Code WhatsApp" className="w-44 h-44 rounded-lg border border-border" />
-              <p className="text-xs text-fg-muted">O QR Code expira em ~60s. Atualizando automaticamente...</p>
-            </>
-          ) : (
-            <div className="flex items-center gap-2 py-6">
-              <Spinner size="sm" />
-              <span className="text-sm text-fg-muted">Gerando QR Code...</span>
-            </div>
-          )}
+        <div className="flex flex-col gap-1 flex-[1_1_220px] min-w-0">
+          <span className="flex flex-wrap items-center gap-2 text-[15px] italic font-bold text-fg">
+            WhatsApp da campanha
+            <span className={cn('inline-flex items-center gap-1.5 text-[11.5px] italic font-semibold px-2.5 py-0.5 rounded-full', statusCfg.color)}>
+              <StatusIcon size={12} className={info.status === 'connecting' ? 'animate-spin' : ''} />
+              {statusCfg.label}
+            </span>
+          </span>
+          <span className="text-[13px] text-fg-muted">Conexão não-oficial (QR Code), separada do WhatsApp de cada arena</span>
         </div>
-      )}
-
-      <div>
         {info.status === 'connected' ? (
           <Button variant="secondary" onClick={handleDisconnect} loading={busy}>Desconectar</Button>
         ) : (
@@ -148,6 +129,22 @@ function WhatsAppConnectionCard() {
           </Button>
         )}
       </div>
+
+      {info.status === 'connecting' && (
+        <div className="flex flex-col items-center gap-2 py-2 border-t border-border pt-4">
+          {info.qr ? (
+            <>
+              <img src={info.qr} alt="QR Code WhatsApp" className="w-44 h-44 rounded-lg border border-border" />
+              <p className="text-xs text-fg-muted">O QR Code expira em ~60s. Atualizando automaticamente...</p>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 py-6">
+              <Spinner size="sm" className="text-primary-500" />
+              <span className="text-sm text-fg-muted">Gerando QR Code...</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -336,19 +333,19 @@ function NewCampaignModal({
     >
       <div className="flex flex-col gap-4">
         {targetLocked && (
-          <p className="text-xs rounded-lg border border-border bg-surface-hover text-fg-muted px-3 py-2">
+          <p className="text-xs rounded-lg border border-border bg-background text-fg-muted px-3 py-2.5">
             Esta campanha já enviou mensagens: o alvo e os destinatários ficam travados. Você pode mudar nome, mensagens e delay.
           </p>
         )}
         {selectionMode && (
-          <div className="flex items-start justify-between gap-3 rounded-lg border border-orange-300 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 px-3 py-2">
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-primary-500/30 bg-primary-soft px-3 py-2.5">
             <p className="text-xs text-fg">
               {selectionLocked
                 ? 'Esta campanha usa leads escolhidos individualmente na Prospecção. A lista de destinatários continua a mesma; você pode mudar nome, mensagens e delay.'
-                : <><strong>{leadIds.length} lead(s) selecionado(s) individualmente</strong> na Prospecção. Só eles recebem a campanha (leads sem WhatsApp são ignorados). Status, nicho, estado, cidade e limite não se aplicam.</>}
+                : <><strong className="font-semibold">{leadIds.length} lead(s) selecionado(s) individualmente</strong> na Prospecção. Só eles recebem a campanha (leads sem WhatsApp são ignorados). Status, nicho, estado, cidade e limite não se aplicam.</>}
             </p>
             {!selectionLocked && (
-              <button type="button" onClick={() => setLeadIds([])} className="text-xs font-semibold text-orange-700 dark:text-orange-300 hover:underline shrink-0">Usar filtros</button>
+              <button type="button" onClick={() => setLeadIds([])} className="min-h-[32px] text-xs italic font-semibold text-primary-soft-fg hover:underline shrink-0">Usar filtros</button>
             )}
           </div>
         )}
@@ -402,14 +399,14 @@ function NewCampaignModal({
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-fg">Mensagens (variações)</label>
-            <span className="text-xs text-fg-muted">{messages.length}/20</span>
+            <label className="text-sm font-semibold text-fg">Mensagens (variações)</label>
+            <span className="text-xs font-semibold text-fg-muted tabular-nums">{messages.length}/20</span>
           </div>
           <p className="text-xs text-fg-muted">
             Cada destinatário recebe uma dessas mensagens, escolhida ao acaso — ex.: "Oi", "Opa", "Olá".
           </p>
-          <div className="rounded-lg border border-border bg-surface-hover/50 p-3 flex flex-col gap-3">
-            <button type="button" onClick={() => setGenOpen((o) => !o)} className="self-start inline-flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700">
+          <div className="rounded-xl border border-border bg-background p-3.5 flex flex-col gap-3">
+            <button type="button" onClick={() => setGenOpen((o) => !o)} className="self-start inline-flex items-center gap-1.5 min-h-[32px] text-xs italic font-semibold text-primary-soft-fg hover:underline">
               <Sparkles size={14} /> {genOpen ? 'Fechar gerador' : 'Criar 3 variações pela necessidade do cliente'}
             </button>
             {genOpen && (
@@ -418,21 +415,22 @@ function NewCampaignModal({
                   {OBJECTIVE_OPTIONS.map((o) => (
                     <button
                       key={o.value} type="button" onClick={() => setObjective(o.value)}
-                      className={cn('text-left rounded-lg border px-3 py-2 transition-colors', objective === o.value ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-border bg-surface hover:bg-surface-hover')}
+                      aria-pressed={objective === o.value}
+                      className={cn('text-left rounded-lg border px-3 py-2.5 transition-colors', objective === o.value ? 'border-primary-500 ring-1 ring-primary-500 bg-primary-soft' : 'border-border bg-surface hover:bg-surface-hover')}
                     >
-                      <span className="block text-sm font-semibold text-fg">{o.label}</span>
+                      <span className="block text-sm italic font-semibold text-fg">{o.label}</span>
                       <span className="block text-xs text-fg-muted">{o.hint}</span>
                     </button>
                   ))}
                 </div>
-                <label className="flex flex-col gap-1 text-xs font-medium text-fg">Detalhe da necessidade (opcional)
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Detalhe da necessidade (opcional)
                   <textarea
                     value={detalhe} onChange={(e) => setDetalhe(e.target.value)} rows={2} maxLength={200}
                     placeholder="ex.: Estamos com condição especial de lançamento este mês"
-                    className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                    className="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-normal text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30"
                   />
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={handleGenerate}><Sparkles size={14} /> Gerar 3 variações</Button>
                   <span className="text-xs text-fg-muted">Substitui as variações atuais. Você pode editar depois.</span>
                 </div>
@@ -442,7 +440,7 @@ function NewCampaignModal({
               <span className="text-xs text-fg-muted">Variáveis (clique para inserir):</span>
               {VARIABLE_OPTIONS.map((v) => (
                 <button key={v.key} type="button" title={`${v.label} — ex.: ${v.example}`} onClick={() => insertVariable(v.key)}
-                  className="text-xs font-mono rounded-md border border-border bg-surface px-2 py-0.5 text-fg hover:bg-surface-hover">{`{{${v.key}}}`}</button>
+                  className="min-h-[28px] text-xs font-mono rounded-md border border-border bg-surface px-2 py-0.5 text-fg hover:bg-surface-hover">{`{{${v.key}}}`}</button>
               ))}
             </div>
           </div>
@@ -457,7 +455,7 @@ function NewCampaignModal({
                   placeholder={`Variação ${i + 1}`}
                   rows={2}
                   maxLength={1000}
-                  className="flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                  className="flex-1 min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30"
                 />
                 {msg.includes('{{') && (
                   <p className="basis-full text-xs text-fg-muted -mt-1 pl-1">
@@ -470,8 +468,9 @@ function NewCampaignModal({
                   <button
                     type="button"
                     onClick={() => removeMessage(i)}
-                    className="p-2 text-fg-muted hover:text-tone-red-solid transition-colors shrink-0"
+                    className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-fg-muted hover:text-tone-red-fg hover:bg-tone-red-bg transition-colors shrink-0"
                     title="Remover variação"
+                    aria-label={`Remover variação ${i + 1}`}
                   >
                     <X size={16} />
                   </button>
@@ -483,15 +482,15 @@ function NewCampaignModal({
             <button
               type="button"
               onClick={addMessage}
-              className="self-start inline-flex items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300"
+              className="self-start inline-flex items-center gap-1 min-h-[32px] text-xs italic font-semibold text-primary-soft-fg hover:underline"
             >
               <Plus size={14} /> Adicionar variação
             </button>
           )}
         </div>
 
-        <label className="flex flex-col gap-1 text-sm font-medium text-fg">Público
-          <select value={publico} disabled={targetLocked || selectionLocked} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="text-sm rounded-xl border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-orange-400">
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-fg">Público
+          <select value={publico} disabled={targetLocked || selectionLocked} onChange={(e) => setPublico(e.target.value as 'todos' | 'sem_site')} className="min-h-[44px] text-sm font-normal rounded-lg border border-border bg-surface text-fg px-3 py-2.5 outline-none focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30 disabled:opacity-60">
             <option value="todos">Todos os leads com esse status de contato</option>
             <option value="sem_site">Só quem não tem site (decisão confirmada)</option>
           </select>
@@ -554,54 +553,48 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
   return (
     <Modal open={!!campaignId} onClose={onClose} title={detail?.name ?? 'Campanha'} size="lg" footer={<Button variant="secondary" onClick={onClose}>Fechar</Button>}>
       {!detail ? (
-        <div className="flex justify-center py-10"><Spinner size="lg" /></div>
+        <div className="flex justify-center py-10"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', CAMPAIGN_STATUS_COLOR[detail.status])}>
+            <span className={cn('text-xs italic font-semibold px-2.5 py-0.5 rounded-full', CAMPAIGN_STATUS_COLOR[detail.status])}>
               {CAMPAIGN_STATUS_LABEL[detail.status]}
             </span>
-            {isArea(detail.area) && <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full', AREA_PILL[detail.area])}>{AREA_LABEL[detail.area]}</span>}
+            {isArea(detail.area) && <span className={cn('text-xs italic font-semibold px-2.5 py-0.5 rounded-full', AREA_PILL[detail.area])}>{AREA_LABEL[detail.area]}</span>}
             <span className="text-xs text-fg-muted">
               {detail.responsavel ? `Responsável: ${detail.responsavel.name} · ` : ''}Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg bg-surface-hover py-2">
-              <p className="text-lg font-bold text-fg">{detail.counts.SENT}</p>
-              <p className="text-[11px] text-fg-muted">Enviadas</p>
-            </div>
-            <div className="rounded-lg bg-surface-hover py-2">
-              <p className="text-lg font-bold text-fg">{detail.counts.PENDING}</p>
-              <p className="text-[11px] text-fg-muted">Pendentes</p>
-            </div>
-            <div className="rounded-lg bg-surface-hover py-2">
-              <p className="text-lg font-bold text-fg">{detail.counts.FAILED}</p>
-              <p className="text-[11px] text-fg-muted">Falharam</p>
-            </div>
+          <div className="grid grid-cols-3 gap-px bg-border border border-border rounded-xl overflow-hidden">
+            {([['Enviadas', detail.counts.SENT, 'text-tone-green-fg'], ['Pendentes', detail.counts.PENDING, 'text-fg'], ['Falharam', detail.counts.FAILED, 'text-tone-red-fg']] as const).map(([label, n, tone]) => (
+              <div key={label} className="bg-surface px-4 py-3 flex flex-col gap-1">
+                <span className="text-[12.5px] text-fg-muted">{label}</span>
+                <span className={cn('text-2xl italic font-extrabold tabular-nums', tone)}>{n}</span>
+              </div>
+            ))}
           </div>
 
-          <div className="max-h-96 overflow-y-auto border border-border rounded-lg">
+          <div className="max-h-96 overflow-auto border border-border rounded-xl">
             <table className="w-full">
-              <thead className="sticky top-0 bg-surface-hover">
+              <thead className="sticky top-0 bg-background">
                 <tr>
                   {['Nome', 'WhatsApp', 'Status', 'Mensagem'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 text-[11px] font-semibold text-fg-muted uppercase tracking-wide">{h}</th>
+                    <th key={h} className="text-left px-3 py-2.5 text-[11px] uppercase tracking-wider italic font-semibold text-fg-muted border-b border-border">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {detail.recipients.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="px-3 py-2 text-xs text-fg">{r.name}</td>
-                    <td className="px-3 py-2 text-xs text-fg-muted">{r.phone}</td>
-                    <td className="px-3 py-2">
-                      <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full', RECIPIENT_STATUS_COLOR[r.status])} title={r.error ?? undefined}>
+                  <tr key={r.id} className="border-t border-border hover:bg-surface-hover">
+                    <td className="px-3 py-2.5 text-[13px] font-semibold text-fg">{r.name}</td>
+                    <td className="px-3 py-2.5 text-xs text-fg-muted tabular-nums whitespace-nowrap">{r.phone}</td>
+                    <td className="px-3 py-2.5">
+                      <span className={cn('text-[11px] italic font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap', RECIPIENT_STATUS_COLOR[r.status])} title={r.error ?? undefined}>
                         {RECIPIENT_STATUS_LABEL[r.status]}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-xs text-fg-muted max-w-[240px] truncate" title={r.messageUsed ?? ''}>{r.messageUsed ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-xs text-fg-muted max-w-[240px] truncate" title={r.messageUsed ?? ''}>{r.messageUsed ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -716,96 +709,108 @@ export default function CampanhaPage() {
   return (
     <>
     <PageHeader
-      title="Campanha"
+      title="Campanhas"
       subtitle="Disparo em massa de WhatsApp pra prospects, com variação de mensagem e delay entre envios"
       action={<Button onClick={() => { setDuplicateFrom(null); setEditing(null); setPrefill(null); setFormOpen(true) }}><Plus size={16} /> Nova campanha</Button>}
     />
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <WhatsAppConnectionCard />
 
         {loading ? (
-          <div className="flex justify-center py-16"><Spinner size="lg" /></div>
+          <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
         ) : campaigns.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted bg-surface rounded-xl border border-border">
+          <div className="flex flex-col items-center justify-center py-16 gap-3 text-fg-muted bg-surface rounded-xl border border-border shadow-card dark:shadow-none">
             <Megaphone size={40} className="opacity-30" />
             <p className="text-sm">Nenhuma campanha criada ainda</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section aria-label="Campanhas" className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
             {campaigns.map((c) => {
               const progress = c.counts.total > 0 ? Math.round(((c.counts.SENT + c.counts.FAILED + (c.counts.SKIPPED ?? 0)) / c.counts.total) * 100) : 0
+              const pct = (n: number) => (c.counts.total > 0 ? (n / c.counts.total) * 100 : 0)
+              const iconBtn = 'w-9 h-9 inline-flex items-center justify-center rounded-lg text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors'
               return (
-                <div key={c.id} className="bg-surface rounded-xl border border-border p-4 flex flex-col gap-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-semibold text-fg truncate flex items-center gap-2">
-                        {c.name}
-                        {isArea(c.area) && <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0', AREA_PILL[c.area])}>{AREA_LABEL[c.area]}</span>}
-                      </p>
-                      <p className="text-xs text-fg-muted">
-                        {c.responsavel ? `Responsável: ${c.responsavel.name} · ` : <span className="text-tone-red-fg">Sem responsável · </span>}Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
-                      </p>
+                <article key={c.id} className="bg-surface rounded-xl border border-border shadow-card dark:shadow-none px-5 py-[18px] flex flex-col gap-3.5 min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                      <h2 className="text-base font-bold text-fg truncate" title={c.name}>{c.name}</h2>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-fg-muted">
+                        {isArea(c.area) && <span className={cn('text-[11px] italic font-semibold px-2 py-0.5 rounded-full shrink-0', AREA_PILL[c.area])}>{AREA_LABEL[c.area]}</span>}
+                        <span>
+                          {c.responsavel ? `Responsável: ${c.responsavel.name} · ` : <span className="text-tone-red-fg font-semibold">Sem responsável · </span>}Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
+                        </span>
+                      </div>
                     </div>
-                    <span className={cn('text-xs font-semibold px-2.5 py-1 rounded-full shrink-0', CAMPAIGN_STATUS_COLOR[c.status])}>
-                      {CAMPAIGN_STATUS_LABEL[c.status]}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs text-fg-muted">
-                    <span className="inline-flex items-center gap-1"><Users size={12} /> {c.counts.total} destinatários</span>
-                    <span className="inline-flex items-center gap-1"><Send size={12} /> {c.counts.SENT} enviadas</span>
-                    {c.counts.FAILED > 0 && <span className="inline-flex items-center gap-1 text-tone-red-solid"><XCircle size={12} /> {c.counts.FAILED} falharam</span>}
-                    {c.status === 'RUNNING' && <span className="inline-flex items-center gap-1"><Clock size={12} /> em andamento</span>}
-                  </div>
-
-                  <div className="h-1.5 rounded-full bg-surface-hover overflow-hidden">
-                    <div className="h-full bg-orange-500 transition-all" style={{ width: `${progress}%` }} />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 mt-1">
-                    <button onClick={() => setDetailId(c.id)} className="text-xs font-semibold text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300">
-                      Ver detalhes
-                    </button>
-                    <div className="flex items-center gap-1.5">
-                      {(c.status === 'DRAFT' || c.status === 'PAUSED') && (
-                        <Button size="sm" onClick={() => handleStart(c)} loading={actingId === c.id}>
-                          <Play size={13} /> Iniciar
-                        </Button>
-                      )}
-                      {c.status === 'RUNNING' && (
-                        <Button size="sm" variant="secondary" onClick={() => handlePause(c)} loading={actingId === c.id}>
-                          <Pause size={13} /> Pausar
-                        </Button>
-                      )}
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className={cn('inline-flex items-center gap-1.5 text-xs italic font-semibold px-2.5 py-1 rounded-full mr-1', CAMPAIGN_STATUS_COLOR[c.status])}>
+                        {c.status === 'RUNNING' && <Clock size={12} aria-hidden="true" />}
+                        {CAMPAIGN_STATUS_LABEL[c.status]}
+                      </span>
                       <button
                         onClick={() => { setDuplicateFrom(c); setEditing(null); setFormOpen(true) }}
-                        className="p-1.5 rounded-lg text-fg-muted hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                        className={iconBtn}
                         title="Duplicar campanha"
                         aria-label={`Duplicar campanha ${c.name}`}
                       >
-                        <Copy size={14} />
+                        <Copy size={16} />
                       </button>
                       {(c.status === 'DRAFT' || c.status === 'PAUSED') && (
                         <button
                           onClick={() => { setEditing(c); setDuplicateFrom(null); setPrefill(null); setFormOpen(true) }}
-                          className="p-1.5 rounded-lg text-fg-muted hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors"
+                          className={iconBtn}
                           title="Editar campanha"
                           aria-label={`Editar campanha ${c.name}`}
                         >
-                          <Pencil size={14} />
+                          <Pencil size={16} />
                         </button>
                       )}
                       {c.status !== 'RUNNING' && (
-                        <button onClick={() => setDeleting(c)} className="p-1.5 rounded-lg text-fg-muted hover:text-tone-red-solid hover:bg-tone-red-bg transition-colors" title="Excluir campanha">
-                          <Trash2 size={14} />
+                        <button onClick={() => setDeleting(c)} className="w-9 h-9 inline-flex items-center justify-center rounded-lg text-fg-muted hover:text-tone-red-fg hover:bg-tone-red-bg transition-colors" title="Excluir campanha" aria-label={`Excluir campanha ${c.name}`}>
+                          <Trash2 size={16} />
                         </button>
                       )}
                     </div>
                   </div>
-                </div>
+
+                  <div
+                    role="progressbar"
+                    aria-label={`Progresso de ${c.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress}
+                    className="flex gap-0.5 h-2 rounded-full bg-surface-hover overflow-hidden"
+                  >
+                    {c.counts.SENT > 0 && <span className="h-full bg-tone-green-solid transition-all" style={{ width: `${pct(c.counts.SENT)}%` }} />}
+                    {c.counts.FAILED > 0 && <span className="h-full bg-tone-red-solid transition-all" style={{ width: `${pct(c.counts.FAILED)}%` }} />}
+                    {(c.counts.SKIPPED ?? 0) > 0 && <span className="h-full bg-tone-gray-solid/50 transition-all" style={{ width: `${pct(c.counts.SKIPPED ?? 0)}%` }} />}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+                    <span className="inline-flex items-center gap-1.5"><Send size={13} className="text-fg-muted" aria-hidden="true" /><strong className="italic font-bold text-fg tabular-nums">{c.counts.SENT}</strong> <span className="text-fg-muted">enviadas</span></span>
+                    <span><strong className="italic font-bold text-fg tabular-nums">{c.counts.PENDING}</strong> <span className="text-fg-muted">pendentes</span></span>
+                    <span><strong className={cn('italic font-bold tabular-nums', c.counts.FAILED > 0 ? 'text-tone-red-fg' : 'text-fg')}>{c.counts.FAILED}</strong> <span className="text-fg-muted">falharam</span></span>
+                    <span className="ml-auto inline-flex items-center gap-1.5 text-fg-muted"><Users size={13} aria-hidden="true" />{c.counts.total} destinatários</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-border">
+                    <Button size="sm" variant="secondary" onClick={() => setDetailId(c.id)}>
+                      Ver detalhes
+                    </Button>
+                    {(c.status === 'DRAFT' || c.status === 'PAUSED') && (
+                      <Button size="sm" onClick={() => handleStart(c)} loading={actingId === c.id}>
+                        <Play size={13} /> Iniciar
+                      </Button>
+                    )}
+                    {c.status === 'RUNNING' && (
+                      <Button size="sm" variant="secondary" onClick={() => handlePause(c)} loading={actingId === c.id}>
+                        <Pause size={13} /> Pausar
+                      </Button>
+                    )}
+                  </div>
+                </article>
               )
             })}
-          </div>
+          </section>
         )}
       </div>
 

@@ -147,7 +147,8 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
         </>
       }
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <h3 className="sm:col-span-2 text-base font-bold text-fg">Dados do lead</h3>
         <div className="sm:col-span-2">
           <Input label="Empresa / Lead *" autoFocus error={errors.name?.message} {...register('name')} />
         </div>
@@ -165,6 +166,7 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
         />
         <Input label="Segmento" placeholder="Ex.: arenas esportivas" error={errors.segment?.message} {...register('segment')} />
 
+        <h3 className="sm:col-span-2 mt-2 pt-4 border-t border-border text-base font-bold text-fg">Condições do negócio</h3>
         <Input
           label="Valor mensal (R$)"
           type="number"
@@ -188,10 +190,10 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
           {...register('termMonths')}
         />
         <Input label="Previsão de fechamento" type="date" {...register('expectedCloseAt')} />
-        <div className="sm:col-span-2 -mt-1 rounded-lg bg-surface-hover px-3 py-2 text-sm">
+        <div className="sm:col-span-2 rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm">
           {total > 0 ? (
             <span className="text-fg">
-              Total do contrato: <strong>{formatCurrency(total)}</strong>
+              Total do contrato: <strong className="italic font-extrabold">{formatCurrency(total)}</strong>
               <span className="text-fg-muted"> (valor mensal × meses + implantação)</span>
             </span>
           ) : legacyValue > 0 ? (
@@ -203,6 +205,9 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
           )}
         </div>
 
+        {(!editing || canAssign) && (
+          <h3 className="sm:col-span-2 mt-2 pt-4 border-t border-border text-base font-bold text-fg">Funil</h3>
+        )}
         {!editing && (
           <Select
             label="Etapa inicial"
@@ -218,7 +223,7 @@ export function LeadFormModal({ open, onClose, lead, stages, users, canAssign, d
           />
         )}
 
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 mt-2 pt-4 border-t border-border">
           <Textarea label="Observações" rows={3} {...register('notes')} />
         </div>
       </form>
