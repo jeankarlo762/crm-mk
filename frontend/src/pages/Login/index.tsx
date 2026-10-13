@@ -7,6 +7,7 @@ import toast from 'react-hot-toast'
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { Spinner } from '../../components/ui/Spinner'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { errMsg } from '../../utils/apiError'
 
 const schema = z.object({
@@ -39,96 +40,101 @@ export default function LoginPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-6">
-      {/* Glow de fundo */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-orange-500/5 rounded-full blur-3xl" />
-      </div>
+  const field = (hasError: boolean) =>
+    `w-full min-h-[48px] pl-10 pr-4 rounded-lg border text-base sm:text-sm bg-surface text-fg placeholder:text-fg-muted/70 transition-all outline-none ${
+      hasError
+        ? 'border-red-500/70 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
+        : 'border-border focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30'
+    }`
 
-      <div className="relative w-full max-w-sm">
-        {/* Logo */}
-        <div className="flex flex-col items-center gap-3 mb-10">
-          <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center shadow-lg shadow-red-900/40 p-3">
+  return (
+    <div className="min-h-screen flex flex-wrap bg-background text-fg">
+      {/* Painel da marca */}
+      <section className="relative overflow-hidden flex-[1_1_420px] min-h-[300px] flex flex-col justify-between gap-10 bg-gray-900 text-white p-7 sm:p-12 lg:p-16">
+        <img src="/logo.svg" alt="" aria-hidden="true" className="pointer-events-none select-none absolute -right-24 -bottom-10 w-[640px] max-w-none opacity-[0.06] brightness-0 invert" draggable={false} />
+        <div className="relative flex items-center gap-3.5">
+          <div className="w-[52px] h-[52px] bg-white rounded-xl flex items-center justify-center p-2">
             <img src="/logo.png" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
           </div>
-          <div className="text-center">
-            <h1 className="text-white font-bold text-xl tracking-tight">CRM Grupo MK</h1>
-            <p className="text-gray-500 text-xs mt-0.5">Gestão interna · Grupo MK</p>
+          <span className="italic font-extrabold text-lg">CRM Grupo MK</span>
+        </div>
+        <div className="relative flex flex-col gap-5 max-w-lg">
+          <h1 className="text-[34px] sm:text-5xl leading-[1.05] font-extrabold">Comercial, suporte e financeiro em um só lugar.</h1>
+          <p className="text-[15px] leading-relaxed text-gray-300">Gestão interna das áreas do Grupo MK.</p>
+          <div className="flex flex-wrap gap-2">
+            {['MK Arena', 'MK Core', 'MK Growth'].map((area) => (
+              <span key={area} className="px-3 py-1.5 rounded-full border border-white/20 italic font-semibold text-[12.5px]">{area}</span>
+            ))}
           </div>
         </div>
+        <span className="relative text-xs text-gray-400">Acesso restrito à equipe</span>
+      </section>
 
-        {/* Card */}
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 shadow-2xl">
-          <div className="mb-7">
-            <h2 className="text-lg font-semibold text-white">Acesso restrito</h2>
-            <p className="text-gray-500 text-sm mt-1">Entre com a sua conta da equipe</p>
+      {/* Formulário */}
+      <section className="flex-[1_1_420px] flex items-center justify-center p-6 sm:p-12 lg:p-16">
+        <div className="w-full max-w-[400px] flex flex-col gap-6">
+          <div className="flex justify-end"><ThemeToggle /></div>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-[28px] font-extrabold tracking-tight">Entrar</h2>
+            <p className="text-sm text-fg-muted">Entre com a sua conta da equipe</p>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-gray-400">Email</label>
+              <label htmlFor="email" className="text-[13px] font-semibold">E-mail</label>
               <div className="relative">
-                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-600" />
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
                 <input
                   id="email"
                   type="email"
                   placeholder="voce@grupomk.com.br"
                   autoComplete="username"
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm bg-gray-800 text-white placeholder-gray-600 transition-all outline-none
-                    ${errors.email
-                      ? 'border-red-500/60 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-gray-700 focus:border-orange-500/60 focus:ring-2 focus:ring-orange-500/20'
-                    }`}
+                  className={field(!!errors.email)}
                   {...register('email')}
                 />
               </div>
-              {errors.email && <p className="text-xs text-red-400">{errors.email.message}</p>}
+              {errors.email && <p className="text-xs text-tone-red-solid">{errors.email.message}</p>}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-gray-400">Senha</label>
+              <label htmlFor="password" className="text-[13px] font-semibold">Senha</label>
               <div className="relative">
-                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-600" />
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"
                   autoComplete="current-password"
-                  className={`w-full pl-10 pr-10 py-2.5 rounded-xl border text-sm bg-gray-800 text-white placeholder-gray-600 transition-all outline-none
-                    ${errors.password
-                      ? 'border-red-500/60 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
-                      : 'border-gray-700 focus:border-orange-500/60 focus:ring-2 focus:ring-orange-500/20'
-                    }`}
+                  className={`${field(!!errors.password)} pr-12`}
                   {...register('password')}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-400 transition-colors"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-md flex items-center justify-center text-fg-muted hover:text-fg transition-colors"
                   tabIndex={-1}
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
-              {errors.password && <p className="text-xs text-red-400">{errors.password.message}</p>}
+              {errors.password && <p className="text-xs text-tone-red-solid">{errors.password.message}</p>}
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 w-full flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-xl transition-colors text-sm"
+              className="mt-1 w-full min-h-[48px] flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 active:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white italic font-bold rounded-lg transition-colors text-[15px]"
             >
               {loading ? <Spinner size="sm" /> : 'Entrar'}
             </button>
           </form>
-        </div>
 
-        <p className="mt-5 text-center text-xs text-gray-600">
-          Esqueceu a senha? Peça a um administrador para redefinir.
-        </p>
-      </div>
+          <p className="text-center text-[12.5px] text-fg-muted">
+            Esqueceu a senha? Peça a um administrador para redefinir.
+          </p>
+        </div>
+      </section>
     </div>
   )
 }

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 import {
   DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { Plus, Search, CheckSquare, Clock } from 'lucide-react'
+import { Plus, Search, CheckSquare, Clock, List } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
@@ -20,36 +21,47 @@ import { daysSince, formatCompactCurrency, initials } from '../../utils/format'
 import { DealBrief } from '../../components/DealBrief'
 import type { Lead, Stage } from '../../types'
 
+const STALE_DAYS = 7
+
 function LeadCardView({ lead, dragging }: { lead: Lead; dragging?: boolean }) {
   const days = daysSince(lead.stageChangedAt)
+  // Lead aberto há mais de uma semana na mesma etapa ganha destaque vermelho.
+  const stale = lead.stage.kind === 'OPEN' && days > STALE_DAYS
   return (
     <div
       className={cn(
-        'rounded-lg border border-border bg-surface p-3 shadow-sm text-left transition-shadow',
+        'rounded-[10px] border border-border bg-surface p-3.5 shadow-card dark:shadow-none text-left transition-shadow flex flex-col gap-2.5',
         dragging ? 'shadow-lg rotate-1' : 'hover:shadow-md',
       )}
     >
-      <p className="text-sm font-semibold text-fg truncate">{lead.name}</p>
-      {lead.contactName && <p className="text-xs text-fg-muted truncate">{lead.contactName}</p>}
-      <DealBrief lead={lead} className="mt-2" />
-      <div className="flex items-center justify-between gap-2 mt-2">
-        <div className="flex items-center gap-2 text-xs text-fg-muted min-w-0">
-          <span className="inline-flex items-center gap-1" title="Tempo na etapa"><Clock size={12} />{days}d</span>
-          {lead.openTasks > 0 && (
-            <span className="inline-flex items-center gap-1 text-tone-amber-fg bg-tone-amber-bg rounded-full px-1.5 py-0.5" title="Tarefas abertas">
-              <CheckSquare size={11} />{lead.openTasks}
-            </span>
-          )}
-          {lead.source && <span className="truncate">{lead.source}</span>}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-fg leading-snug">{lead.name}</p>
+          {lead.contactName && <p className="text-xs text-fg-muted truncate mt-0.5">{lead.contactName}</p>}
         </div>
         {lead.owner && (
           <span
             title={lead.owner.name}
-            className="w-6 h-6 rounded-full bg-primary-soft text-primary-soft-fg text-[10px] font-bold flex items-center justify-center shrink-0"
+            className="w-7 h-7 rounded-full bg-primary-soft text-primary-soft-fg text-[10px] italic font-bold flex items-center justify-center shrink-0"
           >
             {initials(lead.owner.name)}
           </span>
         )}
+      </div>
+      <DealBrief lead={lead} className="rounded-lg bg-surface-hover px-3 py-2" />
+      <div className="flex items-center gap-2 flex-wrap text-xs text-fg-muted min-w-0">
+          <span
+            className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold', stale ? 'bg-tone-red-bg text-tone-red-fg' : 'bg-tone-gray-bg text-tone-gray-fg')}
+            title="Tempo na etapa"
+          >
+            <Clock size={12} />{stale ? `parado há ${days}d` : `${days}d na etapa`}
+          </span>
+          {lead.openTasks > 0 && (
+            <span className="inline-flex items-center gap-1 text-tone-amber-fg bg-tone-amber-bg rounded-full px-2 py-0.5 font-semibold" title="Tarefas abertas">
+              <CheckSquare size={11} />{lead.openTasks}
+            </span>
+          )}
+          {lead.source && <span className="truncate">{lead.source}</span>}
       </div>
     </div>
   )
@@ -79,8 +91,8 @@ function Column({ stage, leads, onOpen, onAdd }: { stage: Stage; leads: Lead[]; 
       <div className="flex items-center justify-between gap-2 mb-2 px-1">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
-          <h3 className="text-sm font-semibold text-fg truncate">{stage.name}</h3>
-          <span className="text-xs text-fg-muted bg-surface-hover rounded-full px-2 py-0.5">{leads.length}</span>
+          <h3 className="text-[13.5px] font-bold text-fg truncate">{stage.name}</h3>
+          <span className="text-[11.5px] font-semibold text-fg-muted bg-surface border border-border rounded-full px-2 py-0.5">{leads.length}</span>
         </div>
         {onAdd && (
           <button onClick={onAdd} aria-label={`Novo lead em ${stage.name}`} className="p-1 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
@@ -88,7 +100,7 @@ function Column({ stage, leads, onOpen, onAdd }: { stage: Stage; leads: Lead[]; 
           </button>
         )}
       </div>
-      <p className="text-xs text-fg-muted px-1 mb-2">{formatCompactCurrency(total)}</p>
+      <p className="text-base italic font-bold text-fg px-1 mb-2">{formatCompactCurrency(total)}</p>
       <div
         ref={setNodeRef}
         className={cn(
@@ -147,6 +159,16 @@ export default function PipelinePage() {
     })
   }, [leads, search, ownerFilter])
 
+  // Resumo do topo: só leads em etapas "em andamento".
+  const summary = useMemo(() => {
+    const open = visible.filter((l) => l.stage.kind === 'OPEN')
+    return {
+      count: open.length,
+      value: open.reduce((sum, l) => sum + l.value, 0),
+      stale: open.filter((l) => daysSince(l.stageChangedAt) > STALE_DAYS).length,
+    }
+  }, [visible])
+
   const byStage = useMemo(() => {
     const map = new Map<string, Lead[]>()
     for (const s of stages) map.set(s.id, [])
@@ -202,11 +224,27 @@ export default function PipelinePage() {
     <>
       <PageHeader
         title="Funil de vendas"
-        subtitle="Arraste os cards entre as etapas para atualizar o andamento"
+        subtitle={
+          loading ? 'Arraste os cards entre as etapas para atualizar o andamento' : (
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
+              <span><strong className="font-semibold text-fg">{summary.count}</strong> em aberto</span>
+              <span><strong className="font-semibold text-fg">{formatCompactCurrency(summary.value)}</strong> no funil</span>
+              <span className={summary.stale ? 'text-tone-red-fg' : undefined}><strong className="font-semibold">{summary.stale}</strong> parado(s) há mais de {STALE_DAYS} dias</span>
+            </span>
+          )
+        }
         action={
-          <Button onClick={() => { setFormStageId(null); setFormOpen(true) }}>
-            <Plus size={16} /> Novo lead
-          </Button>
+          <>
+            <Link
+              to="/leads"
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg border border-border bg-surface text-fg text-sm italic font-semibold hover:bg-surface-hover transition-colors"
+            >
+              <List size={16} /> Ver em lista
+            </Link>
+            <Button onClick={() => { setFormStageId(null); setFormOpen(true) }}>
+              <Plus size={16} /> Novo lead
+            </Button>
+          </>
         }
       />
 
@@ -217,7 +255,8 @@ export default function PipelinePage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nome, contato, e-mail ou telefone"
-            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+            aria-label="Buscar no funil"
+            className="w-full min-h-[44px] rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30"
           />
         </div>
         {canAssign && (
@@ -233,7 +272,7 @@ export default function PipelinePage() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20"><Spinner size="lg" className="text-orange-500" /></div>
+        <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
           <div className="overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">

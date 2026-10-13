@@ -1,32 +1,41 @@
-import { ReactNode, useState, useRef, useLayoutEffect } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X, ChevronDown, UserCircle } from 'lucide-react'
+import { ReactNode, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, X, ChevronDown } from 'lucide-react'
 import { cn } from '../../utils/cn'
 import { useAuth } from '../../hooks/useAuth'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { navGroups } from '../../config/modules'
+import { ROLE_LABELS } from '../../types'
 import { CustomerOverviewModal } from '../customer/CustomerOverviewModal'
 
-/** Marca do Grupo MK (public/logo.svg) sobre um quadro branco, para ler bem na barra escura. */
+/** Marca do Grupo MK (public/logo.png) sobre um quadro branco, para ler bem na barra escura. */
 function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
   return (
-    <div className={cn('bg-white rounded-lg flex items-center justify-center shrink-0', size === 'md' ? 'w-8 h-8 p-1' : 'w-6 h-6 p-0.5 rounded-md')}>
+    <div className={cn('bg-white flex items-center justify-center shrink-0', size === 'md' ? 'w-9 h-9 p-1.5 rounded-[9px]' : 'w-7 h-7 p-1 rounded-md')}>
       <img src="/logo.png" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
     </div>
   )
 }
 
+/** Item de menu que corresponde à rota atual (o de caminho mais longo que casa). */
+function matchNav(pathname: string) {
+  let best: { group: string; label: string; to: string } | null = null
+  for (const group of navGroups) {
+    for (const item of group.items) {
+      const hit = item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)
+      if (hit && (!best || item.to.length > best.to.length)) best = { group: group.title, label: item.label, to: item.to }
+    }
+  }
+  return best
+}
+
 function SidebarContent({ onClose }: { onClose?: () => void }) {
   const { user, hasRole, logout } = useAuth()
   const navigate = useNavigate()
-  const navRef = useRef<HTMLElement>(null)
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-
-  // Preserva o scroll do menu entre navegações (a sidebar fica montada, mas o
-  // drawer mobile remonta a cada abertura).
-  useLayoutEffect(() => {
-    if (navRef.current) navRef.current.scrollTop = 0
-  }, [])
+  const { pathname } = useLocation()
+  const activeGroup = matchNav(pathname)?.group
+  // Só o grupo da tela atual começa aberto; o que o usuário abrir/fechar à mão fica guardado aqui.
+  const [openOverride, setOpenOverride] = useState<Record<string, boolean>>({})
 
   async function handleLogout() {
     await logout()
@@ -35,84 +44,93 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
 
   return (
     <>
-      <div className="flex items-center justify-between px-5 h-16 border-b border-gray-700 shrink-0">
+      <div className="flex items-center justify-between px-5 h-[72px] border-b border-white/10 shrink-0">
         <div className="flex items-center gap-3">
           <BrandMark />
-          <div className="flex flex-col">
-            <span className="font-bold text-sm tracking-tight leading-none">CRM Grupo MK</span>
-            <span className="text-[10px] text-orange-400 font-medium mt-0.5">Gestão interna</span>
+          <div className="flex flex-col gap-0.5">
+            <span className="italic font-extrabold text-[15px] tracking-tight leading-none">CRM Grupo MK</span>
+            <span className="italic text-[11px] font-medium text-gray-400">Gestão interna</span>
           </div>
         </div>
         {onClose && (
-          <button onClick={onClose} aria-label="Fechar menu" className="p-1 rounded-lg hover:bg-gray-700 transition-colors lg:hidden">
+          <button onClick={onClose} aria-label="Fechar menu" className="p-2 rounded-lg hover:bg-white/10 transition-colors lg:hidden">
             <X size={18} />
           </button>
         )}
       </div>
 
-      <nav ref={navRef} className="flex-1 py-4 overflow-y-auto">
-        {navGroups.map((group, i) => {
+      <nav aria-label="Menu principal" className="flex-1 px-3 py-4 overflow-y-auto">
+        {navGroups.map((group) => {
           const items = group.items.filter((item) => !item.roles || hasRole(...item.roles))
           if (items.length === 0) return null
+          const open = openOverride[group.title] ?? group.title === activeGroup
           return (
-            <div key={group.title} className={cn(i > 0 && 'mt-4 pt-4 border-t border-gray-700/60')}>
+            <div key={group.title} className="mb-1.5">
               <button
                 type="button"
-                onClick={() => setCollapsed((prev) => ({ ...prev, [group.title]: !prev[group.title] }))}
-                className="w-full flex items-center justify-between px-6 pb-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wide hover:text-gray-300 transition-colors"
+                aria-expanded={open}
+                onClick={() => setOpenOverride((prev) => ({ ...prev, [group.title]: !open }))}
+                className="w-full flex items-center justify-between px-3 py-2 text-[11px] italic font-semibold text-gray-400 uppercase tracking-[0.06em] hover:text-gray-200 transition-colors"
               >
                 {group.title}
-                <ChevronDown size={13} className={cn('transition-transform', collapsed[group.title] && '-rotate-90')} />
+                <ChevronDown size={14} className={cn('transition-transform', !open && '-rotate-90')} />
               </button>
-              <div
-                className={cn(
-                  'overflow-hidden transition-all duration-200 ease-in-out',
-                  collapsed[group.title] ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100',
-                )}
-              >
-                {items.map(({ to, icon: Icon, label, end }) => (
-                  <NavLink
-                    key={to}
-                    to={to}
-                    end={end}
-                    onClick={onClose}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-3 px-4 py-2.5 mx-2 rounded-lg text-sm font-medium transition-colors',
-                        isActive ? 'bg-orange-500 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white',
-                      )
-                    }
-                  >
-                    <Icon size={18} className="shrink-0" />
-                    <span>{label}</span>
-                  </NavLink>
-                ))}
-              </div>
+              {open && (
+                <div className="flex flex-col gap-0.5 pb-1">
+                  {items.map(({ to, icon: Icon, label, end }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      end={end}
+                      onClick={onClose}
+                      className={({ isActive }) =>
+                        cn(
+                          'relative flex items-center gap-3 min-h-[40px] px-3 rounded-lg text-[13.5px] italic transition-colors',
+                          isActive ? 'bg-white/[0.08] text-white font-semibold' : 'text-gray-300 font-medium hover:bg-white/[0.06] hover:text-white',
+                        )
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <span className={cn('absolute -left-3 top-2.5 w-[3px] h-5 rounded-r', isActive ? 'bg-[#DD4B4B]' : 'bg-transparent')} />
+                          <Icon size={18} strokeWidth={1.75} className={cn('shrink-0', isActive ? 'text-[#F08A8A]' : 'text-gray-400')} />
+                          <span>{label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
             </div>
           )
         })}
       </nav>
 
-      <div className="border-t border-gray-700 p-4 shrink-0">
+      <div className="border-t border-white/10 p-4 shrink-0 flex items-center gap-2">
         {user && (
-          <NavLink to="/minha-conta" onClick={onClose} className="mb-3 flex items-center gap-2 rounded-lg hover:bg-gray-800 -mx-1 px-1 py-1 transition-colors">
-            <UserCircle size={28} className="text-gray-500 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-white truncate">{user.name}</p>
-              <p className="text-xs text-gray-400 truncate">{user.email}</p>
-            </div>
+          <NavLink
+            to="/minha-conta"
+            onClick={onClose}
+            className={({ isActive }) => cn('flex-1 min-w-0 flex items-center gap-2.5 rounded-lg p-1 -m-1 transition-colors', isActive ? 'bg-white/[0.08]' : 'hover:bg-white/[0.06]')}
+          >
+            <span className="w-9 h-9 rounded-full bg-primary-500 text-white flex items-center justify-center italic font-bold text-[13px] shrink-0">
+              {user.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <span className="min-w-0 flex flex-col">
+              <span className="text-[13px] font-semibold text-white truncate">{user.name}</span>
+              <span className="text-[11.5px] text-gray-400 truncate">{ROLE_LABELS[user.role]}</span>
+            </span>
           </NavLink>
         )}
-        <div className="flex items-center gap-1">
-          <button
-            onClick={handleLogout}
-            className="flex flex-1 items-center gap-3 px-2 py-2 rounded-lg text-sm text-gray-300 hover:bg-gray-700 hover:text-white transition-colors"
-          >
-            <LogOut size={18} className="shrink-0" />
-            <span>Sair</span>
-          </button>
-          <ThemeToggle onDark />
-        </div>
+        <ThemeToggle onDark />
+        <button
+          onClick={handleLogout}
+          aria-label="Sair"
+          title="Sair"
+          className="p-2 rounded-lg text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+        >
+          <LogOut size={18} />
+        </button>
       </div>
     </>
   )
@@ -124,7 +142,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen flex bg-background text-fg">
       {/* Sidebar desktop */}
-      <aside className="hidden lg:flex w-60 bg-gray-900 text-white flex-col fixed h-full z-30">
+      <aside className="hidden lg:flex w-64 bg-gray-900 text-white flex-col fixed h-full z-30">
         <SidebarContent />
       </aside>
 
@@ -132,21 +150,21 @@ export function AppLayout() {
       {mobileOpen && <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />}
       <aside
         className={cn(
-          'fixed top-0 left-0 h-full w-64 bg-gray-900 text-white flex flex-col z-50 transition-transform duration-200 lg:hidden',
+          'fixed top-0 left-0 h-full w-72 max-w-[85vw] bg-gray-900 text-white flex flex-col z-50 transition-transform duration-200 lg:hidden',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
-        <SidebarContent onClose={() => setMobileOpen(false)} />
+        {mobileOpen && <SidebarContent onClose={() => setMobileOpen(false)} />}
       </aside>
 
-      <main className="flex-1 lg:ml-60 min-w-0">
+      <main className="flex-1 lg:ml-64 min-w-0">
         <div className="lg:hidden flex items-center gap-3 px-4 h-14 bg-gray-900 text-white sticky top-0 z-20">
-          <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="p-1.5 rounded-lg hover:bg-gray-700 transition-colors">
+          <button onClick={() => setMobileOpen(true)} aria-label="Abrir menu" className="p-2 rounded-lg hover:bg-white/10 transition-colors">
             <Menu size={20} />
           </button>
           <div className="flex items-center gap-2">
             <BrandMark size="sm" />
-            <span className="font-bold text-sm">CRM Grupo MK</span>
+            <span className="italic font-extrabold text-sm">CRM Grupo MK</span>
           </div>
           <div className="ml-auto"><ThemeToggle onDark /></div>
         </div>
@@ -162,12 +180,21 @@ export function AppLayout() {
   )
 }
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
+  const { pathname } = useLocation()
+  const crumb = matchNav(pathname)
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 lg:mb-8">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-fg">{title}</h1>
-        {subtitle && <p className="text-sm text-fg-muted mt-1">{subtitle}</p>}
+    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6 lg:mb-8">
+      <div className="min-w-0 flex flex-col gap-1.5">
+        {crumb && (
+          <span className="text-xs italic font-semibold text-fg-muted">
+            {crumb.group}
+            <span className="mx-1.5 opacity-60">/</span>
+            {crumb.label}
+          </span>
+        )}
+        <h1 className="text-2xl sm:text-[28px] leading-tight font-extrabold text-fg">{title}</h1>
+        {subtitle && <p className="text-sm text-fg-muted">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0 flex flex-wrap items-center gap-2">{action}</div>}
     </div>

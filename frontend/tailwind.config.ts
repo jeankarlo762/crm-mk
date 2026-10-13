@@ -5,6 +5,13 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      // Fonte da marca (Montserrat; títulos, botões e menus em itálico — ver index.css e componentes de ui/).
+      fontFamily: {
+        sans: ['Montserrat', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
+      boxShadow: {
+        card: '0 1px 2px rgb(17 24 39 / 0.04), 0 2px 6px rgb(17 24 39 / 0.05)',
+      },
       // Qualquer `border`/`divide` sem cor explícita usa o token (evita o gray-200 padrão do Tailwind, que fica branco no dark).
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },
       divideColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },

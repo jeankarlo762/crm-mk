@@ -12,8 +12,7 @@ import { DealBrief } from '../../components/DealBrief'
 import { useCommercialData } from '../../hooks/useCommercialData'
 import * as api from '../../api/commercial.api'
 import { errMsg } from '../../utils/apiError'
-import { cn } from '../../utils/cn'
-import { formatCurrency, formatPhone, timeAgo } from '../../utils/format'
+import { formatCurrency, formatPhone, initials, timeAgo } from '../../utils/format'
 import { LEAD_SOURCES, type Lead } from '../../types'
 
 export default function LeadsPage() {
@@ -84,7 +83,8 @@ export default function LeadsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar nome, contato, e-mail, telefone"
-            className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-400"
+            aria-label="Buscar leads"
+            className="w-full min-h-[44px] rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30"
           />
         </div>
         <Select
@@ -121,7 +121,7 @@ export default function LeadsPage() {
             header: 'Lead',
             cell: (l) => (
               <div className="min-w-[180px]">
-                <p className="font-medium text-fg">{l.name}</p>
+                <p className="font-semibold text-fg">{l.name}</p>
                 {(l.contactName || l.phone) && (
                   <p className="text-xs text-fg-muted">{[l.contactName, l.phone && formatPhone(l.phone)].filter(Boolean).join(' · ')}</p>
                 )}
@@ -132,21 +132,29 @@ export default function LeadsPage() {
             key: 'stage',
             header: 'Etapa',
             cell: (l) => (
-              <span
-                className={cn('inline-flex px-2 py-0.5 rounded-full text-xs font-medium text-white whitespace-nowrap')}
-                style={{ backgroundColor: l.stage.color }}
-              >
+              <span className="inline-flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-full border border-border text-xs font-medium text-fg whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: l.stage.color }} />
                 {l.stage.name}
               </span>
             ),
           },
           { key: 'value', header: 'Condições', cell: (l) => <DealBrief lead={l} className="whitespace-nowrap" /> },
-          { key: 'source', header: 'Origem', cell: (l) => l.source ?? '—' },
-          { key: 'owner', header: 'Responsável', cell: (l) => l.owner?.name ?? '—' },
+          { key: 'source', header: 'Origem', cell: (l) => <span className="text-fg-muted">{l.source ?? '—'}</span> },
+          {
+            key: 'owner',
+            header: 'Responsável',
+            cell: (l) =>
+              l.owner ? (
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span className="w-6 h-6 rounded-full bg-primary-soft text-primary-soft-fg text-[10px] italic font-bold flex items-center justify-center shrink-0">{initials(l.owner.name)}</span>
+                  {l.owner.name}
+                </span>
+              ) : '—',
+          },
           {
             key: 'tasks',
             header: 'Tarefas',
-            cell: (l) => (l.openTasks > 0 ? <span className="text-tone-amber-fg bg-tone-amber-bg rounded-full px-2 py-0.5 text-xs">{l.openTasks}</span> : '—'),
+            cell: (l) => (l.openTasks > 0 ? <span className="text-tone-amber-fg bg-tone-amber-bg rounded-full px-2 py-0.5 text-xs font-semibold">{l.openTasks}</span> : '—'),
           },
           { key: 'updated', header: 'Atualizado', cell: (l) => <span className="whitespace-nowrap text-fg-muted">{timeAgo(l.updatedAt)}</span> },
         ]}
