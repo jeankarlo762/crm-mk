@@ -1,4 +1,5 @@
 import Fastify, { FastifyInstance } from 'fastify'
+import { redactUrl } from './utils/log-redact'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -17,6 +18,10 @@ export function buildApp(): FastifyInstance {
     logger: {
       level: env.NODE_ENV === 'test' ? 'silent' : env.NODE_ENV === 'development' ? 'debug' : 'info',
       redact: { paths: ['req.headers.authorization', 'req.headers.cookie'], censor: '[redacted]' },
+      // A URL pode carregar segredo (token do briefing, webhook, code do OAuth): grava sem eles.
+      serializers: {
+        req: (req: { method?: string; url?: string; hostname?: string; ip?: string }) => ({ method: req.method, url: redactUrl(req.url), host: req.hostname, remoteAddress: req.ip }),
+      },
     },
     // trustProxy: 1 — confia só no primeiro proxy (borda do Railway) para obter o IP real
     // do cliente, sem aceitar X-Forwarded-For forjado (evita burlar o rate limit por IP).

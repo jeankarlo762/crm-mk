@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { safeHref } from '../../../utils/safeUrl'
 import { SiWhatsapp } from 'react-icons/si'
 import { StickyNote, Phone, MoreHorizontal, RefreshCw, MapPin, Trash2, ChevronDown, Check } from 'lucide-react'
 import { cn } from '../../../utils/cn'
@@ -58,7 +59,7 @@ function ContactCell({ lead }: { lead: Lead }) {
         </span>
       )}
       {others.map(({ key, label, href, Icon }) => (
-        <a key={key} href={href} target="_blank" rel="noreferrer" onClick={stop} title={label} aria-label={`${label} de ${lead.arenaName}`}
+        <a key={key} href={safeHref(href)} target="_blank" rel="noreferrer" onClick={stop} title={label} aria-label={`${label} de ${lead.arenaName}`}
           className={cn('shrink-0 opacity-60 group-hover:opacity-100 hover:!opacity-100 transition-opacity', LINK_COLOR[key] ?? 'text-fg-muted')}>
           <Icon size={15} />
         </a>
@@ -192,7 +193,7 @@ function RowActions({ lead, h }: { lead: Lead; h: Handlers }) {
           <div role="menu" className={`${menuClass} right-0`}>
             <button role="menuitem" className={menuItemClass} onClick={() => { setOpen(false); h.onReverificar(lead) }}><RefreshCw size={14} /> Reverificar presença</button>
             {lead.googleMapsUrl && (
-              <a role="menuitem" className={menuItemClass} href={lead.googleMapsUrl} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}><MapPin size={14} /> Abrir no Maps</a>
+              <a role="menuitem" className={menuItemClass} href={safeHref(lead.googleMapsUrl)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}><MapPin size={14} /> Abrir no Maps</a>
             )}
             <button role="menuitem" className={cn(menuItemClass, 'text-tone-red-fg')} onClick={() => { setOpen(false); h.onDelete(lead) }}><Trash2 size={14} /> Excluir</button>
           </div>

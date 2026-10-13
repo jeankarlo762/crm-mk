@@ -70,7 +70,7 @@ export default function FinanceiroPage() {
     <>
       <PageHeader
         title="Financeiro"
-        subtitle={data ? `${data.activeCustomers} de ${data.totalCustomers} cliente(s) ativos · MRR vem da mensalidade de cada cliente` : 'Receita recorrente e de implantação dos clientes'}
+        subtitle={data ? `${data.activeCustomers} de ${data.totalCustomers} cliente(s) ativos com contrato assinado · MRR vem da mensalidade de cada cliente` : 'Receita recorrente e de implantação dos clientes'}
       />
 
       <Card className="mb-5 !p-4">
@@ -90,7 +90,7 @@ export default function FinanceiroPage() {
           <div className="h-6 w-px bg-border hidden sm:block" />
           <Input label="De" type="date" value={range.startDate} onChange={(e) => { setRange((r) => ({ ...r, startDate: e.target.value })); setPeriod('custom') }} className="w-40" />
           <Input label="Até" type="date" value={range.endDate} onChange={(e) => { setRange((r) => ({ ...r, endDate: e.target.value })); setPeriod('custom') }} className="w-40" />
-          <p className="text-xs text-fg-muted basis-full sm:basis-auto">O período filtra implantação, novos clientes e cancelamentos. O MRR é sempre o atual.</p>
+          <p className="text-xs text-fg-muted basis-full sm:basis-auto">Só contam clientes com contrato assinado (lead ganho sem assinatura não entra). O período filtra implantação, novos clientes e cancelamentos; o MRR é sempre o atual.</p>
         </div>
       </Card>
 
@@ -131,7 +131,7 @@ export default function FinanceiroPage() {
             data={rows}
             keyExtractor={(c) => c.id}
             onRowClick={(c) => openCustomerOverview(c.id)}
-            emptyMessage="Nenhum cliente ainda. Eles entram aqui quando um lead é marcado como ganho."
+            emptyMessage="Nenhum cliente ainda. Eles entram aqui depois que o primeiro contrato é assinado."
             columns={[
               { key: 'name', header: 'Cliente', cell: (c) => <span className="font-medium text-fg hover:underline">{c.name}</span> },
               { key: 'status', header: 'Situação', cell: (c) => <Badge label={c.active ? 'Ativo' : 'Cancelado'} variant={c.active ? 'green' : 'red'} /> },
@@ -139,7 +139,7 @@ export default function FinanceiroPage() {
               { key: 'setup', header: 'Implantação', cell: (c) => <span className="whitespace-nowrap">{formatCurrency(c.setupFee)}</span> },
               { key: 'contracts', header: 'Contratos assinados', cell: (c) => c.signedContracts },
               { key: 'owner', header: 'Vendedor', cell: (c) => c.ownerName ?? '—' },
-              { key: 'since', header: 'Cliente desde', cell: (c) => <span className="whitespace-nowrap text-fg-muted">{new Date(c.createdAt).toLocaleDateString('pt-BR')}</span> },
+              { key: 'since', header: 'Cliente desde', cell: (c) => <span className="whitespace-nowrap text-fg-muted">{new Date(c.clientSince).toLocaleDateString('pt-BR')}</span> },
             ]}
           />
         </>

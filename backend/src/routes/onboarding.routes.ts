@@ -1,6 +1,9 @@
-import { FastifyInstance } from 'fastify'
+import { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireRole } from '../middlewares/auth'
+import { Prisma } from '@prisma/client'
+import { prisma } from '../config/database'
+import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
+import { httpError } from '../utils/errors'
 import { idParam } from '../utils/validation'
 import * as onboarding from '../services/onboarding.service'
 import * as briefing from '../services/briefing.service'
@@ -10,14 +13,25 @@ import { BRIEFING_TYPES, sendBriefingSchema, submitSchema, templateInputSchema, 
 const briefingTypeParam = z.object({ id: z.string().min(1).max(64), type: z.enum(BRIEFING_TYPES) })
 const editAnswersSchema = z.object({ answers: submitSchema })
 
+/**
+ * Vendedor só enxerga e mexe nos clientes dos PRÓPRIOS leads (README: perfil SELLER = "só os próprios ... clientes").
+ * Sem isso, qualquer vendedor lia o cadastro, os contratos e os links de briefing de todos os clientes.
+ */
+const scopeOf = (request: FastifyRequest): Prisma.CustomerWhereInput => (isRestricted(request) ? { lead: { ownerId: request.user.id } } : {})
+async function assertAccess(request: FastifyRequest, customerId: string) {
+  const c = await prisma.customer.findFirst({ where: { id: customerId, ...scopeOf(request) }, select: { id: true } })
+  if (!c) throw httpError(404, 'Cliente não encontrado')
+}
+
 /** Suporte > Clientes (Kanban de implantação) e Briefings. Prefixo /api/support. */
 export async function onboardingRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
 
   // ── Kanban de clientes ──
-  app.get('/onboarding', async (_req, reply) => reply.send(await onboarding.board()))
+  app.get('/onboarding', async (request, reply) => reply.send(await onboarding.board(scopeOf(request))))
 
-  app.patch('/onboarding/:id/stage', async (request, reply) => {
+  // Mover a etapa pode disparar o provisionamento no ArenaHub e adiantar o cliente: gestão.
+  app.patch('/onboarding/:id/stage', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (request, reply) => {
     const { id } = idParam.parse(request.params)
     const { stage } = stageChangeSchema.parse(request.body)
     return reply.send(await onboarding.moveStage(id, stage, request.user.id))
@@ -26,6 +40,7 @@ export async function onboardingRoutes(app: FastifyInstance) {
   app.patch('/onboarding/:id/delivery', async (request, reply) => {
     const { id } = idParam.parse(request.params)
     const input = scheduleDeliverySchema.parse(request.body)
+    await assertAccess(request, id)
     return reply.send(await onboarding.scheduleDelivery(id, input.scheduledDeliveryAt, input.deliveryMeetLink))
   })
 
@@ -42,12 +57,14 @@ export async function onboardingRoutes(app: FastifyInstance) {
   // ── Envio e acompanhamento dos briefings de um cliente ──
   app.get('/onboarding/:id/briefings', async (request, reply) => {
     const { id } = idParam.parse(request.params)
+    await assertAccess(request, id)
     return reply.send(await briefing.listForCustomer(id))
   })
 
   app.post('/onboarding/:id/briefings', async (request, reply) => {
     const { id } = idParam.parse(request.params)
     const { type, resend } = sendBriefingSchema.parse(request.body)
+    await assertAccess(request, id)
     if (resend) return reply.status(201).send(await onboarding.resendBriefing(id, type, request.user.id))
     return reply.status(201).send(await briefing.sendBriefing(id, type, request.user.id))
   })
@@ -56,6 +73,7 @@ export async function onboardingRoutes(app: FastifyInstance) {
   app.put('/onboarding/:id/briefings/:type/answers', { bodyLimit: 1024 * 1024 + 4096 }, async (request, reply) => {
     const { id, type } = briefingTypeParam.parse(request.params)
     const { answers } = editAnswersSchema.parse(request.body)
+    await assertAccess(request, id)
     const updated = await onboarding.editBriefing(id, type, answers, request.user.id)
     return reply.send({ id: updated.id, status: updated.status, submittedAt: updated.submittedAt })
   })
@@ -63,6 +81,7 @@ export async function onboardingRoutes(app: FastifyInstance) {
   // ── Visão geral do cliente (card clicado em qualquer módulo) ──
   app.get('/customers/:id/overview', async (request, reply) => {
     const { id } = idParam.parse(request.params)
+    await assertAccess(request, id)
     return reply.send(await onboarding.overview(id))
   })
 

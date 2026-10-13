@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { httpUrl } from '../utils/validation'
 
 /**
  * Validação dos blocos estruturados do briefing de CONFIGURACAO, espelhando as regras do ArenaHub
@@ -110,7 +111,7 @@ export const createCourtSchema = z.object({
   pricePerSlot: z.number().min(0, 'Preço deve ser maior ou igual a zero').default(0),
   slotMinutes: z.number().int().positive('Duração deve ser positiva').default(60),
   slotInterval: z.number().int().positive('Intervalo deve ser positivo').optional().nullable(),
-  imageUrl: z.string().url('Endereço da imagem inválido').optional().or(z.literal('')),
+  imageUrl: httpUrl().optional().or(z.literal('')),
 })
 
 export const dayHoursSchema = z.object({

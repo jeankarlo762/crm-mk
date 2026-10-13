@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
 import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, Search, ExternalLink, X, Calculator, Paperclip, FileCheck2 } from 'lucide-react'
@@ -343,7 +344,7 @@ export default function ContratosPage() {
                       <Button size="sm" variant="secondary" onClick={() => copyLink(c.signUrl as string)}><Copy size={14} /> Link</Button>
                     )}
                     {c.signedPdfUrl && (
-                      <a href={c.signedPdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-orange-600 hover:underline px-2"><ExternalLink size={14} /> Assinado</a>
+                      <a href={safeHref(c.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-orange-600 hover:underline px-2"><ExternalLink size={14} /> Assinado</a>
                     )}
                     {c.signedDocument && (
                       <Button size="sm" variant="secondary" onClick={() => signedDoc(c)} loading={busy} title={`${c.signedDocument.fileName} · guardado na ficha do cliente`}><FileCheck2 size={14} /> Baixar assinado</Button>

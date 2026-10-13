@@ -90,11 +90,10 @@ export default function CustomersPage() {
         email: form.email.trim() || null,
         phone: form.phone.trim() || null,
         document: form.document.trim() || null,
-        mrrValue: mrr,
-        setupFee,
+        // Valores e ligação com o ArenaHub são de gerente/admin (o servidor recusa o vendedor).
+        ...(canManage ? { mrrValue: mrr, setupFee, arenahubTenantId: form.arenahubTenantId.trim() || null } : {}),
         ...(canManage && form.active !== editing.active && { active: form.active }),
         notes: form.notes.trim() || null,
-        arenahubTenantId: form.arenahubTenantId.trim() || null,
       })
       toast.success('Cliente atualizado')
       setEditing(null)
@@ -205,9 +204,9 @@ export default function CustomersPage() {
           <Input label="E-mail" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
           <Input label="Telefone" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
           <Input label="CPF / CNPJ" value={form.document} onChange={(e) => set('document', e.target.value)} />
-          <Input label="ID no ArenaHub (tenant)" placeholder="liga os tickets de suporte" value={form.arenahubTenantId} onChange={(e) => set('arenahubTenantId', e.target.value)} />
-          <Input label="Mensalidade (R$)" type="number" step="0.01" min="0" value={form.mrrValue} onChange={(e) => set('mrrValue', e.target.value)} />
-          <Input label="Implantação (R$, cobrada uma vez)" type="number" step="0.01" min="0" value={form.setupFee} onChange={(e) => set('setupFee', e.target.value)} />
+          <Input label="ID no ArenaHub (tenant)" placeholder="liga os tickets de suporte" value={form.arenahubTenantId} onChange={(e) => set('arenahubTenantId', e.target.value)} disabled={!canManage} />
+          <Input label="Mensalidade (R$)" type="number" step="0.01" min="0" value={form.mrrValue} onChange={(e) => set('mrrValue', e.target.value)} disabled={!canManage} />
+          <Input label="Implantação (R$, cobrada uma vez)" type="number" step="0.01" min="0" value={form.setupFee} onChange={(e) => set('setupFee', e.target.value)} disabled={!canManage} />
           {canManage && (
             <div className="sm:col-span-2">
               <label className="flex items-center gap-2 text-sm text-fg cursor-pointer select-none">

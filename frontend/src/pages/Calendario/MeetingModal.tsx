@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { Copy, ExternalLink, RefreshCw, Video } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
@@ -203,7 +204,7 @@ export function MeetingModal({ open, meeting, defaultDate, defaultStart, users, 
               <p className="text-sm font-semibold text-fg flex items-center gap-2"><Video size={16} /> Mensagem para o cliente</p>
               <div className="flex flex-wrap gap-2">
                 {meeting.meetLink && (
-                  <a href={meeting.meetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-border text-fg hover:bg-surface-hover">
+                  <a href={safeHref(meeting.meetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-border text-fg hover:bg-surface-hover">
                     <ExternalLink size={14} /> Abrir o Meet
                   </a>
                 )}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
 import { Calendar, Copy, ExternalLink, Eye, FileText, KeyRound, RefreshCw, Search, Send, Users, Video } from 'lucide-react'
@@ -68,7 +69,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
 
   return (
     <div
-      draggable
+      draggable={canManage}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
         e.dataTransfer.setData('text/plain', card.id)
@@ -121,7 +122,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
             <p>Entrega não agendada</p>
           )}
           {card.deliveryMeetLink && (
-            <a href={card.deliveryMeetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-orange-600 hover:underline">
+            <a href={safeHref(card.deliveryMeetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-orange-600 hover:underline">
               <Video size={13} /> Link da reunião
             </a>
           )}
@@ -171,7 +172,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
                 <KeyRound size={14} /> Ver logins
               </Button>
             )}
-            <Button size="sm" onClick={() => a.onMove(card, 'ENTREGA')}>Validar e ir para entrega</Button>
+            {canManage && <Button size="sm" onClick={() => a.onMove(card, 'ENTREGA')}>Validar e ir para entrega</Button>}
           </>
         )}
         {card.stage === 'ENTREGA' && (
@@ -184,14 +185,14 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
         )}
       </div>
 
-      <Select
+      {canManage && <Select
         aria-label="Mover para"
         value=""
         onChange={(e) => e.target.value && a.onMove(card, e.target.value as OnboardingStage)}
         placeholder="Mover para..."
         options={ONBOARDING_STAGES.filter((s) => s !== card.stage).map((s) => ({ value: s, label: ONBOARDING_LABEL[s] }))}
         className="!py-1 text-xs"
-      />
+      />}
     </div>
   )
 }

@@ -339,7 +339,7 @@ const EXPORT_HEADERS = [
 
 // Neutraliza fórmulas (=, +, -, @) ao abrir no Excel — mesmo padrão do CSV de Bookings.
 function safeCell(value: string): string {
-  return /^[=+\-@]/.test(value) ? `'${value}` : value
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
 // Exporta os leads de uma aba (respeitando os filtros da tela) em CSV ou XLSX.

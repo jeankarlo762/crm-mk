@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react'
+import { safeHref } from '../../../utils/safeUrl'
 import { listUsers } from '../../../api/users.api'
 import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users, TriangleAlert } from 'lucide-react'
 import { listDecision, LIST_DECISION_LABEL, LIST_DECISION_PILL, LIST_DECISION_DOT } from './classification'
@@ -365,7 +366,7 @@ export function SiteExtras({ lead, className }: { lead: Lead; className?: string
       )}
       {found && (
         <>
-          <a href={found} target="_blank" rel="noreferrer" onClick={stop} title={found}
+          <a href={safeHref(found)} target="_blank" rel="noreferrer" onClick={stop} title={found}
             className="inline-flex items-center gap-1 min-w-0 text-fg-muted hover:text-fg hover:underline">
             <Globe size={11} className="shrink-0" />
             <span className="truncate">{hostLabel(found)}</span>

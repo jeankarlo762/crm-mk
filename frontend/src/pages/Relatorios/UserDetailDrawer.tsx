@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { safeHref } from '../../utils/safeUrl'
 import { X, Mail, Phone, CalendarClock } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Spinner } from '../../components/ui/Spinner'
@@ -245,7 +246,7 @@ function TabBody({ tab, data, onTab }: { tab: TabKey; data: UserDetail; onTab: (
       { key: 'client', header: 'Cliente', cell: (m) => <div>{m.clientName}{m.clientPhone && <p className="text-xs text-fg-muted">{formatPhone(m.clientPhone)}</p>}</div> },
       { key: 'status', header: 'Situação', cell: (m) => MEETING_STATUS_LABEL[m.status as MeetingStatus] ?? m.status },
       { key: 'lead', header: 'Lead', cell: (m) => m.lead?.name ?? '—' },
-      { key: 'link', header: 'Meet', cell: (m) => (m.meetLink ? <a href={m.meetLink} target="_blank" rel="noreferrer" className="text-orange-600 hover:underline">Abrir</a> : '—') },
+      { key: 'link', header: 'Meet', cell: (m) => (m.meetLink ? <a href={safeHref(m.meetLink)} target="_blank" rel="noreferrer" className="text-orange-600 hover:underline">Abrir</a> : '—') },
     ]
     return <><Truncated shown={data.meetings.length} total={counts.meetings} /><ReportTable cols={cols} rows={data.meetings} rowKey={(m) => m.id} empty="Nenhuma reunião no período" /></>
   }

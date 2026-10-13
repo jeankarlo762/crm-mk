@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { withoutSecrets } from '../utils/customer-safe'
 import { prisma } from '../config/database'
 import { env } from '../config/env'
 import { httpError } from '../utils/errors'
@@ -33,9 +34,9 @@ async function advanceTo(customerId: string, stage: OnboardingStage) {
 // Situação do contrato exibida no card (CONTRATO): derivada do contrato mais recente do cliente.
 export type ContractState = 'NONE' | 'DRAFT' | 'SENT' | 'SIGNED' | 'CANCELLED'
 
-export async function board() {
+export async function board(scope: Prisma.CustomerWhereInput = {}) {
   const customers = await prisma.customer.findMany({
-    where: { active: true },
+    where: { active: true, ...scope },
     orderBy: { onboardingStageChangedAt: 'asc' },
     select: {
       id: true, name: true, contactName: true, email: true, phone: true, mrrValue: true, onboardingStage: true, onboardingStageChangedAt: true,
@@ -72,7 +73,7 @@ export async function moveStage(customerId: string, stage: OnboardingStage, user
     if (!submitted) throw httpError(409, 'O briefing de configuração ainda não foi respondido')
   }
   if (stage === 'ATIVO') await prisma.customer.update({ where: { id: customerId }, data: { deliveredAt: new Date() } })
-  const updated = await setStage(customerId, stage)
+  const updated = withoutSecrets(await setStage(customerId, stage))
   audit('onboarding.moved', { customerId, from: c.onboardingStage, to: stage, userId })
   if (stage === 'BRIEFING_CONFIG') await briefing.sendBriefing(customerId, 'CONFIGURACAO', userId)
   if (stage === 'CADASTRO') await briefing.sendBriefing(customerId, 'CADASTRO', userId)
@@ -95,7 +96,7 @@ export async function scheduleDelivery(customerId: string, at: Date, meetLink: s
   if (!c) throw httpError(404, 'Cliente não encontrado')
   await prisma.customer.update({ where: { id: customerId }, data: { scheduledDeliveryAt: at, deliveryMeetLink: meetLink } })
   await advanceTo(customerId, 'ENTREGA')
-  return prisma.customer.findUnique({ where: { id: customerId } })
+  return withoutSecrets(await prisma.customer.findUniqueOrThrow({ where: { id: customerId } }))
 }
 
 // ── Gatilhos automáticos ─────────────────────────────────────────────────────────────────────────────

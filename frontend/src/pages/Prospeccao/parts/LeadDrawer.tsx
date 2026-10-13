@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { safeHref } from '../../../utils/safeUrl'
 import { X, MapPin, Globe, ExternalLink } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { Lead, StatusContato } from '../../../api/lead.api'
@@ -38,7 +39,7 @@ function ClassificationSection({ lead }: { lead: Lead }) {
       {conf && (
         <p className="text-xs text-fg-muted break-words [overflow-wrap:anywhere]">
           {conf.valid ? `Site confirmado (${conf.source ?? '—'}) em ${fmtTime(conf.confirmedAt)}, revalidado em ${fmtTime(conf.revalidatedAt)}: ` : conf.url ? `Confirmação anterior NÃO vigente${conf.legacy ? ' (legado, sem evidência)' : ''}: ` : ''}
-          {conf.url && <a href={conf.url} target="_blank" rel="noreferrer" className="text-orange-700 dark:text-orange-300 hover:underline">{conf.url}</a>}
+          {conf.url && <a href={safeHref(conf.url)} target="_blank" rel="noreferrer" className="text-orange-700 dark:text-orange-300 hover:underline">{conf.url}</a>}
         </p>
       )}
 
@@ -149,17 +150,17 @@ export function LeadDrawer({ lead, focusNotes, saving, onClose, onSaveNotes, onC
 
           <Section title="Endereço">
             <p className="text-sm text-fg">{lead.address || [lead.city, lead.state].filter(Boolean).join(' - ') || 'Sem endereço'}</p>
-            {lead.googleMapsUrl && <a href={lead.googleMapsUrl} target="_blank" rel="noreferrer" className={linkClass}><MapPin size={14} /> Abrir no Google Maps</a>}
+            {lead.googleMapsUrl && <a href={safeHref(lead.googleMapsUrl)} target="_blank" rel="noreferrer" className={linkClass}><MapPin size={14} /> Abrir no Google Maps</a>}
           </Section>
 
           <Section title="Links encontrados">
             {links.length === 0 && !siteUrl && outros.length === 0 && <p className="text-sm text-fg-muted">Nenhum link encontrado.</p>}
             <ul className="flex flex-col gap-1.5">
-              {siteUrl && <li><a href={siteUrl} target="_blank" rel="noreferrer" className={linkClass}><Globe size={14} className="shrink-0" /><span className="truncate">{siteUrl}</span></a></li>}
+              {siteUrl && <li><a href={safeHref(siteUrl)} target="_blank" rel="noreferrer" className={linkClass}><Globe size={14} className="shrink-0" /><span className="truncate">{siteUrl}</span></a></li>}
               {links.map(({ key, label, href, Icon }) => (
-                <li key={key}><a href={href} target="_blank" rel="noreferrer" className={linkClass}><Icon size={14} className="shrink-0" />{label}</a></li>
+                <li key={key}><a href={safeHref(href)} target="_blank" rel="noreferrer" className={linkClass}><Icon size={14} className="shrink-0" />{label}</a></li>
               ))}
-              {outros.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer" className={linkClass}><ExternalLink size={14} className="shrink-0" /><span className="truncate">{u}</span></a></li>)}
+              {outros.map((u) => <li key={u}><a href={safeHref(u)} target="_blank" rel="noreferrer" className={linkClass}><ExternalLink size={14} className="shrink-0" /><span className="truncate">{u}</span></a></li>)}
             </ul>
             <p className="text-xs text-fg-muted">
               {lead.fonte ? `Fonte: ${lead.fonte === 'maps' ? 'Google Maps' : 'página de link na bio'}. ` : ''}Verificado em {fmt(lead.verificadoEm)}.

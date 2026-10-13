@@ -60,9 +60,18 @@ describe.skipIf(!HAS_DB)('financeiro', () => {
     return { status: res.statusCode, body: res.json() as { id: string; status: string; signed: boolean; monthlyValue: number } }
   }
 
-  it('visão geral soma só clientes ativos no MRR e implantação pelo período', async () => {
+  async function signedContractFor(cid: string, name: string) {
+    await prisma.contract.create({ data: { customerId: cid, clientName: name, status: 'SIGNED', signed: true, signedAt: new Date() } })
+  }
+
+  it('visão geral só considera quem assinou contrato: MRR, implantação, churn e tabela', async () => {
+    await signedContractFor(customerId, 'Arena Sul')
     const lead2 = await prisma.lead.create({ data: { name: 'Arena Norte', stageId: (await stageByKind('WON')).id, value: 200 } })
-    await prisma.customer.create({ data: { leadId: lead2.id, name: 'Arena Norte', mrrValue: 200, setupFee: 500, active: false, churnedAt: new Date() } })
+    const norte = await prisma.customer.create({ data: { leadId: lead2.id, name: 'Arena Norte', mrrValue: 200, setupFee: 500, active: false, churnedAt: new Date() } })
+    await signedContractFor(norte.id, 'Arena Norte')
+    // Só ganhou no funil, nunca assinou: não é cliente de verdade.
+    const lead3 = await prisma.lead.create({ data: { name: 'Arena Leste', stageId: (await stageByKind('WON')).id, value: 777 } })
+    await prisma.customer.create({ data: { leadId: lead3.id, name: 'Arena Leste', mrrValue: 777, setupFee: 9000 } })
 
     const res = await app.inject({ method: 'GET', url: '/api/financial/overview', headers: bearer(managerTok) })
     expect(res.statusCode).toBe(200)
@@ -73,6 +82,7 @@ describe.skipIf(!HAS_DB)('financeiro', () => {
     expect(body.totalCustomers).toBe(2)
     expect(body.setupRevenue).toBe(1500)
     expect(body.churnedInPeriod).toBe(1)
+    expect(body.customers.map((c: { name: string }) => c.name).sort()).toEqual(['Arena Norte', 'Arena Sul'])
 
     const old = await app.inject({ method: 'GET', url: '/api/financial/overview?startDate=2020-01-01&endDate=2020-01-31', headers: bearer(managerTok) })
     expect(old.json().setupRevenue).toBe(0)

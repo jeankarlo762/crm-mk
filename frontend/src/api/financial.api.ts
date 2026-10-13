@@ -20,6 +20,8 @@ export interface FinancialOverview {
     mrrValue: number
     setupFee: number
     createdAt: string
+    /** Primeira assinatura de contrato: quando passou a contar como cliente. */
+    clientSince: string
     churnedAt: string | null
     ownerName: string | null
     signedContracts: number

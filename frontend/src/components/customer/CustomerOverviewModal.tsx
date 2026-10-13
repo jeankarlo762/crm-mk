@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
 import {
@@ -118,7 +119,7 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
           </Info>
           {c.deliveryMeetLink && !c.deliveredAt && (
             <Info label="Reunião de entrega">
-              <a href={c.deliveryMeetLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-400 hover:underline"><Video size={13} /> Abrir link</a>
+              <a href={safeHref(c.deliveryMeetLink)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-400 hover:underline"><Video size={13} /> Abrir link</a>
             </Info>
           )}
         </dl>
@@ -147,7 +148,7 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
                 <span className="text-fg-muted">{formatCurrency(k.monthlyValue)}/mês</span>
                 <span className="text-xs text-fg-muted ml-auto">{k.signedAt ? `assinado em ${formatDateTime(k.signedAt)}` : `criado em ${formatDateTime(k.createdAt)}`}</span>
                 {k.signedPdfUrl && (
-                  <a href={k.signedPdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400 hover:underline"><ExternalLink size={12} /> PDF</a>
+                  <a href={safeHref(k.signedPdfUrl)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-orange-600 dark:text-orange-400 hover:underline"><ExternalLink size={12} /> PDF</a>
                 )}
               </li>
             ))}

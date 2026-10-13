@@ -126,7 +126,9 @@ export function ReportState({ loading, hasData, children }: { loading: boolean; 
 /** Baixa as linhas como CSV (separador ";" e BOM, para abrir direto no Excel em pt-BR). */
 export function downloadCsv(filename: string, header: string[], rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
-    const s = v == null ? '' : String(v)
+    // Texto que começa com = + - @ (ou tab/CR) viraria fórmula no Excel: o apóstrofo neutraliza. Números não são afetados.
+    const raw = v == null ? '' : String(v)
+    const s = typeof v === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const text = [header, ...rows].map((r) => r.map(esc).join(';')).join('\r\n')

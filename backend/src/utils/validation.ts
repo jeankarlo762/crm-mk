@@ -42,3 +42,10 @@ export async function assertActiveUser(userId: string, label = 'Responsável'): 
   if (!user) throw httpError(400, `${label} não encontrado`)
   if (!user.active) throw httpError(400, `${label} está inativo`)
 }
+
+/**
+ * Link http(s). O `z.string().url()` do zod aceita QUALQUER esquema (javascript:, data:, file:...), e links digitados por
+ * usuários acabam em <a href> para outras pessoas: sem restringir, vira XSS armazenado.
+ */
+export const httpUrl = (max = 500) =>
+  z.string().trim().max(max, `Máximo de ${max} caracteres`).url('Link inválido').refine((v) => /^https?:\/\//i.test(v), 'O link deve começar com http:// ou https://')

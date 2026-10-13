@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { authenticate } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
 import { audit } from '../utils/audit'
-import { LIMITS, idParam, optionalText, requiredText } from '../utils/validation'
+import { LIMITS, httpUrl, idParam, optionalText, requiredText } from '../utils/validation'
 import * as meetings from '../services/meeting.service'
 import * as google from '../services/google-calendar.service'
 import * as googleConfig from '../services/google-config.service'
@@ -11,7 +11,7 @@ import { requireAdmin } from '../middlewares/auth'
 
 const isoDate = z.string().datetime({ offset: true, message: 'Data/hora inválida' }).transform((v) => new Date(v))
 const optionalEmail = z.string().trim().max(LIMITS.short).email('E-mail inválido').nullish().or(z.literal('').transform(() => null))
-const optionalLink = z.string().trim().url('Link inválido').max(500).nullish().or(z.literal('').transform(() => null))
+const optionalLink = httpUrl().nullish().or(z.literal('').transform(() => null))
 
 const shape = {
   title: requiredText(LIMITS.short, 'Título'),
@@ -86,8 +86,8 @@ export async function calendarRoutes(app: FastifyInstance) {
   const configBody = z.object({
     clientId: z.string().trim().max(300).optional(),
     clientSecret: z.string().trim().max(300).optional(), // vazio = mantém o atual
-    redirectUri: z.string().trim().url('URL de retorno inválida').max(500).or(z.literal('')).optional(),
-    appUrl: z.string().trim().url('Endereço do CRM inválido').max(500).or(z.literal('')).optional(),
+    redirectUri: httpUrl().or(z.literal('')).optional(),
+    appUrl: httpUrl().or(z.literal('')).optional(),
   })
 
   // Sugestões para a tela: o backend vê a própria URL pública e a origem do frontend que fez a chamada.
