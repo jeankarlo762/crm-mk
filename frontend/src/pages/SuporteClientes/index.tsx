@@ -135,10 +135,11 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
       </Link>,
     )
   }
-  if (card.stage === 'CONFIGURACAO' && card.provisionError && canManage) {
+  // Sem arena e sem chamada em andamento (falhou, ou a automação não chegou a rodar): a gestão inicia à mão.
+  if (card.stage === 'CONFIGURACAO' && !card.provisionedAt && !card.provisioning && canManage) {
     secondary.push(
       <Button key="retry" size="sm" variant="secondary" onClick={() => a.onProvision(card)} loading={busy}>
-        <RefreshCw size={14} /> Tentar novamente
+        <RefreshCw size={14} /> {card.provisionError ? 'Tentar novamente' : 'Criar arena'}
       </Button>,
     )
   }
@@ -199,7 +200,11 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
         )}
         {(card.stage === 'CADASTRO' || card.stage === 'BRIEFING_CONFIG') && <BriefingCheck b={briefing} />}
         {card.stage === 'CONFIGURACAO' && !card.provisionError && !card.provisionedAt && (
-          <CheckItem state="wait" icon={<Spinner size="sm" className="!w-3 !h-3" />}>Provisionando...</CheckItem>
+          card.provisioning ? (
+            <CheckItem state="wait" icon={<Spinner size="sm" className="!w-3 !h-3" />}>Provisionando...</CheckItem>
+          ) : (
+            <CheckItem state="wait">Arena ainda não criada</CheckItem>
+          )
         )}
         {(card.stage === 'CONFIGURACAO' || card.stage === 'CONFIG_CONCLUIDA') && card.provisionedAt && !card.provisionError && (
           <CheckItem state="ok">Provisionado</CheckItem>
@@ -369,11 +374,11 @@ export default function SuporteClientesPage() {
     setBusy(card.id, true)
     try {
       await provision(card.id)
-      toast.success('Provisionamento iniciado')
-      await load(true)
+      toast.success('Arena criada no ArenaHub')
     } catch (err) {
       toast.error(errMsg(err) ?? 'Falha ao provisionar')
     } finally {
+      await load(true)
       setBusy(card.id, false)
     }
   }

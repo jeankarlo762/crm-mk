@@ -55,6 +55,7 @@ export async function board(scope: Prisma.CustomerWhereInput = {}) {
       stage: c.onboardingStage, stageChangedAt: c.onboardingStageChangedAt,
       scheduledDeliveryAt: c.scheduledDeliveryAt, deliveryMeetLink: c.deliveryMeetLink, deliveredAt: c.deliveredAt,
       provisionedAt: c.provisionedAt, provisionError: c.provisionError, hasArena: !!c.arenahubTenantId,
+      provisioning: provisioning.has(c.id),
       contractState: (c.contracts[0]?.status ?? 'NONE') as ContractState,
       cadastroBriefing: cad ? { status: cad.status, token: cad.token, sentAt: cad.sentAt, submittedAt: cad.submittedAt } : null,
       configBriefing: cfg ? { status: cfg.status, token: cfg.token, sentAt: cfg.sentAt, submittedAt: cfg.submittedAt } : null,
@@ -189,8 +190,22 @@ export async function editBriefing(customerId: string, type: 'CADASTRO' | 'CONFI
 
 // ── Provisionamento no ArenaHub ──────────────────────────────────────────────────────────────────────
 
+// Clientes com chamada ao ArenaHub em andamento (uma réplica só). Evita duas chamadas simultâneas para o mesmo
+// cliente, que criariam a arena na primeira e falhariam na segunda com "arena já existe para este e-mail".
+const provisioning = new Set<string>()
+
 /** Cria e configura a arena no ArenaHub a partir do briefing de configuração. Idempotente no lado de lá (reaproveita o tenant). */
 export async function runProvision(customerId: string) {
+  if (provisioning.has(customerId)) throw httpError(409, 'A criação da arena deste cliente já está em andamento')
+  provisioning.add(customerId)
+  try {
+    return await provisionOnce(customerId)
+  } finally {
+    provisioning.delete(customerId)
+  }
+}
+
+async function provisionOnce(customerId: string) {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } })
   if (!customer) throw httpError(404, 'Cliente não encontrado')
   const fail = async (msg: string) => {

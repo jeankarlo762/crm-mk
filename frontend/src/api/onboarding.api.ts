@@ -38,6 +38,8 @@ export interface OnboardingCard {
   provisionedAt: string | null
   provisionError: string | null
   hasArena: boolean
+  /** Chamada ao ArenaHub em andamento agora. */
+  provisioning: boolean
   contractState: ContractState
   cadastroBriefing: BriefingStatus | null
   configBriefing: BriefingStatus | null
