@@ -20,7 +20,7 @@ import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateTime, formatPhone, toDateTimeInput } from '../../utils/format'
 import {
-  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, ONBOARDING_STAGES, briefingLink, getBoard, getCredentials, moveStage, provision,
+  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, ONBOARDING_STAGES, briefingLink, checkProvisionConnection, getBoard, getCredentials, moveStage, provision,
   scheduleDelivery, sendBriefing,
   type BriefingStatus, type BriefingType, type Credential, type OnboardingCard, type OnboardingStage,
 } from '../../api/onboarding.api'
@@ -135,7 +135,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
       </Link>,
     )
   }
-  if (card.stage === 'CONFIGURACAO' && card.provisionError && canManage) {
+  if (card.stage === 'CONFIGURACAO' && (card.provisionError || card.provisionStale) && canManage) {
     secondary.push(
       <Button key="retry" size="sm" variant="secondary" onClick={() => a.onProvision(card)} loading={busy}>
         <RefreshCw size={14} /> Tentar novamente
@@ -198,13 +198,14 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
           <CheckItem state={CONTRACT_CHECK[card.contractState]}>{CONTRACT_STATE_LABEL[card.contractState]}</CheckItem>
         )}
         {(card.stage === 'CADASTRO' || card.stage === 'BRIEFING_CONFIG') && <BriefingCheck b={briefing} />}
-        {card.stage === 'CONFIGURACAO' && !card.provisionError && !card.provisionedAt && (
+        {card.stage === 'CONFIGURACAO' && !card.provisionError && !card.provisionedAt && !card.provisionStale && (
           <CheckItem state="wait" icon={<Spinner size="sm" className="!w-3 !h-3" />}>Provisionando...</CheckItem>
         )}
         {(card.stage === 'CONFIGURACAO' || card.stage === 'CONFIG_CONCLUIDA') && card.provisionedAt && !card.provisionError && (
           <CheckItem state="ok">Provisionado</CheckItem>
         )}
         {card.stage === 'CONFIGURACAO' && card.provisionError && <CheckItem state="error">Falha no provisionamento</CheckItem>}
+        {card.stage === 'CONFIGURACAO' && card.provisionStale && <CheckItem state="error">Provisionamento interrompido</CheckItem>}
         {card.stage === 'ENTREGA' && (
           card.scheduledDeliveryAt ? (
             <CheckItem state="ok" icon={<Calendar size={11} strokeWidth={2.5} />}>Entrega em {formatDateTime(card.scheduledDeliveryAt)}</CheckItem>
@@ -219,6 +220,9 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
 
       {card.stage === 'CONFIGURACAO' && card.provisionError && (
         <p className="text-xs text-tone-red-fg bg-tone-red-bg rounded-lg px-2.5 py-1.5 break-words">{card.provisionError}</p>
+      )}
+      {card.stage === 'CONFIGURACAO' && card.provisionStale && (
+        <p className="text-xs text-tone-red-fg bg-tone-red-bg rounded-lg px-2.5 py-1.5">A criação da arena não terminou (o servidor pode ter reiniciado). Use "Tentar novamente".</p>
       )}
 
       {card.stage === 'ENTREGA' && card.deliveryMeetLink && (
@@ -365,6 +369,20 @@ export default function SuporteClientesPage() {
     }
   }
 
+  const [testing, setTesting] = useState(false)
+  async function testConnection() {
+    setTesting(true)
+    try {
+      const r = await checkProvisionConnection()
+      if (r.ok) toast.success(r.message)
+      else toast.error(r.message, { duration: 9000 })
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível testar a conexão')
+    } finally {
+      setTesting(false)
+    }
+  }
+
   async function onProvision(card: OnboardingCard) {
     setBusy(card.id, true)
     try {
@@ -443,9 +461,16 @@ export default function SuporteClientesPage() {
           </>
         }
         action={
-          <Button variant="secondary" onClick={() => load()} loading={refreshing}>
-            <RefreshCw size={16} /> Atualizar
-          </Button>
+          <>
+            {canManage && (
+              <Button variant="secondary" onClick={() => void testConnection()} loading={testing} title="Confere o endereço, a rota e a chave da integração com o ArenaHub, sem criar nada">
+                Testar conexão com o ArenaHub
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => load()} loading={refreshing}>
+              <RefreshCw size={16} /> Atualizar
+            </Button>
+          </>
         }
       />
 

@@ -55,6 +55,8 @@ export async function board(scope: Prisma.CustomerWhereInput = {}) {
       stage: c.onboardingStage, stageChangedAt: c.onboardingStageChangedAt,
       scheduledDeliveryAt: c.scheduledDeliveryAt, deliveryMeetLink: c.deliveryMeetLink, deliveredAt: c.deliveredAt,
       provisionedAt: c.provisionedAt, provisionError: c.provisionError, hasArena: !!c.arenahubTenantId,
+      // Em "Provisionando..." há tempo demais, sem erro nem conclusão: a execução morreu; a tela oferece tentar de novo.
+      provisionStale: c.onboardingStage === 'CONFIGURACAO' && !c.provisionedAt && !c.provisionError && Date.now() - c.onboardingStageChangedAt.getTime() > STALE_PROVISION_MS,
       contractState: (c.contracts[0]?.status ?? 'NONE') as ContractState,
       cadastroBriefing: cad ? { status: cad.status, token: cad.token, sentAt: cad.sentAt, submittedAt: cad.submittedAt } : null,
       configBriefing: cfg ? { status: cfg.status, token: cfg.token, sentAt: cfg.sentAt, submittedAt: cfg.submittedAt } : null,
@@ -189,8 +191,69 @@ export async function editBriefing(customerId: string, type: 'CADASTRO' | 'CONFI
 
 // ── Provisionamento no ArenaHub ──────────────────────────────────────────────────────────────────────
 
-/** Cria e configura a arena no ArenaHub a partir do briefing de configuração. Idempotente no lado de lá (reaproveita o tenant). */
-export async function runProvision(customerId: string) {
+const PROVISION_PATH = '/api/integrations/crm/provision'
+/** "Provisionando..." há mais que isso, sem erro nem conclusão, é execução que morreu (reinício do servidor, por exemplo). */
+export const STALE_PROVISION_MS = 10 * 60_000
+
+const arenahubUrl = (): string => `${(env.ARENAHUB_URL ?? '').replace(/\/+$/, '')}${PROVISION_PATH}`
+
+/** Traduz a resposta do ArenaHub numa orientação que a equipe consegue executar (a mensagem crua quase nunca diz o que fazer). */
+export function explainArenaHubError(status: number, message: string | undefined, hasTenantId: boolean): string {
+  if (status === 401) return 'O ArenaHub recusou a chave da integração. Confira se ARENAHUB_PROVISION_API_KEY (no CRM) é igual a CRM_PROVISION_API_KEY (no ArenaHub).'
+  if (status === 503) return 'A integração está desligada no ArenaHub: defina CRM_PROVISION_API_KEY lá.'
+  if (status === 404 && !message) return 'O ArenaHub não tem a rota de provisionamento neste endereço. Confira ARENAHUB_URL (só o endereço do backend, sem /api no final) e se o ArenaHub está atualizado.'
+  if (status === 409 && /e-?mail da arena/i.test(message ?? '') && !hasTenantId) {
+    return 'Já existe uma arena no ArenaHub com o e-mail deste cliente, mas ela não está ligada ao cadastro. Informe o ID dela em Clientes ativos › editar › "ID no ArenaHub (tenant)" e tente de novo.'
+  }
+  return message ?? `ArenaHub respondeu ${status}`
+}
+
+function networkMessage(err: unknown): string {
+  const e = err as Error & { cause?: { code?: string } }
+  const code = e.cause?.code
+  if (code === 'ECONNREFUSED' || code === 'ENOTFOUND') return `Não foi possível alcançar o ArenaHub (${code}). Confira ARENAHUB_URL.`
+  if (e.name === 'TimeoutError' || e.name === 'AbortError') return 'O ArenaHub não respondeu a tempo.'
+  return `Não foi possível falar com o ArenaHub: ${e.message}`
+}
+
+/**
+ * Testa a integração SEM criar nada: o ArenaHub confere a chave antes de validar o corpo, então um corpo vazio responde
+ * 400 quando o endereço, a rota e a chave estão certos (e 401/503/404 quando não estão).
+ */
+export async function checkArenaHubConnection(): Promise<{ ok: boolean; message: string }> {
+  if (!env.ARENAHUB_URL || !env.ARENAHUB_PROVISION_API_KEY) return { ok: false, message: 'Faltam ARENAHUB_URL e/ou ARENAHUB_PROVISION_API_KEY no CRM.' }
+  try {
+    const res = await fetch(arenahubUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': env.ARENAHUB_PROVISION_API_KEY },
+      body: '{}',
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (res.status === 400) return { ok: true, message: 'Conexão ok: o ArenaHub respondeu e aceitou a chave da integração.' }
+    const body = (await res.json().catch(() => ({}))) as { message?: string }
+    return { ok: false, message: explainArenaHubError(res.status, body.message, false) }
+  } catch (err) {
+    return { ok: false, message: networkMessage(err) }
+  }
+}
+
+type ProvisionResult = { tenantId: string }
+const inFlight = new Map<string, Promise<ProvisionResult>>()
+
+/**
+ * Cria e configura a arena no ArenaHub a partir do briefing de configuração. Idempotente no lado de lá (reaproveita o tenant).
+ * Só uma execução por cliente por vez: o envio do briefing e o arrasto do card podem disparar juntos e, sem isso, duas
+ * chamadas simultâneas criariam a arena em duplicidade.
+ */
+export function runProvision(customerId: string): Promise<ProvisionResult> {
+  const running = inFlight.get(customerId)
+  if (running) return running
+  const p = doProvision(customerId).finally(() => inFlight.delete(customerId))
+  inFlight.set(customerId, p)
+  return p
+}
+
+async function doProvision(customerId: string): Promise<ProvisionResult> {
   const customer = await prisma.customer.findUnique({ where: { id: customerId } })
   if (!customer) throw httpError(404, 'Cliente não encontrado')
   const fail = async (msg: string) => {
@@ -205,7 +268,7 @@ export async function runProvision(customerId: string) {
 
   let res: Response
   try {
-    res = await fetch(`${env.ARENAHUB_URL}/api/integrations/crm/provision`, {
+    res = await fetch(arenahubUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ARENAHUB_PROVISION_API_KEY },
       body: JSON.stringify({
@@ -216,25 +279,38 @@ export async function runProvision(customerId: string) {
       signal: AbortSignal.timeout(60_000),
     })
   } catch (err) {
-    return fail(`Não foi possível falar com o ArenaHub: ${(err as Error).message}`)
+    return fail(networkMessage(err))
   }
-  const body = (await res.json().catch(() => ({}))) as { tenantId?: string; generatedPasswords?: { name: string; email: string; password: string }[]; message?: string }
+  const body = (await res.json().catch(() => ({}))) as { tenantId?: string; generatedPasswords?: { name: string; email: string; password: string }[]; alreadyProvisioned?: boolean; message?: string }
   if (!res.ok || !body.tenantId) {
     // Falha depois de criar a arena: guarda o id para a próxima tentativa reaproveitar a mesma arena.
     if (body.tenantId && !customer.arenahubTenantId) await prisma.customer.update({ where: { id: customerId }, data: { arenahubTenantId: body.tenantId } }).catch(() => undefined)
-    return fail(body.message ?? `ArenaHub respondeu ${res.status}`)
+    return fail(explainArenaHubError(res.status, body.message, !!(body.tenantId ?? customer.arenahubTenantId)))
   }
 
+  // Uma 2ª execução num tenant já configurado devolve senhas NOVAS que o ArenaHub não aplicou (pulou a criação dos usuários):
+  // gravá-las apagaria os logins corretos. Com credenciais já guardadas, mantém as que existem.
+  const keepCredentials = body.alreadyProvisioned === true || (!!customer.provisionedAt && !!customer.provisionCredentialsEnc)
   await prisma.customer.update({
     where: { id: customerId },
     data: {
-      arenahubTenantId: body.tenantId, provisionedAt: new Date(), provisionError: null,
-      provisionCredentialsEnc: body.generatedPasswords?.length ? encryptSecret(JSON.stringify(body.generatedPasswords)) : null,
+      arenahubTenantId: body.tenantId, provisionedAt: customer.provisionedAt ?? new Date(), provisionError: null,
+      ...(!keepCredentials && body.generatedPasswords?.length ? { provisionCredentialsEnc: encryptSecret(JSON.stringify(body.generatedPasswords)) } : {}),
     },
   })
   await advanceTo(customerId, 'CONFIG_CONCLUIDA')
-  audit('onboarding.provisioned', { customerId, tenantId: body.tenantId })
+  audit('onboarding.provisioned', { customerId, tenantId: body.tenantId, kept_credentials: keepCredentials })
   return { tenantId: body.tenantId }
+}
+
+/** Ao subir o servidor: retoma o provisionamento de quem ficou parado em "Provisionando..." (execução que morreu num reinício). */
+export async function resumeStuckProvisions(): Promise<number> {
+  const stuck = await prisma.customer.findMany({
+    where: { active: true, onboardingStage: 'CONFIGURACAO', provisionedAt: null, provisionError: null, onboardingStageChangedAt: { lt: new Date(Date.now() - 2 * 60_000) } },
+    select: { id: true },
+  })
+  for (const c of stuck) void runProvision(c.id).catch(() => undefined)
+  return stuck.length
 }
 
 export async function getCredentials(customerId: string, userId: string) {
