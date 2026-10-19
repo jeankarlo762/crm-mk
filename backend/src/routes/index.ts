@@ -20,6 +20,8 @@ import { reportRoutes } from './reports.routes'
 import { documentRoutes } from './documents.routes'
 import { calendarRoutes, googleCalendarCallbackRoutes } from './calendar.routes'
 import { proposalRoutes } from './proposals.routes'
+import { arenahubRoutes } from './arenahub.routes'
+import { siteLeadRoutes } from './site-leads.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -59,4 +61,8 @@ export async function registerRoutes(app: FastifyInstance) {
   app.register(financialAdminRoutes, { prefix: '/api/financial' }) // integrações + subcontas Asaas (ADMIN)
   app.register(documentRoutes, { prefix: '/api/documents' }) // contratos assinados e documentos do cliente (ADMIN/MANAGER)
   app.register(zapsignWebhookRoutes, { prefix: '/api/public/zapsign' }) // ZapSign → CRM, por segredo no path
+
+  // ── Módulo ArenaHub (antigo Super Admin do ArenaHub) ──
+  app.register(arenahubRoutes, { prefix: '/api/arenahub' }) // administração das arenas (ADMIN), via API do ArenaHub
+  app.register(siteLeadRoutes, { prefix: '/api/public/site-leads' }) // formulário do site, repassado pelo ArenaHub
 }
