@@ -92,6 +92,8 @@ export const inboundTicketSchema = withAttachment({
   userEmail: z.union([z.string().trim().max(LIMITS.short).email(), z.literal(''), z.null()]).optional().transform((v) => v || null),
   title: requiredText(200, 'Título'),
   description: requiredText(LIMITS.long, 'Descrição'),
+  // Situação do ticket no sistema de origem; sem ela, entra como OPEN (padrão do modelo).
+  status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(),
   createdAt: z.string().datetime().optional(),
 })
 
