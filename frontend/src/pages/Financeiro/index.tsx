@@ -91,7 +91,7 @@ export default function FinanceiroPage() {
         <>
           <section className="flex flex-wrap gap-4 mb-5">
             {/* Painel escuro de destaque: só o número principal da tela (MRR) e o ARR ao lado. */}
-            <div className="flex-[2_1_460px] flex flex-wrap items-end gap-x-10 gap-y-6 p-6 sm:p-7 rounded-xl bg-gray-900 text-white shadow-card dark:shadow-none dark:ring-1 dark:ring-border">
+            <div className="flex-[2_1_460px] min-w-0 flex flex-wrap items-end gap-x-10 gap-y-6 p-6 sm:p-7 rounded-xl bg-gray-900 text-white shadow-card dark:shadow-none dark:ring-1 dark:ring-border">
               <div className="flex flex-col gap-2 min-w-0">
                 <span className="text-[13px] italic font-semibold text-white/70">MRR · receita mensal recorrente</span>
                 <span className="text-4xl sm:text-[46px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.mrr)}</span>
@@ -103,7 +103,7 @@ export default function FinanceiroPage() {
                 <span className="text-[13px] text-white/70">MRR × 12</span>
               </div>
             </div>
-            <StatGrid className="flex-[1_1_380px]" min={180}>
+            <StatGrid className="flex-[1_1_380px] min-w-0" min={180}>
               <Stat label="Ticket médio por cliente ativo" value={formatCurrency(data.averageTicket)} />
               <Stat label="Implantação no período" value={formatCurrency(data.setupRevenue)} />
               <Stat label="Novos clientes no período" value={String(data.newCustomersInPeriod)} tone={data.newCustomersInPeriod ? 'green' : 'default'} />

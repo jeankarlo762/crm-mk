@@ -127,7 +127,7 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
           onClick={handleLogout}
           aria-label="Sair"
           title="Sair"
-          className="p-2 rounded-lg text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
+          className="p-3 -m-1 lg:p-2 lg:m-0 rounded-lg text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
         >
           <LogOut size={18} />
         </button>
@@ -196,7 +196,8 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
         <h1 className="text-2xl sm:text-[28px] leading-tight font-extrabold text-fg">{title}</h1>
         {subtitle && <p className="text-sm text-fg-muted">{subtitle}</p>}
       </div>
-      {action && <div className="shrink-0 flex flex-wrap items-center gap-2">{action}</div>}
+      {/* Sem shrink-0: com muitos botões (ex.: Prospecção) o bloco encolhe e quebra linha em vez de espremer o título/estourar a tela. */}
+      {action && <div className="min-w-0 flex flex-wrap items-center gap-2 sm:justify-end">{action}</div>}
     </div>
   )
 }

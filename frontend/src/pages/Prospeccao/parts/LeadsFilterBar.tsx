@@ -92,8 +92,8 @@ export function LeadsFilterBar({
       <p className="text-xs text-fg-muted -mb-2">Evidência por fonte (Google Maps, redes, site): não é a decisão final. A decisão final está em "Decisão do site".</p>
       <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]" role="group" aria-label="Filtrar por evidência de presença digital (não é a decisão final)">
         {cards.map((c) => (
-          <div key={c.key} className={cn('grid', c.n === 0 && 'opacity-50')}>
-            <FilterStat label={<span className="whitespace-nowrap">{c.label}</span>} value={<span className="tabular-nums">{c.n}</span>} active={c.on} onClick={c.onClick} dotClassName={c.dot} />
+          <div key={c.key} className={cn('grid min-w-0', c.n === 0 && 'opacity-50')}>
+            <FilterStat label={c.label} value={<span className="tabular-nums">{c.n}</span>} active={c.on} onClick={c.onClick} dotClassName={c.dot} />
           </div>
         ))}
       </div>

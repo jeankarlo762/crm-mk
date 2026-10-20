@@ -31,6 +31,13 @@ import IntegracoesPage from './pages/Integracoes'
 import UsersPage from './pages/Users'
 import SettingsPage from './pages/Settings'
 import AccountPage from './pages/Account'
+import ArenaHubDashboardPage from './pages/ArenaHub/Dashboard'
+import ArenaHubArenasPage from './pages/ArenaHub/Arenas'
+import ArenaHubUsuariosPage from './pages/ArenaHub/Usuarios'
+import ArenaHubAuditoriaPage from './pages/ArenaHub/Auditoria'
+import ArenaHubAlertasPage from './pages/ArenaHub/Alertas'
+import ArenaHubSegurancaPage from './pages/ArenaHub/Seguranca'
+import ArenaHubIntegracoesPage from './pages/ArenaHub/Integracoes'
 
 function AuthLoading() {
   return (
@@ -107,6 +114,13 @@ export default function App() {
           <Route path="/contratos" element={<RequireAuth roles={['ADMIN', 'MANAGER']}><ContratosPage /></RequireAuth>} />
           <Route path="/financeiro/configuracoes" element={<RequireAuth roles={['ADMIN']}><IntegracoesPage /></RequireAuth>} />
           <Route path="/integracoes" element={<Navigate to="/financeiro/configuracoes" replace />} />
+          <Route path="/arenahub" element={<RequireAuth roles={['ADMIN']}><ArenaHubDashboardPage /></RequireAuth>} />
+          <Route path="/arenahub/arenas" element={<RequireAuth roles={['ADMIN']}><ArenaHubArenasPage /></RequireAuth>} />
+          <Route path="/arenahub/usuarios" element={<RequireAuth roles={['ADMIN']}><ArenaHubUsuariosPage /></RequireAuth>} />
+          <Route path="/arenahub/auditoria" element={<RequireAuth roles={['ADMIN']}><ArenaHubAuditoriaPage /></RequireAuth>} />
+          <Route path="/arenahub/alertas" element={<RequireAuth roles={['ADMIN']}><ArenaHubAlertasPage /></RequireAuth>} />
+          <Route path="/arenahub/seguranca" element={<RequireAuth roles={['ADMIN']}><ArenaHubSegurancaPage /></RequireAuth>} />
+          <Route path="/arenahub/integracoes" element={<RequireAuth roles={['ADMIN']}><ArenaHubIntegracoesPage /></RequireAuth>} />
           <Route path="/minha-conta" element={<AccountPage />} />
           <Route path="/usuarios" element={<RequireAuth roles={['ADMIN']}><UsersPage /></RequireAuth>} />
           <Route path="/configuracoes" element={<RequireAuth roles={['ADMIN']}><SettingsPage /></RequireAuth>} />

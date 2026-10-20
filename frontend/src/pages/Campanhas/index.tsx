@@ -568,7 +568,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
 
           <div className="grid grid-cols-3 gap-px bg-border border border-border rounded-xl overflow-hidden">
             {([['Enviadas', detail.counts.SENT, 'text-tone-green-fg'], ['Pendentes', detail.counts.PENDING, 'text-fg'], ['Falharam', detail.counts.FAILED, 'text-tone-red-fg']] as const).map(([label, n, tone]) => (
-              <div key={label} className="bg-surface px-4 py-3 flex flex-col gap-1">
+              <div key={label} className="bg-surface px-3 sm:px-4 py-3 flex flex-col gap-1 min-w-0">
                 <span className="text-[12.5px] text-fg-muted">{label}</span>
                 <span className={cn('text-2xl italic font-extrabold tabular-nums', tone)}>{n}</span>
               </div>

@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Kanban, Users, ListTodo, UserCheck, UsersRound, Settings, Target, Megaphone, Trophy, LifeBuoy, ClipboardList, Wallet, FileSignature, FileText, Plug, BarChart3, CalendarDays, type LucideIcon,
+  LayoutDashboard, Kanban, Users, ListTodo, UserCheck, UsersRound, Settings, Target, Megaphone, Trophy, LifeBuoy, ClipboardList, Wallet, FileSignature, FileText, Plug, BarChart3, CalendarDays, Gauge, ScrollText, BellRing, KeyRound, Volleyball, type LucideIcon,
 } from 'lucide-react'
 import type { Role } from '../types'
 
@@ -57,6 +57,18 @@ export const navGroups: NavGroup[] = [
       { to: '/financeiro', icon: Wallet, label: 'Visão geral', roles: ['ADMIN', 'MANAGER'] },
       { to: '/contratos', icon: FileSignature, label: 'Contratos', roles: ['ADMIN', 'MANAGER'] },
       { to: '/financeiro/configuracoes', icon: Plug, label: 'Configurações', roles: ['ADMIN'] },
+    ],
+  },
+  {
+    title: 'ArenaHub',
+    items: [
+      { to: '/arenahub', icon: Gauge, label: 'Painel', end: true, roles: ['ADMIN'] },
+      { to: '/arenahub/arenas', icon: Volleyball, label: 'Arenas', roles: ['ADMIN'] },
+      { to: '/arenahub/usuarios', icon: UsersRound, label: 'Usuários das arenas', roles: ['ADMIN'] },
+      { to: '/arenahub/auditoria', icon: ScrollText, label: 'Auditoria', roles: ['ADMIN'] },
+      { to: '/arenahub/alertas', icon: BellRing, label: 'Alertas', roles: ['ADMIN'] },
+      { to: '/arenahub/seguranca', icon: KeyRound, label: 'Segurança', roles: ['ADMIN'] },
+      { to: '/arenahub/integracoes', icon: Plug, label: 'Integrações', roles: ['ADMIN'] },
     ],
   },
   {

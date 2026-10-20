@@ -1,32 +1,18 @@
-import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import crypto from 'node:crypto'
+import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { env } from '../config/env'
+import { requireInboundApiKey } from '../middlewares/inbound-api-key'
 import * as support from '../services/support.service'
 import { inboundMessageSchema, inboundTicketSchema } from '../schemas/support.schema'
-
-/**
- * Entrada de tickets vindos do ArenaHub (ou de outro sistema), sem usuário logado:
- * autenticação por chave de API no header `x-api-key` (SUPPORT_INBOUND_API_KEY).
- * Sem a variável configurada, as rotas respondem 503 e nada entra.
- */
-async function requireApiKey(request: FastifyRequest, reply: FastifyReply) {
-  const expected = env.SUPPORT_INBOUND_API_KEY
-  if (!expected) return reply.status(503).send({ error: true, message: 'Entrada de tickets desativada (SUPPORT_INBOUND_API_KEY não configurada)', code: 'DISABLED' })
-  const given = request.headers['x-api-key']
-  const a = Buffer.from(typeof given === 'string' ? given : '')
-  const b = Buffer.from(expected)
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return reply.status(401).send({ error: true, message: 'Chave de API inválida', code: 'UNAUTHORIZED' })
-  }
-  return undefined
-}
 
 const strictLimit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }
 const externalParam = z.object({ externalId: z.string().min(1).max(64) })
 
+/**
+ * Entrada de tickets vindos do ArenaHub (ou de outro sistema), sem usuário logado:
+ * autenticação por chave de API no header `x-api-key` (SUPPORT_INBOUND_API_KEY).
+ */
 export async function supportInboundRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', requireApiKey)
+  app.addHook('preHandler', requireInboundApiKey)
 
   app.post('/tickets', strictLimit, async (request, reply) => {
     const input = inboundTicketSchema.parse(request.body)

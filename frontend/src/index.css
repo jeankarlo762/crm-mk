@@ -102,3 +102,15 @@ th {
 .scroll-x::-webkit-scrollbar-thumb:hover { background: rgba(184, 0, 0, 0.75); }
 .dark .overflow-x-auto,
 .dark .scroll-x { scrollbar-color: rgba(255, 90, 82, 0.6) rgba(255, 255, 255, 0.08); }
+
+/* ── iOS: sem zoom automático ao focar campos ───────────────────────────────
+   O Safari do iPhone dá zoom em qualquer campo com fonte < 16px (text-sm etc.).
+   Só abaixo de 640px (breakpoint sm) forçamos 16px; no desktop nada muda.
+   !important porque as utilitárias do Tailwind (text-sm) têm mais especificidade. */
+@media (max-width: 639.98px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

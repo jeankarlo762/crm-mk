@@ -208,7 +208,7 @@ export function explainArenaHubError(status: number, message: string | undefined
   return message ?? `ArenaHub respondeu ${status}`
 }
 
-function networkMessage(err: unknown): string {
+export function networkMessage(err: unknown): string {
   const e = err as Error & { cause?: { code?: string } }
   const code = e.cause?.code
   if (code === 'ECONNREFUSED' || code === 'ENOTFOUND') return `Não foi possível alcançar o ArenaHub (${code}). Confira ARENAHUB_URL.`

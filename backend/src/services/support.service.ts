@@ -215,6 +215,10 @@ export async function inboundTicket(input: InboundTicket) {
       title: input.title,
       description: input.description,
       source: 'ARENAHUB',
+      // Ticket já resolvido/fechado na origem não pode entrar na fila como novo.
+      ...(input.status && { status: input.status }),
+      ...(input.status === 'RESOLVED' && { resolvedAt: new Date() }),
+      ...(input.status === 'CLOSED' && { closedAt: new Date() }),
       attachmentBase64: input.attachmentBase64 ?? null,
       attachmentName: input.attachmentName ?? null,
       ...(input.createdAt && { createdAt: new Date(input.createdAt) }),

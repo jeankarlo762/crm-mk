@@ -580,7 +580,7 @@ export default function SuporteClientesPage() {
             {logins.map((c) => (
               <div key={c.email} className="rounded-xl border border-border p-3.5 text-sm space-y-1">
                 <p className="font-semibold text-fg">{c.name}</p>
-                <p className="text-fg-muted">E-mail: <span className="text-fg">{c.email}</span></p>
+                <p className="text-fg-muted [overflow-wrap:anywhere]">E-mail: <span className="text-fg">{c.email}</span></p>
                 <p className="text-fg-muted">Senha: <span className="text-fg font-mono">{c.password}</span></p>
                 <div className="flex flex-wrap gap-2 pt-1.5">
                   <Button size="sm" variant="secondary" onClick={() => copyText(c.email, 'E-mail copiado')}><Copy size={13} /> E-mail</Button>

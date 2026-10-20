@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
-  DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, useDraggable, useDroppable,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
+import { useKanbanSensors } from '../../../hooks/useKanbanSensors'
 import { SiWhatsapp } from 'react-icons/si'
 import { Phone } from 'lucide-react'
 import { cn } from '../../../utils/cn'
@@ -91,7 +92,7 @@ function DraggableCard({ lead, query, checked, onToggle, onOpen, busy }: { lead:
       {...listeners}
       {...attributes}
       onClick={onOpen}
-      className={cn('cursor-grab active:cursor-grabbing touch-none', (isDragging || busy) && 'opacity-40')}
+      className={cn('cursor-grab active:cursor-grabbing touch-manipulation', (isDragging || busy) && 'opacity-40')}
     >
       <CardView lead={lead} query={query} checked={checked} onToggle={onToggle} />
     </div>
@@ -144,7 +145,7 @@ export function LeadsKanban({ leads, query, selected, updatingId, onToggle, onOp
   onMove: (lead: Lead, status: StatusContato) => void
 }) {
   const [activeId, setActiveId] = useState<string | null>(null)
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const sensors = useKanbanSensors()
 
   const { columns, byStatus } = useMemo(() => {
     const all = [...MAIN_STATUSES, ...EXTRA_STATUSES]
