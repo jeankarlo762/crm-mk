@@ -252,7 +252,8 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
           <>
             {/* Cabeçalho */}
             <div className="px-6 py-4 border-b border-border shrink-0">
-              <div className="flex items-start justify-between gap-3">
+              {/* No celular as 5 ações (40px cada) ficam numa linha acima do nome, senão o título sobra com ~90px. */}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="min-w-0">
                   <h2 className="text-xl font-extrabold text-fg truncate">{lead.name}</h2>
                   <div className="flex flex-wrap items-center gap-2 mt-2">
@@ -264,7 +265,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                     <span className="text-base italic font-extrabold text-fg" title="Total do contrato: valor mensal × prazo + implantação">{formatCurrency(lead.value)}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto">
                   <button onClick={() => setProposalOpen(true)} aria-label="Gerar proposta" title="Gerar proposta (PDF)" className="w-10 h-10 flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
                     <FileText size={16} />
                   </button>

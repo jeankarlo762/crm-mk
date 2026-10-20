@@ -130,11 +130,11 @@ function TabBody({ tab, data, onTab }: { tab: TabKey; data: UserDetail; onTab: (
 
         <section className="rounded-xl border border-border p-4">
           <h3 className="text-base font-bold text-fg mb-3">Oportunidades</h3>
-          <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
             <div><p className="text-xs text-fg-muted">Em andamento</p><p className="font-bold tabular-nums">{leadsSplit.open.length} · {formatCurrency(leadsSplit.open.reduce((s, l) => s + l.value, 0))}</p></div>
             <div><p className="text-xs text-fg-muted">Ganhas</p><p className="font-bold tabular-nums text-tone-green-fg">{leadsSplit.won.length} · {formatCurrency(leadsSplit.won.reduce((s, l) => s + l.value, 0))}</p></div>
             <div><p className="text-xs text-fg-muted">Perdidas</p><p className="font-bold tabular-nums text-tone-red-fg">{leadsSplit.lost.length}</p></div>
-            <div className="col-span-3 text-xs text-fg-muted">Ganhas de clientes que cancelaram ou foram arquivados ({leadsSplit.churned.length}) não entram em "Ganhas": ficam na aba Cancelados.</div>
+            <div className="sm:col-span-3 text-xs text-fg-muted">Ganhas de clientes que cancelaram ou foram arquivados ({leadsSplit.churned.length}) não entram em "Ganhas": ficam na aba Cancelados.</div>
           </div>
         </section>
       </>

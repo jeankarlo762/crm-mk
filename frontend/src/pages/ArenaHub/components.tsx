@@ -138,7 +138,7 @@ export function RowAction({ children, onClick, tone = 'default', disabled, title
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className={cn('inline-flex items-center gap-1.5 min-h-[34px] px-2.5 rounded-lg text-[13px] italic font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed', tones[tone])}
+      className={cn('inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-2.5 rounded-lg text-[13px] italic font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed', tones[tone])}
     >
       {children}
     </button>

@@ -100,7 +100,7 @@ export default function DashboardPage() {
         <div className={cn('flex flex-col gap-4', loading ? 'opacity-60 transition-opacity' : 'transition-opacity')}>
           <section className="flex flex-wrap gap-4">
             {/* Valor no funil: o número que mais importa, em destaque */}
-            <Card className="flex-[2_1_480px] flex flex-col gap-5">
+            <Card className="flex-[2_1_480px] min-w-0 flex flex-col gap-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[13px] italic font-semibold text-fg-muted">Valor no funil</span>
@@ -125,7 +125,7 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="flex-[1_1_240px] flex flex-col gap-3.5">
+            <Card className="flex-[1_1_240px] min-w-0 flex flex-col gap-3.5">
               <span className="text-[13px] italic font-semibold text-fg-muted">Conversão</span>
               <span className="text-4xl sm:text-[44px] leading-none italic font-extrabold tracking-tight text-fg">
                 {k.conversionRate === null ? '—' : `${k.conversionRate.toLocaleString('pt-BR')}%`}
@@ -139,7 +139,7 @@ export default function DashboardPage() {
               </div>
             </Card>
 
-            <Card className="flex-[1_1_240px] flex flex-col gap-3.5">
+            <Card className="flex-[1_1_240px] min-w-0 flex flex-col gap-3.5">
               <span className="text-[13px] italic font-semibold text-fg-muted">Tarefas</span>
               <div className="flex items-baseline gap-2.5">
                 <span className={cn('text-4xl sm:text-[44px] leading-none italic font-extrabold tracking-tight', k.overdueTasks > 0 ? 'text-tone-red-fg' : 'text-fg')}>{k.overdueTasks}</span>

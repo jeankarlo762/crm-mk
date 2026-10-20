@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { ArrowDown, ArrowUp, ClipboardList, Info, Pencil, Plus, Power, Trash2, X } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
@@ -143,7 +143,7 @@ function TemplateEditor({
 
       <Input label="Nome do modelo" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Briefing de configuração padrão" />
 
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <h3 className="text-base font-bold text-fg">Perguntas ({fields.length})</h3>
         <Button variant="secondary" onClick={add}><Plus size={14} /> Adicionar pergunta</Button>
       </div>
@@ -212,6 +212,29 @@ export default function BriefingsPage() {
   const [toDelete, setToDelete] = useState<BriefingTemplate | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const listRef = useRef<HTMLElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
+  // Incrementa a cada abertura pedida pelo usuário — dispara a rolagem até o editor.
+  const [openNonce, setOpenNonce] = useState(0)
+
+  function openEditor(template: BriefingTemplate | null) {
+    setEditor({ open: true, template })
+    setOpenNonce((n) => n + 1)
+  }
+
+  // No celular a lista e o editor ficam empilhados (flex-wrap) e o editor abre lá
+  // embaixo, fora da vista. Só rola quando o editor está ABAIXO da lista; no
+  // desktop (lado a lado) nada acontece.
+  useEffect(() => {
+    if (!openNonce) return
+    const editorEl = editorRef.current
+    const listEl = listRef.current
+    if (!editorEl || !listEl) return
+    const stacked = editorEl.getBoundingClientRect().top >= listEl.getBoundingClientRect().bottom - 1
+    if (!stacked) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    editorEl.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [openNonce])
 
   const load = useCallback(async () => {
     try {
@@ -262,7 +285,7 @@ export default function BriefingsPage() {
       <PageHeader
         title="Modelos de briefing"
         subtitle="Perguntas enviadas ao cliente no cadastro e na configuração. Só um modelo fica em uso por tipo."
-        action={<Button onClick={() => setEditor({ open: true, template: null })}><Plus size={16} /> Novo modelo</Button>}
+        action={<Button onClick={() => openEditor(null)}><Plus size={16} /> Novo modelo</Button>}
       />
 
       <Tabs<BriefingType>
@@ -281,14 +304,14 @@ export default function BriefingsPage() {
         <div className="flex justify-center py-16"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <div className="flex flex-wrap gap-4 items-start">
-          <section aria-label="Modelos" className="flex-[1_1_300px] min-w-0 flex flex-col gap-2.5">
+          <section ref={listRef} aria-label="Modelos" className="flex-[1_1_300px] min-w-0 flex flex-col gap-2.5">
             {list.length === 0 ? (
               <Card>
                 <EmptyState
                   icon={<ClipboardList size={40} />}
                   title="Nenhum modelo cadastrado"
                   description={`Crie um modelo de ${tabLabel.toLowerCase()} e ative-o para poder enviá-lo aos clientes.`}
-                  action={{ label: 'Novo modelo', onClick: () => setEditor({ open: true, template: null }) }}
+                  action={{ label: 'Novo modelo', onClick: () => openEditor(null) }}
                 />
               </Card>
             ) : (
@@ -304,7 +327,7 @@ export default function BriefingsPage() {
                   >
                     <button
                       type="button"
-                      onClick={() => setEditor({ open: true, template: t })}
+                      onClick={() => openEditor(t)}
                       aria-pressed={selected}
                       className="text-left flex flex-col gap-2.5 px-[18px] pt-4 pb-3 rounded-t-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
@@ -322,7 +345,7 @@ export default function BriefingsPage() {
                       </span>
                     </button>
                     <div className="flex flex-wrap gap-1.5 px-3.5 pb-3.5">
-                      <Button size="sm" variant="secondary" onClick={() => setEditor({ open: true, template: t })}><Pencil size={14} /> Editar</Button>
+                      <Button size="sm" variant="secondary" onClick={() => openEditor(t)}><Pencil size={14} /> Editar</Button>
                       <Button size="sm" variant="secondary" loading={busyId === t.id} onClick={() => void toggleActive(t)}>
                         <Power size={14} /> {t.active ? 'Desativar' : 'Ativar'}
                       </Button>
@@ -334,7 +357,7 @@ export default function BriefingsPage() {
             )}
           </section>
 
-          <div className="flex-[2.4_1_560px] min-w-0">
+          <div ref={editorRef} className="flex-[2.4_1_560px] min-w-0 scroll-mt-[72px] lg:scroll-mt-4">
             {editor.open ? (
               <TemplateEditor
                 open={editor.open}
@@ -348,7 +371,7 @@ export default function BriefingsPage() {
                 <ClipboardList size={32} className="text-fg-muted" />
                 <p className="text-sm font-semibold text-fg">Selecione um modelo para editar as perguntas</p>
                 <p className="text-[13px] text-fg-muted max-w-sm">Ou crie um novo modelo de {tabLabel.toLowerCase()}.</p>
-                <Button variant="secondary" onClick={() => setEditor({ open: true, template: null })}><Plus size={16} /> Novo modelo</Button>
+                <Button variant="secondary" onClick={() => openEditor(null)}><Plus size={16} /> Novo modelo</Button>
               </div>
             )}
           </div>

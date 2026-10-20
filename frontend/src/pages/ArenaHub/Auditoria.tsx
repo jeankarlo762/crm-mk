@@ -141,7 +141,7 @@ function AuditoriaContent() {
       />
 
       {!loading && totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-4">
           <p className="text-xs text-fg-muted">Página {page} de {totalPages}</p>
           <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>

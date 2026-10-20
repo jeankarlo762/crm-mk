@@ -181,7 +181,7 @@ function TicketDrawer({ ticketId, onClose, onChanged }: { ticketId: string | nul
           <div className="flex-1 flex items-center justify-center"><Spinner size="lg" className="text-primary-500" /></div>
         ) : (
           <>
-            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-border shrink-0 flex flex-col gap-4">
+            <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-border shrink-0 flex flex-col gap-4 max-h-[50vh] overflow-y-auto sm:max-h-none sm:overflow-visible">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex flex-col gap-1.5">
                   <span className="text-xs italic font-bold text-fg-muted">
@@ -287,11 +287,11 @@ function TicketDrawer({ ticketId, onClose, onChanged }: { ticketId: string | nul
                   placeholder={internal ? 'Nota interna (o cliente não vê)' : 'Resposta para o cliente… Enter envia, Shift+Enter quebra linha'}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={handleFileChange} />
                     <button type="button" onClick={() => fileRef.current?.click()} className="w-10 h-10 inline-flex items-center justify-center rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg" aria-label="Anexar"><Paperclip size={16} /></button>
                     {attachment && (
-                      <span className="inline-flex items-center gap-1 text-xs text-fg-muted">{attachment.name}<button type="button" onClick={clear} aria-label="Remover anexo" className="p-1 rounded hover:text-fg"><X size={12} /></button></span>
+                      <span className="inline-flex items-center gap-1 text-xs text-fg-muted min-w-0 max-w-full"><span className="truncate">{attachment.name}</span><button type="button" onClick={clear} aria-label="Remover anexo" className="p-3 -my-2 sm:p-1 sm:my-0 rounded hover:text-fg shrink-0"><X size={12} /></button></span>
                     )}
                     <label className="inline-flex items-center gap-1.5 min-h-[40px] text-xs font-semibold text-fg-muted cursor-pointer">
                       <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} className="accent-primary-500" /> Nota interna
@@ -396,10 +396,10 @@ function NewTicketModal({ open, onClose, onCreated }: { open: boolean; onClose: 
         <Input label="Categoria" placeholder="Ex.: financeiro, bug, dúvida" value={form.category} onChange={(e) => set('category', e.target.value)} />
         <Select label="Prioridade" value={form.priority} onChange={(e) => set('priority', e.target.value as TicketPriority)} options={TICKET_PRIORITY.map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))} />
         <Select label="Responsável" value={form.assigneeId} onChange={(e) => set('assigneeId', e.target.value)} options={[{ value: '', label: 'Ninguém' }, ...users.map((u) => ({ value: u.id, label: u.name }))]} />
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 min-w-0">
           <input ref={fileRef} type="file" accept={ATTACHMENT_ACCEPT} className="hidden" onChange={handleFileChange} />
           <Button variant="secondary" onClick={() => fileRef.current?.click()}><Paperclip size={14} /> {attachment ? 'Trocar anexo' : 'Anexar (até 2 MB)'}</Button>
-          {attachment && <span className="text-xs text-fg-muted truncate">{attachment.name}</span>}
+          {attachment && <span className="text-xs text-fg-muted truncate min-w-0">{attachment.name}</span>}
         </div>
       </div>
     </Modal>
@@ -564,7 +564,7 @@ export default function SuportePage() {
               ))}
             </ul>
             {data.totalPages > 1 && (
-              <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-border text-[13px] text-fg-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-border text-[13px] text-fg-muted">
                 <span>{data.total} ticket(s) · página {data.page} de {data.totalPages}</span>
                 <div className="flex gap-1">
                   <Button variant="ghost" aria-label="Página anterior" disabled={data.page <= 1} onClick={() => setFilters((f) => ({ ...f, page: (f.page ?? 1) - 1 }))}><ChevronLeft size={16} /></Button>

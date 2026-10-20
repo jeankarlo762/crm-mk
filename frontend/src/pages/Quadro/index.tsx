@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
-  DndContext, DragOverlay, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, pointerWithin, rectIntersection, useDraggable, useDroppable,
   type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
+import { useKanbanSensors } from '../../hooks/useKanbanSensors'
 import { AlignLeft, ArrowLeft, ArrowRight, Calendar, Check, Link2, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
@@ -89,7 +90,7 @@ function DraggableCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
       {...drag.listeners}
       {...drag.attributes}
       onClick={onOpen}
-      className={cn('cursor-grab active:cursor-grabbing touch-none', drag.isDragging && 'opacity-40', drop.isOver && !drag.isDragging && 'ring-2 ring-primary-500 rounded-[10px]')}
+      className={cn('cursor-grab active:cursor-grabbing touch-manipulation', drag.isDragging && 'opacity-40', drop.isOver && !drag.isDragging && 'ring-2 ring-primary-500 rounded-[10px]')}
     >
       <CardView task={task} />
     </div>
@@ -233,7 +234,7 @@ export default function QuadroPage() {
   const [newList, setNewList] = useState<string | null>(null)
   const [deletingList, setDeletingList] = useState<BoardList | null>(null)
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const sensors = useKanbanSensors()
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)

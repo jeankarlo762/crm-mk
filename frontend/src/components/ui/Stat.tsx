@@ -46,13 +46,14 @@ export function FilterStat({ label, value, active, onClick, dotClassName }: { la
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex flex-col items-start gap-1.5 px-4 py-3.5 rounded-xl border bg-surface text-left shadow-card dark:shadow-none transition-colors',
+        // min-w-0 + w-full: o card ocupa a coluna do grid e nunca a ultrapassa (rótulo longo quebra a linha em vez de invadir o vizinho).
+        'flex flex-col items-start gap-1.5 min-w-0 w-full h-full px-4 py-3.5 rounded-xl border bg-surface text-left shadow-card dark:shadow-none transition-colors',
         active ? 'border-primary-500 ring-1 ring-primary-500' : 'border-border hover:border-orange-300',
       )}
     >
-      <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-fg-muted">
-        {dotClassName && <span className={cn('w-2 h-2 rounded-full shrink-0', dotClassName)} />}
-        {label}
+      <span className="flex items-start gap-1.5 max-w-full text-[12.5px] leading-snug font-semibold text-fg-muted">
+        {dotClassName && <span className={cn('w-2 h-2 mt-[5px] rounded-full shrink-0', dotClassName)} />}
+        <span className="min-w-0 break-words">{label}</span>
       </span>
       <span className="text-[26px] leading-none italic font-extrabold text-fg">{value}</span>
     </button>

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { MessageCircle, UserPlus, ListChecks, Trash2, X, ChevronUp } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import type { StatusContato, Responsavel } from '../../../api/lead.api'
@@ -10,13 +10,24 @@ const barBtn = 'inline-flex items-center gap-1.5 min-h-[40px] text-[13px] italic
 function UpMenu({ label, icon, disabled, children }: { label: string; icon: React.ReactNode; disabled: boolean; children: (close: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // No celular os botões quebram linha e o menu (ancorado à esquerda) pode passar
+  // da borda direita: se não couber, alinha pela direita do botão.
+  const [alignRight, setAlignRight] = useState(false)
   useClickOutside(ref, () => setOpen(false), open)
+  useLayoutEffect(() => {
+    if (!open) { setAlignRight(false); return }
+    const anchor = ref.current?.getBoundingClientRect()
+    const menu = menuRef.current
+    if (!anchor || !menu) return
+    setAlignRight(anchor.left + menu.offsetWidth > window.innerWidth - 16)
+  }, [open])
   return (
     <div ref={ref} className="relative">
       <button type="button" className={barBtn} disabled={disabled} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {icon} {label} <ChevronUp size={13} />
       </button>
-      {open && <div role="menu" className={`${menuClass} bottom-full mb-1.5 mt-0 left-0`}>{children(() => setOpen(false))}</div>}
+      {open && <div ref={menuRef} role="menu" className={`${menuClass} bottom-full mb-1.5 mt-0 max-w-[calc(100vw-2rem)] ${alignRight ? 'right-0' : 'left-0'}`}>{children(() => setOpen(false))}</div>}
     </div>
   )
 }

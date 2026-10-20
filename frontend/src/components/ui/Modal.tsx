@@ -44,9 +44,9 @@ export function Modal({ open, onClose, title, children, footer, headerActions, s
           sizes[size],
         )}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-          <h2 className="text-lg font-extrabold text-fg">{title}</h2>
-          <div className="flex items-center gap-1">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border shrink-0">
+          <h2 className="min-w-0 break-words text-lg font-extrabold text-fg">{title}</h2>
+          <div className="flex items-center gap-1 shrink-0">
             {headerActions}
             <button
               onClick={onClose}
@@ -58,10 +58,10 @@ export function Modal({ open, onClose, title, children, footer, headerActions, s
           </div>
         </div>
 
-        <div className="overflow-y-auto flex-1 px-6 py-4">{children}</div>
+        <div className="overflow-y-auto flex-1 px-4 sm:px-6 py-4">{children}</div>
 
         {footer && (
-          <div className="px-6 py-4 border-t border-border flex flex-wrap justify-end gap-3 shrink-0">
+          <div className="px-4 sm:px-6 py-4 border-t border-border flex flex-wrap justify-end gap-3 shrink-0">
             {footer}
           </div>
         )}

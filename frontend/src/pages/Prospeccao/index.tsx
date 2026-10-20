@@ -667,7 +667,7 @@ export default function ProspeccaoPage() {
         </>
       }
     />
-      <div className={cn('flex flex-col gap-5', selected.size > 0 && 'pb-24')}>
+      <div className={cn('flex flex-col gap-5', selected.size > 0 && 'pb-56 sm:pb-36 lg:pb-24')}>
         {/* Abas por nicho: sublinhado vermelho na ativa; o X apaga a aba. */}
         <div role="tablist" aria-label="Nichos" className="flex flex-wrap items-center gap-1 border-b border-border">
           {loadingNichos ? <span className="px-3.5 min-h-[44px] flex items-center"><Spinner size="sm" className="text-primary-500" /></span> : nichos.map((n) => {
