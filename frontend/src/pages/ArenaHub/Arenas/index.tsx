@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Building2, Clock, Pencil, Plus, Trash2, UserCheck } from 'lucide-react'
+import { Building2, Clock, Pencil, Plus, Power, PowerOff, Trash2, UserCheck } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
@@ -137,7 +137,8 @@ function ArenasContent({ creating, setCreating }: { creating: boolean; setCreati
                   <th className={th}>Cliente no CRM</th>
                   <th className={th}>Usuários</th>
                   <th className={`${th} text-right`}>Mensalidade</th>
-                  <th className={th}>Módulos</th>
+                  {/* Módulos também aparecem no detalhe da arena: a coluna só entra em telas largas, para a tabela caber sem rolagem. */}
+                  <th className={`${th} hidden xl:table-cell`}>Módulos</th>
                   <th className={th}>Cadastro</th>
                   <th className={th}>Status</th>
                   <th className={`${th} pr-5`}><span className="sr-only">Ações</span></th>
@@ -181,18 +182,18 @@ function ArenasContent({ creating, setCreating }: { creating: boolean; setCreati
                       </td>
                       <td className={td}>{t._count?.users ?? 0}</td>
                       <td className={`${td} text-right whitespace-nowrap font-semibold`}>{formatCurrency(t.mrrValue)}</td>
-                      <td className={`${td} text-fg-muted whitespace-nowrap text-xs`}>Admin {modules.admin.length} · Operador {modules.operator.length}</td>
+                      <td className={`${td} text-fg-muted whitespace-nowrap text-xs hidden xl:table-cell`}>Admin {modules.admin.length} · Operador {modules.operator.length}</td>
                       <td className={`${td} text-fg-muted whitespace-nowrap`}>{fmtDate(t.createdAt)}</td>
                       <td className={td}><ActiveBadge active={t.active} on="Ativa" off="Inativa" /></td>
                       <td className={`${td} pr-5`} onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                          <RowAction onClick={() => setEditing(t)} title="Editar arena"><Pencil size={14} /> Editar</RowAction>
+                          <RowAction onClick={() => setEditing(t)} title="Editar arena"><Pencil size={15} /></RowAction>
                           {t.active ? (
-                            <RowAction tone="danger" onClick={() => setToDeactivate(t)} disabled={busy}>Desativar</RowAction>
+                            <RowAction tone="danger" onClick={() => setToDeactivate(t)} disabled={busy} title="Desativar arena"><PowerOff size={15} /></RowAction>
                           ) : (
-                            <RowAction tone="success" onClick={() => setActive(t, true)} disabled={busy}>Ativar</RowAction>
+                            <RowAction tone="success" onClick={() => setActive(t, true)} disabled={busy} title="Ativar arena"><Power size={15} /></RowAction>
                           )}
-                          <RowAction tone="danger" onClick={() => setToDelete(t)} disabled={busy} title="Excluir arena"><Trash2 size={14} /></RowAction>
+                          <RowAction tone="danger" onClick={() => setToDelete(t)} disabled={busy} title="Excluir arena"><Trash2 size={15} /></RowAction>
                         </div>
                       </td>
                     </tr>

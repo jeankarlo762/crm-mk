@@ -45,15 +45,6 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    title: 'Suporte',
-    items: [
-      { to: '/suporte', icon: LifeBuoy, label: 'Tickets', end: true },
-      { to: '/suporte/clientes', icon: Kanban, label: 'Pipeline' },
-      { to: '/suporte/base', icon: UserCheck, label: 'Clientes' },
-      { to: '/suporte/briefings', icon: ClipboardList, label: 'Briefings', roles: ['ADMIN', 'MANAGER'] },
-    ],
-  },
-  {
     title: 'Financeiro',
     items: [
       { to: '/financeiro', icon: Wallet, label: 'Visão geral', roles: ['ADMIN', 'MANAGER'] },
@@ -68,6 +59,11 @@ export const navGroups: NavGroup[] = [
       { to: '/arenahub', icon: Gauge, label: 'Painel', end: true, roles: ['ADMIN'] },
       { to: '/arenahub/arenas', icon: Volleyball, label: 'Arenas', roles: ['ADMIN'] },
       { to: '/arenahub/usuarios', icon: UsersRound, label: 'Usuários das arenas', roles: ['ADMIN'] },
+      // Suporte e implantação das arenas (antigo grupo Suporte): visíveis também para gerente/vendedor, conforme cada item.
+      { to: '/suporte', icon: LifeBuoy, label: 'Tickets de suporte', end: true },
+      { to: '/suporte/clientes', icon: Kanban, label: 'Onboarding' },
+      { to: '/suporte/base', icon: UserCheck, label: 'Clientes' },
+      { to: '/suporte/briefings', icon: ClipboardList, label: 'Briefings', roles: ['ADMIN', 'MANAGER'] },
       { to: '/arenahub/auditoria', icon: ScrollText, label: 'Auditoria', roles: ['ADMIN'] },
       { to: '/arenahub/alertas', icon: BellRing, label: 'Alertas', roles: ['ADMIN'] },
       { to: '/arenahub/seguranca', icon: KeyRound, label: 'Segurança', roles: ['ADMIN'] },
