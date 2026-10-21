@@ -9,7 +9,7 @@ vi.mock('./briefing.service', () => ({ sendBriefing: vi.fn() }))
 
 import { env } from '../config/env'
 import { decryptSecret, encryptSecret } from '../utils/crypto'
-import { checkArenaHubConnection, explainArenaHubError, resumeStuckProvisions, runProvision, STALE_PROVISION_MS } from './onboarding.service'
+import { board, checkArenaHubConnection, explainArenaHubError, resumeStuckProvisions, runProvision, STALE_PROVISION_MS } from './onboarding.service'
 
 const fields = [{ id: 'quadras', fieldType: 'COURTS_LIST', label: 'Quadras', required: true }]
 const briefing = { answers: { quadras: [{ name: 'Q1', type: 'Beach' }] }, templateSnapshot: { fields } }
@@ -171,5 +171,19 @@ describe('provisionamento travado', () => {
     expect(where.onboardingStageChangedAt.lt).toBeInstanceOf(Date)
     expect(STALE_PROVISION_MS).toBe(10 * 60_000)
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  })
+
+  it('o quadro só mostra "provisionando" enquanto a chamada ao ArenaHub está de fato em andamento', async () => {
+    const card = { ...customer(), onboardingStageChangedAt: new Date(), scheduledDeliveryAt: null, deliveryMeetLink: null, deliveredAt: null, provisionError: null, contracts: [], briefingRequests: [], lead: null }
+    db.customer.findMany.mockResolvedValue([card])
+    let finish: (r: Response) => void = () => undefined
+    fetchMock.mockReturnValue(new Promise<Response>((r) => { finish = r }))
+
+    expect((await board())[0].provisioning).toBe(false) // nada rodando: a tela oferece "Criar arena"
+    const running = runProvision('c1')
+    expect((await board())[0].provisioning).toBe(true)
+    finish(reply(200, { tenantId: 't1', generatedPasswords: [] }))
+    await running
+    expect((await board())[0].provisioning).toBe(false)
   })
 })

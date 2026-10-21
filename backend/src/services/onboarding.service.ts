@@ -55,6 +55,8 @@ export async function board(scope: Prisma.CustomerWhereInput = {}) {
       stage: c.onboardingStage, stageChangedAt: c.onboardingStageChangedAt,
       scheduledDeliveryAt: c.scheduledDeliveryAt, deliveryMeetLink: c.deliveryMeetLink, deliveredAt: c.deliveredAt,
       provisionedAt: c.provisionedAt, provisionError: c.provisionError, hasArena: !!c.arenahubTenantId,
+      // Chamada ao ArenaHub em andamento agora (o CRM roda numa réplica só): sem ela, "Provisionando..." não é verdade.
+      provisioning: inFlight.has(c.id),
       // Em "Provisionando..." há tempo demais, sem erro nem conclusão: a execução morreu; a tela oferece tentar de novo.
       provisionStale: c.onboardingStage === 'CONFIGURACAO' && !c.provisionedAt && !c.provisionError && Date.now() - c.onboardingStageChangedAt.getTime() > STALE_PROVISION_MS,
       contractState: (c.contracts[0]?.status ?? 'NONE') as ContractState,

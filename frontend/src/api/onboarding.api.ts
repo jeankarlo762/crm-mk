@@ -40,6 +40,8 @@ export interface OnboardingCard {
   /** "Provisionando..." há tempo demais, sem erro nem conclusão: a execução morreu (dá para tentar de novo). */
   provisionStale?: boolean
   hasArena: boolean
+  /** Chamada ao ArenaHub em andamento agora. */
+  provisioning: boolean
   contractState: ContractState
   cadastroBriefing: BriefingStatus | null
   configBriefing: BriefingStatus | null
