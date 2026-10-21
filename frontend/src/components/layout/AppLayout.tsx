@@ -60,17 +60,21 @@ function SidebarContent({ onClose }: { onClose?: () => void }) {
       </div>
 
       <nav aria-label="Menu principal" className="flex-1 px-3 py-4 overflow-y-auto">
-        {navGroups.map((group) => {
+        {navGroups.map((group, index) => {
           const items = group.items.filter((item) => !item.roles || hasRole(...item.roles))
           if (items.length === 0) return null
           const open = openOverride[group.title] ?? group.title === activeGroup
           return (
-            <div key={group.title} className="mb-1.5">
+            // Divisória entre os grupos (o primeiro não tem linha acima).
+            <div key={group.title} className={cn('py-1', index > 0 && 'border-t border-white/[0.08]')}>
               <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => setOpenOverride((prev) => ({ ...prev, [group.title]: !open }))}
-                className="w-full flex items-center justify-between px-3 py-2 text-[11px] italic font-semibold text-gray-400 uppercase tracking-[0.06em] hover:text-gray-200 transition-colors"
+                className={cn(
+                  'w-full flex items-center justify-between px-3 py-2 text-[11px] italic font-semibold uppercase tracking-[0.06em] transition-colors',
+                  group.accent ? 'text-[#DD4B4B] hover:text-[#F08A8A]' : 'text-gray-400 hover:text-gray-200',
+                )}
               >
                 {group.title}
                 <ChevronDown size={14} className={cn('transition-transform', !open && '-rotate-90')} />

@@ -15,6 +15,8 @@ export interface NavItem {
 export interface NavGroup {
   title: string
   items: NavItem[]
+  /** Título do grupo em vermelho, para destacar (ex.: ArenaHub, a administração das arenas). */
+  accent?: boolean
 }
 
 // Registro dos módulos do CRM. Para adicionar um novo segmento (Financeiro,
@@ -61,6 +63,7 @@ export const navGroups: NavGroup[] = [
   },
   {
     title: 'ArenaHub',
+    accent: true,
     items: [
       { to: '/arenahub', icon: Gauge, label: 'Painel', end: true, roles: ['ADMIN'] },
       { to: '/arenahub/arenas', icon: Volleyball, label: 'Arenas', roles: ['ADMIN'] },
