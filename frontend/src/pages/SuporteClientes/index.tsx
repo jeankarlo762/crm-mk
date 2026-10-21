@@ -20,7 +20,7 @@ import { errMsg } from '../../utils/apiError'
 import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateTime, formatPhone, toDateTimeInput } from '../../utils/format'
 import {
-  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, ONBOARDING_STAGES, briefingLink, getBoard, getCredentials, moveStage, provision,
+  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, ONBOARDING_STAGES, briefingLink, checkProvisionConnection, getBoard, getCredentials, moveStage, provision,
   scheduleDelivery, sendBriefing,
   type BriefingStatus, type BriefingType, type Credential, type OnboardingCard, type OnboardingStage,
 } from '../../api/onboarding.api'
@@ -135,11 +135,11 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
       </Link>,
     )
   }
-  // Sem arena e sem chamada em andamento (falhou, ou a automação não chegou a rodar): a gestão inicia à mão.
+  // Sem arena e sem chamada em andamento (falhou, foi interrompida ou a automação não chegou a rodar): a gestão inicia à mão.
   if (card.stage === 'CONFIGURACAO' && !card.provisionedAt && !card.provisioning && canManage) {
     secondary.push(
       <Button key="retry" size="sm" variant="secondary" onClick={() => a.onProvision(card)} loading={busy}>
-        <RefreshCw size={14} /> {card.provisionError ? 'Tentar novamente' : 'Criar arena'}
+        <RefreshCw size={14} /> {card.provisionError || card.provisionStale ? 'Tentar novamente' : 'Criar arena'}
       </Button>,
     )
   }
@@ -199,7 +199,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
           <CheckItem state={CONTRACT_CHECK[card.contractState]}>{CONTRACT_STATE_LABEL[card.contractState]}</CheckItem>
         )}
         {(card.stage === 'CADASTRO' || card.stage === 'BRIEFING_CONFIG') && <BriefingCheck b={briefing} />}
-        {card.stage === 'CONFIGURACAO' && !card.provisionError && !card.provisionedAt && (
+        {card.stage === 'CONFIGURACAO' && !card.provisionError && !card.provisionedAt && !card.provisionStale && (
           card.provisioning ? (
             <CheckItem state="wait" icon={<Spinner size="sm" className="!w-3 !h-3" />}>Provisionando...</CheckItem>
           ) : (
@@ -210,6 +210,7 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
           <CheckItem state="ok">Provisionado</CheckItem>
         )}
         {card.stage === 'CONFIGURACAO' && card.provisionError && <CheckItem state="error">Falha no provisionamento</CheckItem>}
+        {card.stage === 'CONFIGURACAO' && card.provisionStale && <CheckItem state="error">Provisionamento interrompido</CheckItem>}
         {card.stage === 'ENTREGA' && (
           card.scheduledDeliveryAt ? (
             <CheckItem state="ok" icon={<Calendar size={11} strokeWidth={2.5} />}>Entrega em {formatDateTime(card.scheduledDeliveryAt)}</CheckItem>
@@ -224,6 +225,9 @@ function KanbanCard({ card, canManage, busy, ...a }: CardProps) {
 
       {card.stage === 'CONFIGURACAO' && card.provisionError && (
         <p className="text-xs text-tone-red-fg bg-tone-red-bg rounded-lg px-2.5 py-1.5 break-words">{card.provisionError}</p>
+      )}
+      {card.stage === 'CONFIGURACAO' && card.provisionStale && (
+        <p className="text-xs text-tone-red-fg bg-tone-red-bg rounded-lg px-2.5 py-1.5">A criação da arena não terminou (o servidor pode ter reiniciado). Use "Tentar novamente".</p>
       )}
 
       {card.stage === 'ENTREGA' && card.deliveryMeetLink && (
@@ -370,9 +374,24 @@ export default function SuporteClientesPage() {
     }
   }
 
+  const [testing, setTesting] = useState(false)
+  async function testConnection() {
+    setTesting(true)
+    try {
+      const r = await checkProvisionConnection()
+      if (r.ok) toast.success(r.message)
+      else toast.error(r.message, { duration: 9000 })
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível testar a conexão')
+    } finally {
+      setTesting(false)
+    }
+  }
+
   async function onProvision(card: OnboardingCard) {
     setBusy(card.id, true)
     try {
+      // A rota espera o ArenaHub terminar: ao voltar sem erro, a arena já existe.
       await provision(card.id)
       toast.success('Arena criada no ArenaHub')
     } catch (err) {
@@ -448,9 +467,16 @@ export default function SuporteClientesPage() {
           </>
         }
         action={
-          <Button variant="secondary" onClick={() => load()} loading={refreshing}>
-            <RefreshCw size={16} /> Atualizar
-          </Button>
+          <>
+            {canManage && (
+              <Button variant="secondary" onClick={() => void testConnection()} loading={testing} title="Confere o endereço, a rota e a chave da integração com o ArenaHub, sem criar nada">
+                Testar conexão com o ArenaHub
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => load()} loading={refreshing}>
+              <RefreshCw size={16} /> Atualizar
+            </Button>
+          </>
         }
       />
 
@@ -560,7 +586,7 @@ export default function SuporteClientesPage() {
             {logins.map((c) => (
               <div key={c.email} className="rounded-xl border border-border p-3.5 text-sm space-y-1">
                 <p className="font-semibold text-fg">{c.name}</p>
-                <p className="text-fg-muted">E-mail: <span className="text-fg">{c.email}</span></p>
+                <p className="text-fg-muted [overflow-wrap:anywhere]">E-mail: <span className="text-fg">{c.email}</span></p>
                 <p className="text-fg-muted">Senha: <span className="text-fg font-mono">{c.password}</span></p>
                 <div className="flex flex-wrap gap-2 pt-1.5">
                   <Button size="sm" variant="secondary" onClick={() => copyText(c.email, 'E-mail copiado')}><Copy size={13} /> E-mail</Button>

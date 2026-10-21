@@ -4,6 +4,7 @@ import { buildApp } from './app'
 import { initSeedIfNeeded } from './seed'
 import { startInvestigationWorker, stopInvestigationWorker } from './services/site-classify-queue.service'
 import { backfillProspectStates } from './services/geo-uf.service'
+import { resumeStuckProvisions } from './services/onboarding.service'
 
 const app = buildApp()
 
@@ -13,6 +14,10 @@ async function start() {
     await app.listen({ port: env.PORT, host: '0.0.0.0' })
     app.log.info(`CRM MK rodando na porta ${env.PORT} (${env.NODE_ENV})`)
     startInvestigationWorker() // fila persistente da investigação de site da Prospecção
+    // Clientes parados em "Provisionando..." (execução que morreu num reinício) voltam a provisionar.
+    resumeStuckProvisions()
+      .then((n) => { if (n) app.log.info(`[onboarding] retomando o provisionamento de ${n} cliente(s) parado(s)`) })
+      .catch((err) => app.log.warn({ err }, '[onboarding] falha ao retomar provisionamentos'))
     // Prospects antigos sem UF ganham a UF pela cidade (uma passada rápida, só nas linhas sem estado).
     backfillProspectStates()
       .then((r) => { if (r.scanned) app.log.info(`[prospeccao] UF preenchida em ${r.filled} de ${r.scanned} prospects sem estado`) })

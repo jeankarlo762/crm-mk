@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
 import {
-  DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, useDraggable, useDroppable,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
+import { useKanbanSensors } from '../../hooks/useKanbanSensors'
 import { Plus, Search, CheckSquare, Clock, List } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
@@ -75,7 +76,7 @@ function DraggableLead({ lead, onOpen }: { lead: Lead; onOpen: (id: string) => v
       {...listeners}
       {...attributes}
       onClick={() => onOpen(lead.id)}
-      className={cn('cursor-grab active:cursor-grabbing touch-none', isDragging && 'opacity-40')}
+      className={cn('cursor-grab active:cursor-grabbing touch-manipulation', isDragging && 'opacity-40')}
     >
       <LeadCardView lead={lead} />
     </div>
@@ -95,7 +96,7 @@ function Column({ stage, leads, onOpen, onAdd }: { stage: Stage; leads: Lead[]; 
           <span className="text-[11.5px] font-semibold text-fg-muted bg-surface border border-border rounded-full px-2 py-0.5">{leads.length}</span>
         </div>
         {onAdd && (
-          <button onClick={onAdd} aria-label={`Novo lead em ${stage.name}`} className="p-1 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
+          <button onClick={onAdd} aria-label={`Novo lead em ${stage.name}`} className="p-3 -my-2 -mr-2 sm:p-1 sm:my-0 sm:mr-0 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
             <Plus size={16} />
           </button>
         )}
@@ -133,7 +134,7 @@ export default function PipelinePage() {
   const [lostPending, setLostPending] = useState<{ lead: Lead; target: Stage } | null>(null)
   const [movingLost, setMovingLost] = useState(false)
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const sensors = useKanbanSensors()
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)

@@ -253,7 +253,7 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
           {/* Cenários de prazo */}
           <div>
             <p className="text-[13px] font-semibold text-fg-muted mb-2">Prazo do contrato</p>
-            <div role="radiogroup" aria-label="Prazo do contrato" className="grid grid-cols-3 gap-3">
+            <div role="radiogroup" aria-label="Prazo do contrato" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {TERM_OPTIONS.map((t) => {
                 const selected = term === String(t)
                 return (

@@ -264,8 +264,8 @@ export function LeadsTable({
                 </td>
                 <td className="px-3 py-3" onClick={stop}><ContactCell lead={l} /></td>
                 <td className="px-3 py-3">
-                  <div className="flex items-center gap-1 whitespace-nowrap">
-                    <ClassificationPill lead={l} />
+                  <div className="flex flex-wrap items-center gap-1 min-w-0">
+                    <ClassificationPill lead={l} className="max-w-full !whitespace-normal" />
                     <button type="button" onClick={(e) => { stop(e); h.onReverificar(l) }} aria-label={`Reverificar ${l.arenaName}`}
                       title={l.verificadoEm ? `Verificado em ${new Date(l.verificadoEm).toLocaleDateString('pt-BR')}. Reverificar` : 'Ainda não verificado. Reverificar'}
                       className="w-7 h-7 inline-flex items-center justify-center rounded-md text-fg-muted hover:text-fg hover:bg-surface opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">

@@ -41,8 +41,8 @@ export function KpiGrid({ children }: { children: ReactNode }) {
 export function Section({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <Card className="mb-6">
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="min-w-0">
           <h2 className="text-base font-bold text-fg">{title}</h2>
           {hint && <p className="text-xs text-fg-muted mt-0.5">{hint}</p>}
         </div>

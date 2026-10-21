@@ -37,6 +37,8 @@ export interface OnboardingCard {
   deliveredAt: string | null
   provisionedAt: string | null
   provisionError: string | null
+  /** "Provisionando..." há tempo demais, sem erro nem conclusão: a execução morreu (dá para tentar de novo). */
+  provisionStale?: boolean
   hasArena: boolean
   /** Chamada ao ArenaHub em andamento agora. */
   provisioning: boolean
@@ -80,6 +82,8 @@ export const getBoard = () => api.get<OnboardingCard[]>('/support/onboarding').t
 export const moveStage = (id: string, stage: OnboardingStage) => api.patch(`/support/onboarding/${id}/stage`, { stage }).then((r) => r.data)
 export const scheduleDelivery = (id: string, scheduledDeliveryAt: string, deliveryMeetLink: string | null) =>
   api.patch(`/support/onboarding/${id}/delivery`, { scheduledDeliveryAt, deliveryMeetLink }).then((r) => r.data)
+/** Testa endereço, rota e chave da integração com o ArenaHub, sem criar nada. */
+export const checkProvisionConnection = () => api.post<{ ok: boolean; message: string }>('/support/onboarding/provision-check').then((r) => r.data)
 export const provision = (id: string) => api.post<{ tenantId: string }>(`/support/onboarding/${id}/provision`).then((r) => r.data)
 export const getCredentials = (id: string) => api.get<Credential[]>(`/support/onboarding/${id}/credentials`).then((r) => r.data)
 export const listBriefings = (id: string) => api.get<BriefingRequest[]>(`/support/onboarding/${id}/briefings`).then((r) => r.data)

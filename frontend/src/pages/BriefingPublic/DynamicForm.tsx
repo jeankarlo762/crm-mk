@@ -304,12 +304,12 @@ function CourtsListField({ value, onChange, errors }: RowProps<BriefingCourtItem
               </button>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Input label="Nome" value={c.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Quadra 1" error={errors?.[`${idx}.name`]} />
             <Input label="Tipo" value={c.type} onChange={(e) => update(idx, { type: e.target.value })} placeholder="Society, Beach Tennis..." error={errors?.[`${idx}.type`]} />
             <Input label="Preço por horário (R$)" type="number" min={0} step="0.01" value={c.pricePerSlot} onChange={(e) => update(idx, { pricePerSlot: Number(e.target.value) })} error={errors?.[`${idx}.pricePerSlot`]} />
             <Input label="Duração do horário (min)" type="number" min={1} value={c.slotMinutes} onChange={(e) => update(idx, { slotMinutes: Number(e.target.value) })} error={errors?.[`${idx}.slotMinutes`]} />
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <Input
                 label="Capacidade (opcional)"
                 type="number"
@@ -415,7 +415,7 @@ function BarProductsField({ value, onChange, errors, categories }: RowProps<Brie
               <Trash2 size={15} />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Input label="Nome" value={p.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Água mineral" error={errors?.[`${idx}.name`]} />
             {categories.length > 0 ? (
               <Select
@@ -465,7 +465,7 @@ function UsersField({ value, onChange, errors }: RowProps<BriefingUserItem[]>) {
                 <Trash2 size={15} />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Input label="Nome" value={u.name} onChange={(e) => update(idx, { name: e.target.value })} placeholder="Nome completo" error={errors?.[`${idx}.name`]} />
               <Select
                 label="Cargo"
@@ -474,7 +474,7 @@ function UsersField({ value, onChange, errors }: RowProps<BriefingUserItem[]>) {
                 onChange={(e) => update(idx, { role: e.target.value as 'ADMIN' | 'OPERATOR' })}
                 error={errors?.[`${idx}.role`]}
               />
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <Input
                   label="E-mail"
                   type="email"
@@ -545,7 +545,7 @@ function TimePeriodsField({ value, onChange, errors, warnings }: RowProps<Briefi
               })}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Input label="Valor do horário (R$, opcional)" type="number" min={0} step="0.01" value={p.price ?? ''} onChange={(e) => update(idx, { price: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.price`]} />
             <Input label="Valor promocional (R$, opcional)" type="number" min={0} step="0.01" value={p.promoPrice ?? ''} onChange={(e) => update(idx, { promoPrice: e.target.value === '' ? undefined : Number(e.target.value) })} error={errors?.[`${idx}.promoPrice`]} />
           </div>
@@ -582,7 +582,7 @@ function CouponsField({ value, onChange, errors }: RowProps<BriefingCouponItem[]
               <Trash2 size={15} />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Input
               label="Código"
               value={c.code}
@@ -647,7 +647,7 @@ function BusinessInfoField({ value, onChange, errors }: RowProps<BriefingBusines
   const documentDigits = (value.document ?? '').replace(/\D/g, '')
   const documentInvalid = documentDigits !== '' && documentDigits.length !== 14
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <Input label="Nome da arena" error={errors?.arenaName} value={value.arenaName} onChange={(e) => update({ arenaName: e.target.value })} placeholder="Nome do seu espaço esportivo" />
       <Input label="Nome do dono" error={errors?.ownerName} value={value.ownerName} onChange={(e) => update({ ownerName: e.target.value })} placeholder="Nome completo do responsável legal" />
       <Input label="Razão social" error={errors?.legalName} value={value.legalName} onChange={(e) => update({ legalName: e.target.value })} placeholder="Nome registrado no CNPJ" />

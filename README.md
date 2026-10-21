@@ -239,6 +239,22 @@ respostas no CRM; o que já foi aplicado na arena se ajusta no ArenaHub.
 | `GET /api/support/customers/:id/overview` | dados da visão geral (cadastro, implantação, contratos, tickets e o último briefing de cada tipo) |
 | `PUT /api/support/onboarding/:id/briefings/:type/answers` | equipe grava as respostas (`{ answers }`); `type` = `CADASTRO` ou `CONFIGURACAO` |
 
+## ArenaHub (antigo Super Admin do ArenaHub)
+
+Administração das arenas do ArenaHub, só para `ADMIN`: painel, arenas (criar, editar, módulos liberados, acesso temporário,
+link público, ativar/desativar, excluir; detalhe com resumo, quadras e usuários), usuários de todas as arenas, auditoria
+global, alertas de falha de envio, master key e integrações globais (Gmail das notificações de reserva e app WhatsApp Cloud).
+
+O CRM não lê o banco do ArenaHub: `/api/arenahub/*` repassa para a API de administração do ArenaHub
+(`/api/integrations/crm/admin/*`) com a mesma URL e chave do provisionamento (`ARENAHUB_URL`, `ARENAHUB_PROVISION_API_KEY`).
+A lista de rotas repassadas é fechada (`routes/arenahub.routes.ts`), os ids de caminho são validados e cada ação que altera
+algo gera um evento de auditoria `arenahub.*`. Na lista de arenas, cada uma mostra o cliente do CRM ligado por
+`arenahubTenantId`.
+
+Do ArenaHub para o CRM, com `SUPPORT_INBOUND_API_KEY`: os tickets das arenas entram no Suporte (as respostas voltam para a
+arena por sincronização) e o formulário "Tenho interesse" do site cria um lead na primeira etapa do funil, com origem
+`Site` (`POST /api/public/site-leads`).
+
 ## Financeiro (portado do Super Admin do ArenaHub)
 
 Menu **Financeiro**: *Visão geral* e *Contratos* para `ADMIN`/`MANAGER`; *Integrações* só `ADMIN`. Rotas em

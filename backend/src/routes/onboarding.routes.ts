@@ -44,6 +44,9 @@ export async function onboardingRoutes(app: FastifyInstance) {
     return reply.send(await onboarding.scheduleDelivery(id, input.scheduledDeliveryAt, input.deliveryMeetLink))
   })
 
+  // Testa endereço, rota e chave da integração com o ArenaHub sem criar nada.
+  app.post('/onboarding/provision-check', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (_request, reply) => reply.send(await onboarding.checkArenaHubConnection()))
+
   app.post('/onboarding/:id/provision', { preHandler: [requireRole('ADMIN', 'MANAGER')] }, async (request, reply) => {
     const { id } = idParam.parse(request.params)
     return reply.send(await onboarding.runProvision(id))
