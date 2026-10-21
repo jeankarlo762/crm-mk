@@ -37,7 +37,8 @@ export function ScrollX({ children, className }: { children: ReactNode; classNam
       {overflow && !atEnd && (
         <>
           <div className="pointer-events-none absolute right-0 top-0 bottom-2 w-14 bg-gradient-to-l from-surface to-transparent rounded-r-xl" />
-          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] italic font-semibold uppercase tracking-wide text-primary-soft-fg bg-surface/90 border border-border px-2 py-1 rounded-full shadow-card">
+          {/* No topo (altura do cabeçalho da tabela), nunca no meio das linhas: no meio parecia um erro sobre as ações. */}
+          <span className="pointer-events-none absolute right-2 top-2.5 text-[10px] italic font-semibold uppercase tracking-wide text-primary-soft-fg bg-surface/90 border border-border px-2 py-1 rounded-full shadow-card">
             deslize →
           </span>
         </>
