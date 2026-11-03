@@ -154,6 +154,8 @@ export interface Customer {
   archiveReason: string | null
   notes: string | null
   arenahubTenantId: string | null
+  /** MK_ARENA | MK_CORE | MK_GROWTH | OUTROS; null = automático. */
+  productLine: 'MK_ARENA' | 'MK_CORE' | 'MK_GROWTH' | 'OUTROS' | null
   createdAt: string
   lead: {
     id: string
