@@ -22,14 +22,16 @@ import {
 import { STATUS_LABEL as TICKET_STATUS_LABEL, type TicketStatus } from '../../api/support.api'
 import { BriefingAnswersView } from './BriefingAnswersView'
 import { CustomerDocumentsTab } from './CustomerDocumentsTab'
+import { CustomerFinanceTab } from './CustomerFinanceTab'
 import { useAuthStore } from '../../store/auth.store'
 import { BriefingAnswersEditor, type BriefingAnswersEditorHandle } from './BriefingAnswersEditor'
 
-type Tab = 'overview' | 'CADASTRO' | 'CONFIGURACAO' | 'DOCUMENTOS'
+type Tab = 'overview' | 'CADASTRO' | 'CONFIGURACAO' | 'FINANCEIRO' | 'DOCUMENTOS'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'overview', label: 'Visão geral' },
   { key: 'CADASTRO', label: 'Briefing' },
   { key: 'CONFIGURACAO', label: 'Configuração' },
+  { key: 'FINANCEIRO', label: 'Financeiro' },
   { key: 'DOCUMENTOS', label: 'Documentos' },
 ]
 
@@ -277,7 +279,7 @@ function OverviewDialog({ customerId }: { customerId: string }) {
   const [saving, setSaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const editorRef = useRef<BriefingAnswersEditorHandle>(null)
-  // Documentos (contrato assinado etc.) são só para gerente/administrador.
+  // Financeiro e Documentos (contrato assinado etc.) são só para gerente/administrador.
   const canSeeDocs = useAuthStore((s) => s.hasRole('ADMIN', 'MANAGER'))
 
   const load = useCallback(async (id: string) => {
@@ -381,7 +383,7 @@ function OverviewDialog({ customerId }: { customerId: string }) {
             ariaLabel="Seções do cliente"
             value={tab}
             onChange={goTo}
-            items={TABS.filter((t) => t.key !== 'DOCUMENTOS' || canSeeDocs).map((t) => ({
+            items={TABS.filter((t) => (t.key !== 'DOCUMENTOS' && t.key !== 'FINANCEIRO') || canSeeDocs).map((t) => ({
               value: t.key,
               label: (
                 <>
@@ -398,6 +400,8 @@ function OverviewDialog({ customerId }: { customerId: string }) {
             <OverviewTab c={data} onGoTo={goTo} onNavigate={close} />
           ) : tab === 'DOCUMENTOS' ? (
             <CustomerDocumentsTab customerId={data.id} />
+          ) : tab === 'FINANCEIRO' ? (
+            <CustomerFinanceTab customerId={data.id} />
           ) : (
             <BriefingTab
               c={data}

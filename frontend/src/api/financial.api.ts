@@ -286,3 +286,41 @@ export async function createSubaccount(customerId: string, input: SubaccountInpu
   const { data } = await api.post<PaymentAccountRow['payment']>(`/financial/payments/accounts/${customerId}`, input)
   return data
 }
+
+// ── Financeiro do cliente (aba na visão geral) ───────────────────────────────
+
+/** Vencimentos do mesmo dia (mensalidade + parcela da implantação). Datas "AAAA-MM-DD". */
+export interface DueGroup { date: string; amount: number; items: { label: string; amount: number }[] }
+
+export interface CustomerBilling {
+  mrrValue: number
+  setupFee: number
+  active: boolean
+  churnedAt: string | null
+  paymentDays: number[]
+  contract: null | {
+    id: string
+    title: string
+    monthlyValue: number
+    setupFee: number
+    setupFeeInstallments: number
+    paymentDay: number | null
+    startDate: string
+    signedAt: string | null
+    durationMonths: number | null
+    minimumTermEnd: string | null
+  }
+  signedContracts: number
+  nextDue: DueGroup | null
+  upcoming: DueGroup[]
+  setup: { total: number; installments: number; remainingCount: number; remainingAmount: number }
+  paymentAccountStatus: 'NONE' | 'PENDING' | 'ACTIVE' | 'ERROR'
+}
+
+export async function getCustomerBilling(customerId: string): Promise<CustomerBilling> {
+  const { data } = await api.get<CustomerBilling>(`/financial/customers/${customerId}/billing`)
+  return data
+}
+
+/** "AAAA-MM-DD" → "dd/mm/aaaa" (sem passar por Date, para não trocar o dia por fuso). */
+export const fmtYmd = (s: string | null | undefined) => (s ? s.split('-').reverse().join('/') : '—')
