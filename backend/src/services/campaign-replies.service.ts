@@ -34,9 +34,9 @@ let registered = false
 export function startReplyTracking(): void {
   if (registered || process.env.VITEST) return
   registered = true
-  // Import dinâmico: o Baileys depende de binário nativo que pode falhar em algumas plataformas (ver campaign.service.ts).
-  import('./baileys.service')
-    .then((baileys) => baileys.onIncomingMessage(async (tenantId, phone) => {
+  // As mensagens chegam pelo webhook da Evolution API (rota /api/public/whatsapp/webhook/:secret).
+  import('./evolution.service')
+    .then((wa) => wa.onIncomingMessage(async (tenantId, phone) => {
       if (tenantId !== CAMPAIGN_WA_KEY) return
       await registerReply(phone)
     }))

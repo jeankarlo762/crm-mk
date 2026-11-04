@@ -22,6 +22,7 @@ import { calendarRoutes, googleCalendarCallbackRoutes } from './calendar.routes'
 import { proposalRoutes } from './proposals.routes'
 import { arenahubRoutes } from './arenahub.routes'
 import { siteLeadRoutes } from './site-leads.routes'
+import { whatsappWebhookRoutes } from './whatsapp-webhook.routes'
 
 // Cada módulo de segmento futuro entra aqui com o seu próprio prefixo
 // (ex.: /api/financeiro, /api/suporte), mantendo auth/usuários compartilhados.
@@ -64,5 +65,6 @@ export async function registerRoutes(app: FastifyInstance) {
 
   // ── Módulo ArenaHub (antigo Super Admin do ArenaHub) ──
   app.register(arenahubRoutes, { prefix: '/api/arenahub' }) // administração das arenas (ADMIN), via API do ArenaHub
+  app.register(whatsappWebhookRoutes, { prefix: '/api/public/whatsapp' }) // Evolution API → CRM (respostas às campanhas), segredo no path
   app.register(siteLeadRoutes, { prefix: '/api/public/site-leads' }) // formulário do site, repassado pelo ArenaHub
 }
