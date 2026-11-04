@@ -149,7 +149,7 @@ as rotas ficam em `/api/commercial/nichos`, `/api/commercial/prospects` e `/api/
 - **Investigação de site**: worker em fila no Postgres que decide se o negócio tem site próprio (Google Place Details,
   Tavily, Instagram/Meta e HTTP), com orçamento rígido por API, cache e tela "Consumo". Alimenta o público
   "só quem não tem site" das campanhas.
-- **Campanhas**: disparo em massa por WhatsApp via Baileys (QR code na própria tela, sessão guardada no banco),
+- **Campanhas**: disparo em massa por WhatsApp via Evolution API (QR code na própria tela, sessão mantida no serviço `evolution-api`),
   variações de mensagem, intervalo entre envios, pausa/retomada; cada envio avança o status de contato do prospect.
 - **Diferenças em relação ao ArenaHub**: o responsável do prospect é um usuário do CRM (não mais "Max"/"Jean");
   o painel do prospect tem **Converter em lead do funil**, que cria o lead no Comercial com origem "Prospecção" e
@@ -158,7 +158,8 @@ as rotas ficam em `/api/commercial/nichos`, `/api/commercial/prospects` e `/api/
 **Variáveis** (todas no `.env.example`): `GOOGLE_PLACES_API_KEY`, `TAVILY_API_KEY` (opcional), `META_IG_BUSINESS_ID` +
 `META_ACCESS_TOKEN` (opcional), os orçamentos `*_BUDGET` e os ciclos `*_QUOTA_RESET`. Sem orçamento e ciclo o provedor
 fica **bloqueado** (nunca opera sem teto); sem a chave do Google a busca falha com mensagem clara. Campanhas não
-precisam de variável.
+usam `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` e `WHATSAPP_WEBHOOK_BASE_URL` (respostas chegam pelo webhook
+`/api/public/whatsapp/webhook/:segredo`, cadastrado automaticamente ao conectar).
 
 **Migrar os dados do ArenaHub** (prospects, campanhas, evidências, sessão do WhatsApp):
 
@@ -172,8 +173,10 @@ SOURCE_DATABASE_URL=postgresql://...arenahub... npm run db:import-arenahub -- --
 Ids são preservados e o script usa upsert, então pode ser repetido. Campanhas que estavam rodando chegam pausadas.
 Scripts operacionais também portados: `db:reconcile-quota`, `db:reprocess-scores`, `db:reclassify-websites`.
 
-**Atenção com o Baileys**: é WhatsApp Web não oficial; o número pode ser bloqueado pelo WhatsApp. Só uma instância do
-backend pode rodar (a sessão e o loop de envio ficam em memória).
+**Evolution API** (serviço `evolution-api` no Railway, imagem `evoapicloud/evolution-api:v2.3.7`, sem domínio público,
+dados no schema `evolution_api` do mesmo Postgres, sem Redis). Não suba para a 2.4+ sem checar: ela passou a exigir
+ativação de licença. É WhatsApp Web não oficial (usa o Baileys por dentro); o número pode ser bloqueado pelo WhatsApp. Só uma instância do
+backend pode rodar (o loop de envio fica em memória). A tabela `WhatsAppAuth` (sessão do antigo Baileys) não é mais usada.
 
 ### Estado (UF) das arenas
 

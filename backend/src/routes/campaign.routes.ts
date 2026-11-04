@@ -11,8 +11,7 @@ export async function campaignRoutes(app: FastifyInstance) {
   app.addHook('preHandler', authenticate)
   app.addHook('preHandler', requireSuperAdmin)
 
-  // WhatsApp da campanha (conexão própria, não-oficial via QR — ver
-  // campaign.service.ts CAMPAIGN_WA_KEY)
+  // WhatsApp da campanha (Evolution API, conexão por QR — ver evolution.service.ts)
   app.get('/whatsapp/status', async (_req: FastifyRequest, reply: FastifyReply) => {
     return reply.send(await campaignService.getWhatsAppStatus())
   })

@@ -30,6 +30,16 @@ const envSchema = z.object({
   // JWT_SECRET: trocar o JWT_SECRET então invalida os segredos já gravados.
   ENCRYPTION_KEY: z.preprocess(blankToUndefined, z.string().min(32).optional()),
 
+  // ── WhatsApp das campanhas (Evolution API, serviço "evolution-api" no mesmo projeto do Railway) ─────────
+  // EVOLUTION_API_URL = endereço da Evolution (rede privada: http://evolution-api.railway.internal:8080),
+  // EVOLUTION_API_KEY = AUTHENTICATION_API_KEY da Evolution. Sem os dois, as campanhas não enviam.
+  // EVOLUTION_INSTANCE = nome da instância (criada sozinha no primeiro "Conectar").
+  // WHATSAPP_WEBHOOK_BASE_URL = URL pública DESTE backend (sem /api): o CRM cadastra o webhook na Evolution sozinho.
+  EVOLUTION_API_URL: z.preprocess(blankToUndefined, z.string().url().optional()),
+  EVOLUTION_API_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+  EVOLUTION_INSTANCE: z.preprocess(blankToUndefined, z.string().regex(/^[\w-]+$/).default('crm-mk-campanhas')),
+  WHATSAPP_WEBHOOK_BASE_URL: z.preprocess(blankToUndefined, z.string().url().optional()),
+
   // ── Calendário (Google Calendar + Meet) ──────────────────────────────────────────────────────────────
   // Credenciais OAuth (Google Cloud Console → APIs e serviços → Credenciais → ID do cliente OAuth, app da Web).
   // GOOGLE_OAUTH_REDIRECT_URI = URL pública do backend + /api/public/google-calendar/callback (cadastrada no Google).

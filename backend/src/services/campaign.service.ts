@@ -6,11 +6,9 @@ import { compareLeads } from './lead.service'
 import { renderCampaignMessage } from '../utils/campaign-variables'
 import { startReplyTracking } from './campaign-replies.service'
 
-// Sessão de WhatsApp própria da campanha (mesma conexão Baileys/não-oficial
-// do resto do sistema — ver baileys.service.ts — mas isolada num "tenant"
-// sintético, já que quem opera isso é o Super Admin, sem tenantId). Import
-// sempre dinâmico: o módulo depende de um binário nativo que pode falhar em
-// algumas plataformas (mesmo motivo de whatsapp.service.ts).
+// Sessão de WhatsApp da campanha, via Evolution API (ver evolution.service.ts). A chave
+// identifica a campanha como "tenant" sintético, já que quem opera isso é o
+// Super Admin, sem tenantId.
 const CAMPAIGN_WA_KEY = 'campaign-broadcast'
 
 // Cadência: cada mensagem enviada por uma campanha empurra o lead pro próximo status.
@@ -32,19 +30,20 @@ function conflict(message: string) {
 // ─── Conexão WhatsApp da campanha ───────────────────────────────────────────
 
 export async function getWhatsAppStatus() {
-  const baileys = await import('./baileys.service')
-  return baileys.getInfo(CAMPAIGN_WA_KEY)
+  const wa = await import('./evolution.service')
+  await wa.refreshInfo()
+  return wa.getInfo(CAMPAIGN_WA_KEY)
 }
 
 export async function connectWhatsApp() {
-  const baileys = await import('./baileys.service')
-  await baileys.connect(CAMPAIGN_WA_KEY)
-  return baileys.getInfo(CAMPAIGN_WA_KEY)
+  const wa = await import('./evolution.service')
+  await wa.connect(CAMPAIGN_WA_KEY)
+  return wa.getInfo(CAMPAIGN_WA_KEY)
 }
 
 export async function disconnectWhatsApp() {
-  const baileys = await import('./baileys.service')
-  await baileys.disconnect(CAMPAIGN_WA_KEY)
+  const wa = await import('./evolution.service')
+  await wa.disconnect(CAMPAIGN_WA_KEY)
 }
 
 // ─── Campanhas ───────────────────────────────────────────────────────────────
@@ -287,10 +286,10 @@ export async function pauseCampaign(id: string) {
 // pausa a campanha SEM consumir a fila. Antes, cada destinatário era marcado FAILED e nunca mais reenviado.
 const WA_WAIT_MS = 60_000
 const WA_POLL_MS = 2_000
-async function whatsappReady(baileys: typeof import('./baileys.service')): Promise<boolean> {
+async function whatsappReady(wa: typeof import('./evolution.service')): Promise<boolean> {
   const deadline = Date.now() + WA_WAIT_MS
   for (;;) {
-    if (baileys.getInfo(CAMPAIGN_WA_KEY).status === 'connected') return true
+    if (wa.getInfo(CAMPAIGN_WA_KEY).status === 'connected') return true
     if (Date.now() >= deadline) return false
     await new Promise((resolve) => setTimeout(resolve, WA_POLL_MS))
   }
@@ -343,9 +342,9 @@ async function dispatchLoop(campaignId: string): Promise<void> {
       estado: lead?.state,
     })
 
-    const baileys = await import('./baileys.service')
-    if (!(await whatsappReady(baileys))) { await pauseForDisconnectedWhatsApp(campaignId); return }
-    const result = await baileys.sendMessage(CAMPAIGN_WA_KEY, recipient.phone, message)
+    const wa = await import('./evolution.service')
+    if (!(await whatsappReady(wa))) { await pauseForDisconnectedWhatsApp(campaignId); return }
+    const result = await wa.sendMessage(CAMPAIGN_WA_KEY, recipient.phone, message)
     // Caiu entre a checagem e o envio: não é falha do destinatário. Mantém na fila e pausa.
     if (!result.ok && result.error?.startsWith('WhatsApp não conectado')) { await pauseForDisconnectedWhatsApp(campaignId); return }
 
@@ -387,7 +386,7 @@ export const _dispatchLoopForTests = (campaignId: string): Promise<void> => disp
 
 // Retoma campanhas que ficaram RUNNING no banco mas cujo loop em memória se
 // perdeu (reinício do servidor no meio do disparo) — mesmo padrão do
-// auto-reconnect no fim de baileys.service.ts.
+// polling de status no fim de evolution.service.ts.
 prisma.campaign
   .findMany({ where: { status: 'RUNNING' }, select: { id: true } })
   .then((rows) => {
