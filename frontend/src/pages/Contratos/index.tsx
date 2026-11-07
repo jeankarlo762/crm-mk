@@ -40,14 +40,14 @@ type ItemRow = { name: string; description: string; recurrence: ContractItem['re
 type Form = {
   customerId: string
   clientName: string; clientDocument: string; clientEmail: string; clientPhone: string; clientAddress: string
-  title: string; serviceObject: string; monthlyValue: string; setupFee: string; setupFeeInstallments: string; paymentDay: string; startDate: string; durationMonths: string
+  title: string; serviceObject: string; monthlyValue: string; setupFee: string; setupFeeInstallments: string; paymentDay: string; startDate: string; durationMonths: string; freeMonths: string
   bodyText: string; notes: string
   items: ItemRow[]
 }
 
 const EMPTY: Form = {
   customerId: '', clientName: '', clientDocument: '', clientEmail: '', clientPhone: '', clientAddress: '',
-  title: 'Contrato de Prestação de Serviço', serviceObject: '', monthlyValue: '0', setupFee: '0', setupFeeInstallments: '1', paymentDay: '', startDate: '', durationMonths: '12',
+  title: 'Contrato de Prestação de Serviço', serviceObject: '', monthlyValue: '0', setupFee: '0', setupFeeInstallments: '1', paymentDay: '', startDate: '', durationMonths: '12', freeMonths: '0',
   bodyText: '', notes: '', items: [],
 }
 
@@ -142,7 +142,7 @@ export default function ContratosPage() {
       clientName: c.clientName, clientDocument: c.clientDocument ?? '', clientEmail: c.clientEmail ?? '', clientPhone: c.clientPhone ?? '',
       clientAddress: c.clientAddress ?? '', title: c.title, serviceObject: c.serviceObject ?? '',
       monthlyValue: String(c.monthlyValue), setupFee: String(c.setupFee), setupFeeInstallments: String(c.setupFeeInstallments || 1), paymentDay: c.paymentDay ? String(c.paymentDay) : '',
-      startDate: c.startDate ? c.startDate.slice(0, 10) : '', durationMonths: c.durationMonths != null ? String(c.durationMonths) : '',
+      startDate: c.startDate ? c.startDate.slice(0, 10) : '', durationMonths: c.durationMonths != null ? String(c.durationMonths) : '', freeMonths: String(c.freeMonths ?? 0),
       bodyText: c.bodyText ?? '', notes: c.notes ?? '',
       items: (c.items ?? []).map((i) => ({ name: i.name, description: i.description ?? '', recurrence: i.recurrence, value: String(i.value) })),
     })
@@ -218,6 +218,7 @@ export default function ContratosPage() {
       paymentDay: form.paymentDay ? Number(form.paymentDay) : null,
       startDate: form.startDate || null,
       durationMonths: form.durationMonths ? Number(form.durationMonths) : null,
+      freeMonths: form.freeMonths ? Number(form.freeMonths) : 0,
       bodyText: form.bodyText.trim() || null,
       notes: form.notes.trim() || null,
     }
@@ -515,6 +516,10 @@ export default function ContratosPage() {
           </div>
           <Input label="Dia de pagamento" type="number" min={1} max={31} value={form.paymentDay} error={errors.paymentDay} onChange={(e) => set('paymentDay', e.target.value)} placeholder="Ex.: 10" />
           <Input label="Vigência (meses)" type="number" min={0} value={form.durationMonths} error={errors.durationMonths} onChange={(e) => set('durationMonths', e.target.value)} />
+          <div>
+            <Input label="Meses grátis" type="number" min={0} max={24} value={form.freeMonths} error={errors.freeMonths} onChange={(e) => set('freeMonths', e.target.value)} />
+            {Number(form.freeMonths) > 0 && <p className="text-xs text-fg-muted mt-1">Mensalidade cobrada só a partir do {Number(form.freeMonths) + 1}º mês; o financeiro só conta o MRR depois.</p>}
+          </div>
           <Input label="Início" type="date" value={form.startDate} error={errors.startDate} onChange={(e) => set('startDate', e.target.value)} />
           <div className="sm:col-span-2"><Textarea label="Objeto do contrato" rows={2} value={form.serviceObject} error={errors.serviceObject} onChange={(e) => set('serviceObject', e.target.value)} placeholder="Deixe vazio para usar o texto padrão (plataforma ArenaHub)" /></div>
           <div className="sm:col-span-2"><Textarea label="Cláusulas (opcional, substitui o modelo padrão)" rows={6} className="font-mono text-xs" value={form.bodyText} error={errors.bodyText} onChange={(e) => set('bodyText', e.target.value)} placeholder="Separe as cláusulas com uma linha em branco. Vazio = cláusulas padrão." /></div>

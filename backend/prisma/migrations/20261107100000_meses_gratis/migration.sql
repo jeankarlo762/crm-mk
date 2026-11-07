@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Proposal" ADD COLUMN "freeMonths" INTEGER NOT NULL DEFAULT 0;
+
+-- AlterTable
+ALTER TABLE "Contract" ADD COLUMN "freeMonths" INTEGER NOT NULL DEFAULT 0;

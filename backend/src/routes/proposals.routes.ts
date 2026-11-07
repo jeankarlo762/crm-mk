@@ -26,7 +26,7 @@ function serialize(p: ProposalRow) {
     items: (Array.isArray(p.items) ? p.items : []) as unknown as ProposalItem[],
     monthlyValue,
     setupValue,
-    total: dealTotal(monthlyValue, setupValue, p.termMonths),
+    total: dealTotal(monthlyValue, setupValue, p.termMonths, p.freeMonths),
   }
 }
 
@@ -90,6 +90,7 @@ export async function proposalRoutes(app: FastifyInstance) {
         setupValue: input.setupValue,
         setupInstallments: input.setupInstallments,
         termMonths: input.termMonths,
+        freeMonths: input.freeMonths,
         paymentDay: input.paymentDay ?? null,
         startDate: input.startDate ?? null,
         validUntil: input.validUntil ?? null,
@@ -117,6 +118,10 @@ export async function proposalRoutes(app: FastifyInstance) {
     const monthly = input.monthlyValue ?? Number(current.monthlyValue)
     const setup = input.setupValue ?? Number(current.setupValue)
     if (monthly + setup <= 0) throw httpError(400, 'Informe o valor mensal ou o valor de implantação')
+
+    const term = input.termMonths ?? current.termMonths
+    const free = input.freeMonths ?? current.freeMonths
+    if (free > term) throw httpError(400, 'Os meses grátis não podem passar do prazo')
 
     const updated = await prisma.proposal.update({
       where: { id },

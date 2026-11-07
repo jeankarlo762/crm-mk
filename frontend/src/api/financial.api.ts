@@ -6,9 +6,14 @@ import type { UserRef } from '../types'
 export interface FinancialOverview {
   totalCustomers: number
   activeCustomers: number
+  /** MRR faturando agora (contratos assinados, fora da carência) */
   mrr: number
+  /** Mensalidade já fechada em contrato, mas ainda em meses grátis */
+  mrrInFreePeriod: number
   arr: number
   averageTicket: number
+  /** Implantação fechada em contrato dos clientes ativos */
+  activeSetupTotal: number
   setupRevenue: number
   newCustomersInPeriod: number
   churnedInPeriod: number
@@ -17,7 +22,12 @@ export interface FinancialOverview {
     id: string
     name: string
     active: boolean
+    /** Mensalidade em contrato assinado */
     mrrValue: number
+    /** Parte da mensalidade que já está sendo cobrada (fora da carência) */
+    billingMrr: number
+    /** Fim da carência, se ainda em meses grátis */
+    freeUntil: string | null
     setupFee: number
     createdAt: string
     /** Primeira assinatura de contrato: quando passou a contar como cliente. */
@@ -76,6 +86,8 @@ export interface Contract {
   paymentDay: number | null
   startDate: string | null
   durationMonths: number | null
+  /** Meses grátis (carência): a mensalidade só é cobrada/contabilizada depois deles */
+  freeMonths: number
   bodyText: string | null
   notes: string | null
   status: ContractStatus
@@ -109,6 +121,7 @@ export interface ContractInput {
   paymentDay?: number | null
   startDate?: string | null
   durationMonths?: number | null
+  freeMonths?: number
   bodyText?: string | null
   notes?: string | null
 }

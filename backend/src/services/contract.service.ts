@@ -89,6 +89,7 @@ function dataFrom(input: Partial<ContractInput>): Prisma.ContractUncheckedUpdate
   if (input.paymentDay !== undefined) d.paymentDay = input.paymentDay
   if (input.startDate !== undefined) d.startDate = toDate(input.startDate)
   if (input.durationMonths !== undefined) d.durationMonths = input.durationMonths
+  if (input.freeMonths !== undefined) d.freeMonths = input.freeMonths
   if (input.bodyText !== undefined) d.bodyText = input.bodyText
   if (input.notes !== undefined) d.notes = input.notes
   return d
@@ -146,6 +147,7 @@ async function toPdfInput(c: ContractRow): Promise<ContractPdfInput> {
     paymentDay: c.paymentDay,
     startDate: c.startDate,
     durationMonths: c.durationMonths,
+    freeMonths: c.freeMonths,
     bodyText: c.bodyText,
   }
 }

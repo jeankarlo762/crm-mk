@@ -32,6 +32,7 @@ const schema = z
     setupValue: z.number({ invalid_type_error: 'Valor inválido' }).min(0, 'Valor inválido'),
     setupInstallments: z.string(),
     termMonths: z.enum(['3', '6', '12']),
+    freeMonths: z.string(),
     paymentDay: z.string().optional(),
     startDate: z.string().optional(),
     validUntil: z.string().optional(),
@@ -40,6 +41,9 @@ const schema = z
   .superRefine((d, ctx) => {
     if (d.monthlyValue + d.setupValue <= 0) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['monthlyValue'], message: 'Informe o valor mensal ou o de implantação' })
+    }
+    if (Number(d.freeMonths) > Number(d.termMonths)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['freeMonths'], message: 'Os meses grátis não podem passar do prazo' })
     }
     if (d.paymentDay && !(Number(d.paymentDay) >= 1 && Number(d.paymentDay) <= 31)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['paymentDay'], message: 'Dia de 1 a 31' })
@@ -75,7 +79,7 @@ function seedFromLead(l: LeadSeed): Partial<FormData> {
 
 const EMPTY: FormData = {
   leadId: '', clientName: '', clientContact: '', clientDocument: '', clientEmail: '', clientPhone: '', clientAddress: '',
-  scope: '', items: [], monthlyValue: 0, setupValue: 0, setupInstallments: '1', termMonths: '12',
+  scope: '', items: [], monthlyValue: 0, setupValue: 0, setupInstallments: '1', termMonths: '12', freeMonths: '0',
   paymentDay: '', startDate: '', validUntil: '', notes: '',
 }
 
@@ -115,6 +119,7 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
         setupValue: proposal.setupValue,
         setupInstallments: String(proposal.setupInstallments),
         termMonths: String(proposal.termMonths) as FormData['termMonths'],
+        freeMonths: String(proposal.freeMonths ?? 0),
         paymentDay: proposal.paymentDay ? String(proposal.paymentDay) : '',
         startDate: toDateInput(proposal.startDate),
         validUntil: toDateInput(proposal.validUntil),
@@ -139,7 +144,8 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
     for (const [k, v] of Object.entries(seed)) setValue(k as keyof FormData, v as never, { shouldDirty: true })
   }
 
-  const [monthly, setup, term] = watch(['monthlyValue', 'setupValue', 'termMonths'])
+  const [monthly, setup, term, freeRaw] = watch(['monthlyValue', 'setupValue', 'termMonths', 'freeMonths'])
+  const free = Number(freeRaw) || 0
   const m = Number(monthly) || 0
   const s = Number(setup) || 0
 
@@ -158,6 +164,7 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
       setupValue: data.setupValue,
       setupInstallments: Number(data.setupInstallments),
       termMonths: Number(data.termMonths),
+      freeMonths: Number(data.freeMonths),
       paymentDay: data.paymentDay ? Number(data.paymentDay) : null,
       startDate: nz(data.startDate),
       validUntil: nz(data.validUntil),
@@ -269,12 +276,27 @@ export function ProposalFormModal({ open, onClose, proposal, lead, onSaved }: Pr
                     )}
                   >
                     <span className="block text-sm italic font-semibold text-fg">{t} meses</span>
-                    <span className="block text-xs text-fg-muted mt-0.5">Total do contrato</span>
-                    <span className="block text-lg italic font-extrabold text-fg mt-1">{formatCurrency(dealTotal(m, s, t))}</span>
+                    <span className="block text-xs text-fg-muted mt-0.5">{free > 0 ? `Total (${Math.min(free, t)} grátis)` : 'Total do contrato'}</span>
+                    <span className="block text-lg italic font-extrabold text-fg mt-1">{formatCurrency(dealTotal(m, s, t, free))}</span>
                   </button>
                 )
               })}
             </div>
+          </div>
+
+          {/* Oferta: meses gratuitos. Entram no prazo, mas não na cobrança nem no financeiro. */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <Select
+              label="Meses grátis (oferta)"
+              options={[{ value: '0', label: 'Sem meses grátis' }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} ${i === 0 ? 'mês grátis' : 'meses grátis'}` }))]}
+              error={errors.freeMonths?.message}
+              {...register('freeMonths')}
+            />
+            {free > 0 && m > 0 && (
+              <p className="sm:col-span-2 self-end text-xs text-fg-muted">
+                A mensalidade só é cobrada a partir do {free + 1}º mês: {Math.max(0, Number(term) - free)} mensalidades cobradas de {formatCurrency(m)}. O financeiro só passa a contar o MRR depois da carência.
+              </p>
+            )}
           </div>
         </section>
 

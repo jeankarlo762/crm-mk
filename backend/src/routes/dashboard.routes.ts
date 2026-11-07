@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../config/database'
 import { authenticate, isRestricted } from '../middlewares/auth'
+import { getActiveSummary } from '../services/financial.service'
 
 const TZ = 'America/Sao_Paulo'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -112,8 +113,12 @@ export async function dashboardRoutes(app: FastifyInstance) {
       .map(([id, v]) => ({ id, name: id === 'none' ? 'Sem responsável' : (nameOf.get(id) ?? 'Removido'), ...v }))
       .sort((a, b) => b.wonValue - a.wonValue || b.openValue - a.openValue)
 
+    // Financeiro (MRR/implantação) é visão de gestão: vendedor restrito não recebe.
+    const financial = restricted ? null : await getActiveSummary()
+
     return reply.send({
       days,
+      financial,
       kpis: {
         openLeads: open.reduce((s, f) => s + f.count, 0),
         pipelineValue: open.reduce((s, f) => s + f.value, 0),

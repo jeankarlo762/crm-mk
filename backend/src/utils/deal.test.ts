@@ -43,3 +43,13 @@ describe('assertDealTerms', () => {
     expect(() => assertDealTerms(100, 6)).not.toThrow()
   })
 })
+
+describe('dealTotal — meses grátis', () => {
+  it('desconta os meses grátis das mensalidades cobradas, mantendo a implantação', () => {
+    expect(dealTotal(500, 1000, 12, 2)).toBe(6000)
+    expect(dealTotal(500, 1000, 3, 1)).toBe(2000)
+  })
+  it('meses grátis acima do prazo nunca deixam o total negativo', () => {
+    expect(dealTotal(500, 1000, 3, 9)).toBe(1000)
+  })
+})

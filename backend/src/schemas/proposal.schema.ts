@@ -30,6 +30,7 @@ const shape = {
   setupValue: moneyField,
   setupInstallments: z.coerce.number().int().min(1, 'Mínimo 1 parcela').max(10, 'Máximo 10 parcelas'),
   termMonths: z.coerce.number().int().refine(isTerm, 'O prazo deve ser 3, 6 ou 12 meses'),
+  freeMonths: z.coerce.number().int().min(0, 'Valor inválido').max(12, 'Máximo 12 meses grátis'),
   paymentDay: z.coerce.number().int().min(1, 'Dia inválido').max(31, 'Dia inválido').nullish(),
   startDate: dateField,
   validUntil: dateField,
@@ -43,7 +44,9 @@ export const createProposalSchema = z
     monthlyValue: shape.monthlyValue.default(0),
     setupValue: shape.setupValue.default(0),
     setupInstallments: shape.setupInstallments.default(1),
+    freeMonths: shape.freeMonths.default(0),
   })
+  .refine((d) => d.freeMonths <= d.termMonths, { message: 'Os meses grátis não podem passar do prazo', path: ['freeMonths'] })
   .refine((d) => d.monthlyValue + d.setupValue > 0, { message: 'Informe o valor mensal ou o valor de implantação', path: ['monthlyValue'] })
 
 export const updateProposalSchema = z.object(shape).partial()

@@ -28,11 +28,13 @@ export interface Proposal {
   setupInstallments: number
   /** 3 | 6 | 12 */
   termMonths: number
+  /** Meses grátis oferecidos (carência): não são cobrados, mas contam no prazo */
+  freeMonths: number
   paymentDay: number | null
   startDate: string | null
   validUntil: string | null
   notes: string | null
-  /** mensal x meses + implantação */
+  /** mensal x (meses − meses grátis) + implantação */
   total: number
   createdBy: { id: string; name: string } | null
   createdAt: string
@@ -54,6 +56,7 @@ export interface ProposalInput {
   setupValue: number
   setupInstallments: number
   termMonths: number
+  freeMonths: number
   paymentDay?: number | null
   startDate?: string | null
   validUntil?: string | null

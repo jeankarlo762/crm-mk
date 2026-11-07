@@ -167,6 +167,13 @@ export interface Customer {
 
 export interface DashboardData {
   days: number
+  /** MRR e implantação dos clientes ativos (só contratos assinados). null para quem não é gestão. */
+  financial: {
+    mrr: number
+    mrrInFreePeriod: number
+    activeSetupTotal: number
+    activeCustomers: number
+  } | null
   kpis: {
     openLeads: number
     pipelineValue: number

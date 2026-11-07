@@ -27,6 +27,7 @@ export interface ContractPdfInput {
   paymentDay?: number | null
   startDate?: Date | null
   durationMonths?: number | null
+  freeMonths?: number
   bodyText?: string | null
   settings: ContractSettings
 }
@@ -78,6 +79,7 @@ export function defaultContractBody(input: ContractPdfInput): string {
   const monthly = input.items.filter((i) => i.recurrence === 'MONTHLY')
   const oneTime = input.items.filter((i) => i.recurrence === 'ONE_TIME')
   const hasMonthly = input.monthlyValue > 0
+  const free = input.freeMonths ?? 0
   const hasSetup = input.setupFee > 0
   const parcelas = installmentValues(input.setupFee, input.setupFeeInstallments)
   const n = parcelas.length
@@ -88,7 +90,7 @@ export function defaultContractBody(input: ContractPdfInput): string {
       : 'a prestação, pela CONTRATADA à CONTRATANTE, de serviços de tecnologia e marketing descritos na Tabela de Serviços deste instrumento.')
 
   const pagamentoMensal = hasMonthly
-    ? `Pelos serviços de natureza recorrente${monthly.length ? ` (${monthly.map((i) => i.name).join('; ')})` : ''}, a CONTRATANTE pagará à CONTRATADA a mensalidade de ${money(input.monthlyValue)}, com vencimento ${input.paymentDay ? `todo dia ${input.paymentDay} de cada mês` : 'mensal, na data indicada na cobrança'}, a partir do mês de início da vigência.`
+    ? `Pelos serviços de natureza recorrente${monthly.length ? ` (${monthly.map((i) => i.name).join('; ')})` : ''}, a CONTRATANTE pagará à CONTRATADA a mensalidade de ${money(input.monthlyValue)}, com vencimento ${input.paymentDay ? `todo dia ${input.paymentDay} de cada mês` : 'mensal, na data indicada na cobrança'}, ${free > 0 ? `a partir do ${free + 1}º mês da vigência, sendo ${free === 1 ? 'o primeiro mês gratuito' : `os ${free} primeiros meses gratuitos`} (carência), sem cobrança de mensalidade, mas computados no prazo de vigência` : 'a partir do mês de início da vigência'}.`
     : 'Não há valores recorrentes neste contrato.'
 
   const pagamentoUnico = hasSetup
@@ -203,7 +205,7 @@ function drawServicesTable(doc: Doc, input: ContractPdfInput) {
   // Totais
   const parcelas = installmentValues(input.setupFee, input.setupFeeInstallments)
   const totals: string[] = []
-  if (input.monthlyValue > 0) totals.push(`Total mensal: ${money(input.monthlyValue)}${input.paymentDay ? ` (vencimento todo dia ${input.paymentDay})` : ''}`)
+  if (input.monthlyValue > 0) totals.push(`Total mensal: ${money(input.monthlyValue)}${input.paymentDay ? ` (vencimento todo dia ${input.paymentDay})` : ''}${(input.freeMonths ?? 0) > 0 ? ` — ${input.freeMonths} ${input.freeMonths === 1 ? 'mês grátis' : 'meses grátis'} no início` : ''}`)
   if (input.setupFee > 0) {
     totals.push(parcelas.length > 1
       ? `Implantação / serviços únicos: ${money(input.setupFee)} em ${parcelas.length}x de ${money(parcelas[0])}${parcelas[parcelas.length - 1] !== parcelas[0] ? ` (última de ${money(parcelas[parcelas.length - 1])})` : ''}`

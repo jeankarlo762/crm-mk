@@ -14,9 +14,14 @@ export const termLabel = (n: number) => `${n} meses`
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 
-/** Total do contrato: mensalidade x meses + implantação. */
-export function dealTotal(monthlyValue: number, setupValue: number, termMonths: number | null | undefined): number {
-  return round2((monthlyValue || 0) * (termMonths ?? 0) + (setupValue || 0))
+/** Meses efetivamente cobrados: prazo menos os meses gratuitos. */
+export function billedMonths(termMonths: number | null | undefined, freeMonths = 0): number {
+  return Math.max(0, (termMonths ?? 0) - Math.max(0, freeMonths || 0))
+}
+
+/** Total do contrato: mensalidade x meses cobrados (prazo − meses grátis) + implantação. */
+export function dealTotal(monthlyValue: number, setupValue: number, termMonths: number | null | undefined, freeMonths = 0): number {
+  return round2((monthlyValue || 0) * billedMonths(termMonths, freeMonths) + (setupValue || 0))
 }
 
 interface DealLike {

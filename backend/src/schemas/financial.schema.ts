@@ -35,6 +35,7 @@ export const contractSchema = z.object({
   paymentDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
   startDate: dateOnly.optional().nullable().or(z.literal('')),
   durationMonths: z.coerce.number().int().min(0).max(240).optional().nullable(),
+  freeMonths: z.coerce.number().int().min(0).max(24).optional(),
   bodyText: optionalText(20000),
   notes: optionalText(LIMITS.long),
 })

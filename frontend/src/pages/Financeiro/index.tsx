@@ -68,7 +68,7 @@ export default function FinanceiroPage() {
       <PageHeader
         title="Financeiro"
         subtitle={data
-          ? <><strong className="font-semibold text-fg">{data.activeCustomers}</strong> de <strong className="font-semibold text-fg">{data.totalCustomers}</strong> cliente(s) ativos com contrato assinado · MRR vem da mensalidade de cada cliente</>
+          ? <><strong className="font-semibold text-fg">{data.activeCustomers}</strong> de <strong className="font-semibold text-fg">{data.totalCustomers}</strong> cliente(s) ativos com contrato assinado · valores vêm só dos contratos assinados</>
           : 'Receita recorrente e de implantação dos clientes'}
         action={
           <>
@@ -83,7 +83,7 @@ export default function FinanceiroPage() {
           </>
         }
       />
-      <p className="-mt-2 mb-5 text-[13px] text-fg-muted">Só contam clientes com contrato assinado (lead ganho sem assinatura não entra). O período filtra implantação, novos clientes e cancelamentos; o MRR é sempre o atual.</p>
+      <p className="-mt-2 mb-5 text-[13px] text-fg-muted">Só contam clientes com contrato assinado e os valores são os do contrato (lead ganho sem assinatura não entra). Meses grátis ficam fora do MRR até a carência acabar. O período filtra implantação, novos clientes e cancelamentos; o MRR é sempre o atual.</p>
 
       {loading && !data ? (
         <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
@@ -95,7 +95,7 @@ export default function FinanceiroPage() {
               <div className="flex flex-col gap-2 min-w-0">
                 <span className="text-[13px] italic font-semibold text-white/70">MRR · receita mensal recorrente</span>
                 <span className="text-4xl sm:text-[46px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.mrr)}</span>
-                <span className="text-[13px] text-white/70">{data.activeCustomers} cliente(s) ativos</span>
+                <span className="text-[13px] text-white/70">{data.activeCustomers} cliente(s) ativos{data.mrrInFreePeriod > 0 ? ` · +${formatCurrency(data.mrrInFreePeriod)} em carência (meses grátis)` : ''}</span>
               </div>
               <div className="flex flex-col gap-2 min-w-0 pl-6 border-l border-white/15">
                 <span className="text-[13px] italic font-semibold text-white/70">ARR · receita anual</span>
@@ -105,6 +105,7 @@ export default function FinanceiroPage() {
             </div>
             <StatGrid className="flex-[1_1_380px] min-w-0" min={180}>
               <Stat label="Ticket médio por cliente ativo" value={formatCurrency(data.averageTicket)} />
+              <Stat label="Implantação dos clientes ativos" value={formatCurrency(data.activeSetupTotal)} />
               <Stat label="Implantação no período" value={formatCurrency(data.setupRevenue)} />
               <Stat label="Novos clientes no período" value={String(data.newCustomersInPeriod)} tone={data.newCustomersInPeriod ? 'green' : 'default'} />
               <Stat label="Cancelamentos no período" value={String(data.churnedInPeriod)} tone={data.churnedInPeriod ? 'red' : 'default'} />
@@ -141,7 +142,12 @@ export default function FinanceiroPage() {
             columns={[
               { key: 'name', header: 'Cliente', cell: (c) => <span className="font-semibold text-fg hover:underline">{c.name}</span> },
               { key: 'status', header: 'Situação', cell: (c) => <Badge label={c.active ? 'Ativo' : 'Cancelado'} variant={c.active ? 'green' : 'red'} /> },
-              { key: 'mrr', header: 'Mensalidade', className: 'text-right', cell: (c) => <span className={cn('whitespace-nowrap font-bold tabular-nums', c.active ? 'text-fg' : 'text-fg-muted line-through')}>{formatCurrency(c.mrrValue)}</span> },
+              { key: 'mrr', header: 'Mensalidade', className: 'text-right', cell: (c) => (
+                <div className="flex flex-col items-end">
+                  <span className={cn('whitespace-nowrap font-bold tabular-nums', c.active ? 'text-fg' : 'text-fg-muted line-through')}>{formatCurrency(c.mrrValue)}</span>
+                  {c.freeUntil && c.active && <span className="text-[11px] text-tone-amber-fg whitespace-nowrap">grátis até {new Date(c.freeUntil).toLocaleDateString('pt-BR')}</span>}
+                </div>
+              ) },
               { key: 'setup', header: 'Implantação', className: 'text-right', cell: (c) => <span className="whitespace-nowrap tabular-nums text-fg-muted">{formatCurrency(c.setupFee)}</span> },
               { key: 'contracts', header: 'Contratos assinados', className: 'text-center', cell: (c) => c.signedContracts },
               { key: 'owner', header: 'Vendedor', cell: (c) => <span className="whitespace-nowrap">{c.ownerName ?? '—'}</span> },

@@ -29,6 +29,7 @@ export interface ProposalPdfInput {
   setupValue: number
   setupInstallments: number
   termMonths: number
+  freeMonths?: number
   paymentDay?: number | null
   startDate?: Date | null
   validUntil?: Date | null
@@ -66,8 +67,10 @@ export function generateProposalPdf(input: ProposalPdfInput): Promise<Buffer> {
     try {
       const s = input.settings
       const code = proposalCode(input.number)
-      const total = dealTotal(input.monthlyValue, input.setupValue, input.termMonths)
-      const monthlySum = Math.round(input.monthlyValue * input.termMonths * 100) / 100
+      const free = Math.min(input.freeMonths ?? 0, input.termMonths)
+      const billed = input.termMonths - free
+      const total = dealTotal(input.monthlyValue, input.setupValue, input.termMonths, free)
+      const monthlySum = Math.round(input.monthlyValue * billed * 100) / 100
       const parcelas = installmentValues(input.setupValue, input.setupInstallments)
 
       const doc = new PDFDocument({
@@ -122,7 +125,7 @@ export function generateProposalPdf(input: ProposalPdfInput): Promise<Buffer> {
       sectionTitle(doc, `Investimento — plano de ${input.termMonths} meses`)
       ensureSpace(doc, 170)
       const boxes: { label: string; value: string; sub: string }[] = [
-        { label: 'MENSALIDADE', value: input.monthlyValue > 0 ? money(input.monthlyValue) : '—', sub: input.monthlyValue > 0 ? `por mês, durante ${input.termMonths} meses` : 'sem valor recorrente' },
+        { label: 'MENSALIDADE', value: input.monthlyValue > 0 ? money(input.monthlyValue) : '—', sub: input.monthlyValue > 0 ? (free > 0 ? `por mês, ${billed} meses cobrados + ${free} grátis` : `por mês, durante ${input.termMonths} meses`) : 'sem valor recorrente' },
         {
           label: 'IMPLANTAÇÃO',
           value: input.setupValue > 0 ? money(input.setupValue) : '—',
@@ -148,7 +151,7 @@ export function generateProposalPdf(input: ProposalPdfInput): Promise<Buffer> {
       doc.fillColor('#fff').font('Helvetica').fontSize(9).text('VALOR TOTAL DO CONTRATO', MARGIN + 16, totalY + 11, { width: CONTENT_W - 32 })
       doc.font('Helvetica-Bold').fontSize(22).text(money(total), MARGIN + 16, totalY + 25, { width: CONTENT_W - 32 })
       const formula = [
-        input.monthlyValue > 0 ? `${input.termMonths} mensalidades de ${money(input.monthlyValue)} = ${money(monthlySum)}` : null,
+        input.monthlyValue > 0 ? `${billed} mensalidades de ${money(input.monthlyValue)} = ${money(monthlySum)}${free > 0 ? ` (${free} ${free === 1 ? 'mês grátis' : 'meses grátis'})` : ''}` : null,
         input.setupValue > 0 ? `implantação ${money(input.setupValue)}` : null,
       ].filter(Boolean).join('  +  ')
       doc.font('Helvetica').fontSize(8.5).text(formula, MARGIN + 16, totalY + 28, { width: CONTENT_W - 32, align: 'right' })
@@ -156,6 +159,7 @@ export function generateProposalPdf(input: ProposalPdfInput): Promise<Buffer> {
 
       // Condições
       const conditions: string[] = []
+      if (free > 0 && input.monthlyValue > 0) conditions.push(`Oferta: ${free} ${free === 1 ? 'mês gratuito' : 'meses gratuitos'} de mensalidade, contados do início da vigência (a cobrança começa no ${free + 1}º mês). O prazo de ${input.termMonths} meses inclui o período gratuito.`)
       if (input.paymentDay) conditions.push(`Vencimento da mensalidade: todo dia ${input.paymentDay}.`)
       if (input.setupValue > 0 && parcelas.length > 1) {
         conditions.push(`Implantação parcelada em ${parcelas.length}x mensais${parcelas[parcelas.length - 1] !== parcelas[0] ? ` (a última de ${money(parcelas[parcelas.length - 1])})` : ''}, a primeira na assinatura.`)

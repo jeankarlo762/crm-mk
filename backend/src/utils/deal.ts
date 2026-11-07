@@ -12,9 +12,14 @@ export function isTerm(n: unknown): n is Term {
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
 
-/** Total do contrato: mensalidade x meses + implantação. Sem prazo, só conta a implantação. */
-export function dealTotal(monthlyValue: number, setupValue: number, termMonths: number | null | undefined): number {
-  return round2(monthlyValue * (termMonths ?? 0) + setupValue)
+/** Meses efetivamente cobrados: prazo menos os meses gratuitos (nunca negativo). */
+export function billedMonths(termMonths: number | null | undefined, freeMonths = 0): number {
+  return Math.max(0, (termMonths ?? 0) - Math.max(0, freeMonths))
+}
+
+/** Total do contrato: mensalidade x meses cobrados (prazo − meses grátis) + implantação. Sem prazo, só conta a implantação. */
+export function dealTotal(monthlyValue: number, setupValue: number, termMonths: number | null | undefined, freeMonths = 0): number {
+  return round2(monthlyValue * billedMonths(termMonths, freeMonths) + setupValue)
 }
 
 /** Mensalidade sem prazo não tem horizonte: o total do contrato ficaria indefinido. */

@@ -98,6 +98,28 @@ export default function DashboardPage() {
         <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : data && k ? (
         <div className={cn('flex flex-col gap-4', loading ? 'opacity-60 transition-opacity' : 'transition-opacity')}>
+          {/* Principal: MRR e implantação dos clientes ativos (somente o que foi fechado em contrato assinado) */}
+          {data.financial && (
+            <section className="flex flex-wrap items-end gap-x-10 gap-y-6 p-6 sm:p-7 rounded-xl bg-gray-900 text-white shadow-card dark:shadow-none dark:ring-1 dark:ring-border">
+              <div className="flex flex-col gap-2 min-w-0">
+                <span className="text-[13px] italic font-semibold text-white/70">MRR · clientes ativos</span>
+                <span className="text-4xl sm:text-[52px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.financial.mrr)}</span>
+                <span className="text-[13px] text-white/70">
+                  {data.financial.activeCustomers} cliente(s) ativo(s)
+                  {data.financial.mrrInFreePeriod > 0 ? ` · +${formatCurrency(data.financial.mrrInFreePeriod)} em meses grátis` : ''}
+                </span>
+              </div>
+              <div className="flex flex-col gap-2 min-w-0 sm:pl-10 sm:border-l border-white/15">
+                <span className="text-[13px] italic font-semibold text-white/70">IMPL · implantação</span>
+                <span className="text-4xl sm:text-[52px] leading-none italic font-extrabold tracking-tight">{formatCurrency(data.financial.activeSetupTotal)}</span>
+                <span className="text-[13px] text-white/70">fechada em contrato dos clientes ativos</span>
+              </div>
+              <Link to="/financeiro" className="ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-white/25 text-white text-[13px] italic font-semibold hover:bg-white/10 transition-colors">
+                Ver financeiro <ArrowUpRight size={14} />
+              </Link>
+            </section>
+          )}
+
           <section className="flex flex-wrap gap-4">
             {/* Valor no funil: o número que mais importa, em destaque */}
             <Card className="flex-[2_1_480px] min-w-0 flex flex-col gap-5">

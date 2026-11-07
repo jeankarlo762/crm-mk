@@ -581,6 +581,7 @@ model Contract {
   paymentDay     Int? // dia do mês de vencimento (1-31)
   startDate      DateTime?
   durationMonths Int? // vigência em meses
+  freeMonths     Int       @default(0) // meses gratuitos (carência) a partir do início da vigência: mensalidade só é cobrada depois
   bodyText       String? // cláusulas (vazio = modelo padrão do código)
   notes          String?
   status         String    @default("DRAFT")
@@ -810,6 +811,7 @@ model Proposal {
   setupValue        Decimal   @default(0)
   setupInstallments Int       @default(1) // parcelas da implantação (1 a 10)
   termMonths        Int // 3 | 6 | 12
+  freeMonths        Int       @default(0) // meses gratuitos oferecidos (carência): não são cobrados, mas contam no prazo
   paymentDay        Int? // dia do mês de vencimento (1-31)
   startDate         DateTime?
   validUntil        DateTime? // validade da proposta

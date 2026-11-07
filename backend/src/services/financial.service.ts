@@ -17,17 +17,24 @@ function periodBounds(startDate?: string, endDate?: string) {
   return { start, end }
 }
 
+/** Contrato ASSINADO: a única fonte dos valores financeiros. */
+export interface SignedContractRow {
+  signedAt: Date | null
+  startDate: Date | null
+  monthlyValue: unknown
+  setupFee: unknown
+  freeMonths: number
+}
+
 export interface OverviewCustomerRow {
   id: string
   name: string
   active: boolean
-  mrrValue: unknown
-  setupFee: unknown
   createdAt: Date
   churnedAt: Date | null
   lead: { owner: { id: string; name: string } | null }
   /** Só contratos ASSINADOS; signedAt pode faltar em registros antigos. */
-  contracts: { signedAt: Date | null }[]
+  contracts: SignedContractRow[]
 }
 
 /** Data em que virou cliente: primeira assinatura (cai para a criação do registro se nenhum contrato tem data). */
@@ -36,20 +43,55 @@ export function clientSince(c: Pick<OverviewCustomerRow, 'createdAt' | 'contract
   return dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : c.createdAt
 }
 
+function addMonths(d: Date, months: number): Date {
+  const r = new Date(d.getTime())
+  r.setUTCMonth(r.getUTCMonth() + months)
+  return r
+}
+
+/** Quando a mensalidade do contrato começa a ser cobrada (fim da carência). Sem meses grátis: já está cobrando. */
+export function billingStart(k: SignedContractRow, fallback: Date): Date | null {
+  if (!k.freeMonths || k.freeMonths <= 0) return null
+  return addMonths(k.startDate ?? k.signedAt ?? fallback, k.freeMonths)
+}
+
+/** Valores do cliente tirados só dos contratos assinados, respeitando os meses grátis. */
+export function contractFigures(c: Pick<OverviewCustomerRow, 'createdAt' | 'contracts'>, now: Date) {
+  let contractedMrr = 0
+  let billingMrr = 0
+  let setup = 0
+  let freeUntil: Date | null = null
+  for (const k of c.contracts) {
+    const monthly = Number(k.monthlyValue)
+    contractedMrr += monthly
+    setup += Number(k.setupFee)
+    const from = billingStart(k, c.createdAt)
+    if (from && from > now) {
+      if (monthly > 0 && (!freeUntil || from > freeUntil)) freeUntil = from
+    } else {
+      billingMrr += monthly
+    }
+  }
+  return { contractedMrr, billingMrr, setup, freeUntil }
+}
+
 export function computeOverview(
   all: OverviewCustomerRow[],
   contracts: { status: string; _count: { _all: number } }[],
   q: { startDate?: string; endDate?: string },
+  now: Date = new Date(),
 ) {
   const { start, end } = periodBounds(q.startDate, q.endDate)
   const inPeriod = (d: Date) => (!start || d >= start) && (!end || d < end)
 
-  // Só quem tem contrato assinado é cliente.
+  // Só quem tem contrato assinado é cliente; os valores vêm dos contratos, nunca do cadastro do cliente.
   const customers = all
     .filter((c) => c.contracts.length > 0)
-    .map((c) => ({ ...c, since: clientSince(c) }))
+    .map((c) => ({ ...c, since: clientSince(c), ...contractFigures(c, now) }))
 
   let mrr = 0
+  let mrrInFreePeriod = 0
+  let activeSetupTotal = 0
   let setupRevenue = 0
   let newCustomersInPeriod = 0
   let churnedInPeriod = 0
@@ -57,12 +99,15 @@ export function computeOverview(
   for (const c of customers) {
     if (c.active) {
       activeCount += 1
-      mrr += Number(c.mrrValue)
+      mrr += c.billingMrr
+      mrrInFreePeriod += c.contractedMrr - c.billingMrr
+      activeSetupTotal += c.setup
     }
-    if (inPeriod(c.since)) {
-      setupRevenue += Number(c.setupFee)
-      newCustomersInPeriod += 1
+    // Implantação conta na data de assinatura de cada contrato.
+    for (const k of c.contracts) {
+      if (inPeriod(k.signedAt ?? c.createdAt)) setupRevenue += Number(k.setupFee)
     }
+    if (inPeriod(c.since)) newCustomersInPeriod += 1
     if (c.churnedAt && inPeriod(c.churnedAt)) churnedInPeriod += 1
   }
 
@@ -73,8 +118,10 @@ export function computeOverview(
     totalCustomers: customers.length,
     activeCustomers: activeCount,
     mrr,
+    mrrInFreePeriod,
     arr: mrr * 12,
     averageTicket: activeCount ? mrr / activeCount : 0,
+    activeSetupTotal,
     setupRevenue,
     newCustomersInPeriod,
     churnedInPeriod,
@@ -83,8 +130,10 @@ export function computeOverview(
       id: c.id,
       name: c.name,
       active: c.active,
-      mrrValue: Number(c.mrrValue),
-      setupFee: Number(c.setupFee),
+      mrrValue: c.contractedMrr,
+      billingMrr: c.billingMrr,
+      freeUntil: c.freeUntil,
+      setupFee: c.setup,
       createdAt: c.createdAt,
       clientSince: c.since,
       churnedAt: c.churnedAt,
@@ -94,18 +143,30 @@ export function computeOverview(
   }
 }
 
+const customerSelect = {
+  id: true, name: true, active: true, createdAt: true, churnedAt: true,
+  lead: { select: { owner: { select: { id: true, name: true } } } },
+  contracts: { where: { status: 'SIGNED' }, select: { signedAt: true, startDate: true, monthlyValue: true, setupFee: true, freeMonths: true } },
+} as const
+
 export async function getOverview(q: { startDate?: string; endDate?: string }) {
   const [customers, contracts] = await Promise.all([
     prisma.customer.findMany({
       where: { contracts: { some: { status: 'SIGNED' } } },
       orderBy: { createdAt: 'desc' },
-      select: {
-        id: true, name: true, active: true, mrrValue: true, setupFee: true, createdAt: true, churnedAt: true,
-        lead: { select: { owner: { select: { id: true, name: true } } } },
-        contracts: { where: { status: 'SIGNED' }, select: { signedAt: true } },
-      },
+      select: customerSelect,
     }),
     prisma.contract.groupBy({ by: ['status'], _count: { _all: true } }),
   ])
   return computeOverview(customers, contracts, q)
+}
+
+/** Resumo para o dashboard: MRR e implantação dos clientes ativos (somente contratos assinados). */
+export async function getActiveSummary() {
+  const customers = await prisma.customer.findMany({
+    where: { active: true, contracts: { some: { status: 'SIGNED' } } },
+    select: customerSelect,
+  })
+  const o = computeOverview(customers, [], {})
+  return { mrr: o.mrr, mrrInFreePeriod: o.mrrInFreePeriod, activeSetupTotal: o.activeSetupTotal, activeCustomers: o.activeCustomers }
 }
