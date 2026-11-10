@@ -13,6 +13,10 @@ export const ONBOARDING_LABEL: Record<OnboardingStage, string> = {
   ATIVO: 'Ativo',
 }
 
+// Produto (linha de serviço) do cliente. ArenaHub > Clientes só lista MK_ARENA.
+export type ProductLine = 'MK_ARENA' | 'MK_CORE' | 'MK_GROWTH' | 'OUTROS'
+export const PRODUCT_LINE_LABEL: Record<ProductLine, string> = { MK_ARENA: 'MK Arena (ArenaHub)', MK_CORE: 'MK Core', MK_GROWTH: 'MK Growth', OUTROS: 'Outros' }
+
 export type ContractState = 'NONE' | 'DRAFT' | 'SENT' | 'SIGNED' | 'CANCELLED'
 export const CONTRACT_STATE_LABEL: Record<ContractState, string> = {
   NONE: 'Sem contrato', DRAFT: 'Contrato em rascunho', SENT: 'Aguardando assinatura', SIGNED: 'Contrato assinado', CANCELLED: 'Contrato cancelado',
@@ -46,6 +50,8 @@ export interface OnboardingCard {
   cadastroBriefing: BriefingStatus | null
   configBriefing: BriefingStatus | null
   owner: { id: string; name: string } | null
+  /** Produto que vale para o cliente (definido à mão ou deduzido); null = não identificado. */
+  productLine: ProductLine | null
 }
 
 export interface BriefingRequest {
@@ -122,6 +128,10 @@ export interface CustomerOverview {
   archiveReason: string | null
   createdAt: string
   arenahubTenantId: string | null
+  /** Produto definido pela equipe; null = automático. */
+  productLine: ProductLine | null
+  /** Produto que vale de fato (o definido ou o deduzido); null = não identificado. */
+  resolvedProductLine: ProductLine | null
   onboardingStage: OnboardingStage
   onboardingStageChangedAt: string
   scheduledDeliveryAt: string | null

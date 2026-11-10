@@ -9,6 +9,7 @@ import { Modal } from '../ui/Modal'
 import { Badge } from '../ui/Badge'
 import { Avatar } from '../ui/Avatar'
 import { Button } from '../ui/Button'
+import { Select } from '../ui/Select'
 import { Spinner } from '../ui/Spinner'
 import { Tabs } from '../ui/Tabs'
 import { cn } from '../../utils/cn'
@@ -16,9 +17,10 @@ import { errMsg } from '../../utils/apiError'
 import { formatCurrency, formatDateTime, formatPhone, timeAgo, whatsappLink } from '../../utils/format'
 import { useCustomerOverview } from '../../store/customerOverview.store'
 import {
-  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, briefingLink, getCustomerOverview, sendBriefing,
-  type BriefingType, type CustomerOverview, type OverviewBriefing,
+  CONTRACT_STATE_LABEL, ONBOARDING_LABEL, PRODUCT_LINE_LABEL, briefingLink, getCustomerOverview, sendBriefing,
+  type BriefingType, type CustomerOverview, type OverviewBriefing, type ProductLine,
 } from '../../api/onboarding.api'
+import { updateCustomer } from '../../api/commercial.api'
 import { STATUS_LABEL as TICKET_STATUS_LABEL, type TicketStatus } from '../../api/support.api'
 import { BriefingAnswersView } from './BriefingAnswersView'
 import { CustomerDocumentsTab } from './CustomerDocumentsTab'
@@ -68,9 +70,40 @@ function BriefingStatusBadge({ b }: { b: OverviewBriefing | null }) {
   return <Badge label="Aguardando o cliente" variant="yellow" />
 }
 
+// Produto do cliente: só MK Arena aparece em ArenaHub > Clientes. "Automático" deduz pelo ArenaHub, contratos e segmento.
+function ProductField({ c, onSaved }: { c: CustomerOverview; onSaved: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const auto = c.productLine ? null : (c.resolvedProductLine ? PRODUCT_LINE_LABEL[c.resolvedProductLine] : 'não identificado')
+  async function change(value: string) {
+    setSaving(true)
+    try {
+      await updateCustomer(c.id, { productLine: (value || null) as ProductLine | null })
+      toast.success('Produto atualizado')
+      onSaved()
+    } catch (err) {
+      toast.error(errMsg(err) ?? 'Não foi possível alterar o produto')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <Select
+      aria-label="Produto"
+      value={c.productLine ?? ''}
+      disabled={saving}
+      onChange={(e) => void change(e.target.value)}
+      className="min-h-[36px] py-1"
+      options={[
+        { value: '', label: c.productLine ? 'Automático' : `Automático (${auto})` },
+        ...(Object.keys(PRODUCT_LINE_LABEL) as ProductLine[]).map((k) => ({ value: k, label: PRODUCT_LINE_LABEL[k] })),
+      ]}
+    />
+  )
+}
+
 // ── Aba Visão geral ─────────────────────────────────────────────────────────
 
-function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (t: Tab) => void; onNavigate: () => void }) {
+function OverviewTab({ c, onGoTo, onNavigate, onSaved }: { c: CustomerOverview; onGoTo: (t: Tab) => void; onNavigate: () => void; onSaved: () => void }) {
   const owner = c.lead?.owner?.name
   const place = [c.lead?.city, c.lead?.state].filter(Boolean).join(' / ')
   return (
@@ -88,6 +121,7 @@ function OverviewTab({ c, onGoTo, onNavigate }: { c: CustomerOverview; onGoTo: (
           <Info label="CPF / CNPJ">{c.document}</Info>
           <Info label="Mensalidade"><span className="font-bold">{formatCurrency(c.mrrValue)}</span></Info>
           <Info label="Implantação">{formatCurrency(c.setupFee)}</Info>
+          <Info label="Produto"><ProductField c={c} onSaved={onSaved} /></Info>
           <Info label="Vendedor">{owner && <span className="inline-flex items-center gap-1.5"><Avatar name={owner} size="xs" />{owner}</span>}</Info>
           <Info label="Origem">{c.lead?.source}</Info>
           <Info label="Cidade / UF">{place || null}</Info>
@@ -395,7 +429,7 @@ function OverviewDialog({ customerId }: { customerId: string }) {
           />
 
           {tab === 'overview' ? (
-            <OverviewTab c={data} onGoTo={goTo} onNavigate={close} />
+            <OverviewTab c={data} onGoTo={goTo} onNavigate={close} onSaved={() => { changed(); void load(data.id) }} />
           ) : tab === 'DOCUMENTOS' ? (
             <CustomerDocumentsTab customerId={data.id} />
           ) : (

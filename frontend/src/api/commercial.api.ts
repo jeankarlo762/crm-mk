@@ -174,7 +174,7 @@ export async function unarchiveCustomer(id: string): Promise<Customer> {
 
 export async function updateCustomer(
   id: string,
-  input: Partial<Pick<Customer, 'name' | 'contactName' | 'email' | 'phone' | 'document' | 'mrrValue' | 'setupFee' | 'active' | 'notes' | 'arenahubTenantId'>>,
+  input: Partial<Pick<Customer, 'name' | 'contactName' | 'email' | 'phone' | 'document' | 'mrrValue' | 'setupFee' | 'active' | 'notes' | 'arenahubTenantId' | 'productLine'>>,
 ): Promise<Customer> {
   const { data } = await api.patch<Customer>(`${base}/customers/${id}`, input)
   return data

@@ -10,9 +10,14 @@ import { cn } from '../../utils/cn'
 import { formatCurrency, formatDateTime, formatPhone } from '../../utils/format'
 import { getBoard, type OnboardingCard } from '../../api/onboarding.api'
 
-/** Suporte > Clientes: só quem já passou pelo onboarding e está ativo na base (etapa "Ativo"). Quem ainda está em implantação fica no Pipeline. */
+/**
+ * ArenaHub > Clientes: só quem já passou pelo onboarding e está ativo na base (etapa "Ativo") E tem o produto MK Arena.
+ * Clientes de outros produtos (MK Core, MK Growth...) ou sem produto identificado ficam fora da lista e do MRR daqui;
+ * o produto é definido na visão geral do cliente. Quem ainda está em implantação fica no Pipeline.
+ */
 export default function SuporteBasePage() {
   const [cards, setCards] = useState<OnboardingCard[]>([])
+  const [otherProducts, setOtherProducts] = useState<OnboardingCard[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const openOverview = useCustomerOverview((s) => s.open)
@@ -21,7 +26,9 @@ export default function SuporteBasePage() {
 
   const load = useCallback(async () => {
     try {
-      setCards((await getBoard()).filter((c) => c.stage === 'ATIVO'))
+      const active = (await getBoard()).filter((c) => c.stage === 'ATIVO')
+      setCards(active.filter((c) => c.productLine === 'MK_ARENA'))
+      setOtherProducts(active.filter((c) => c.productLine !== 'MK_ARENA'))
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao carregar os clientes')
     } finally {
@@ -61,6 +68,21 @@ export default function SuporteBasePage() {
           <span className="text-[13px] text-fg-muted ml-auto">Mostrando {visible.length} de {cards.length}</span>
         )}
       </div>
+
+      {!loading && otherProducts.length > 0 && (
+        <p className="text-[13px] text-fg-muted mb-3">
+          {otherProducts.length} cliente(s) ativo(s) de outros produtos ou sem produto identificado não entram nesta lista nem no MRR:{' '}
+          {otherProducts.map((c, i) => (
+            <span key={c.id}>
+              {i > 0 && ', '}
+              <button type="button" onClick={() => openOverview(c.id)} className="font-semibold text-primary-soft-fg hover:underline">
+                {c.name}{c.productLine ? '' : ' (sem produto)'}
+              </button>
+            </span>
+          ))}
+          . Para mudar, abra o cliente e ajuste o produto.
+        </p>
+      )}
 
       <Table
         loading={loading}

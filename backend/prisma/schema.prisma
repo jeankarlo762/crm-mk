@@ -209,6 +209,9 @@ model Customer {
   notes       String?
   // Id do tenant (arena) no ArenaHub: liga os tickets de suporte que chegam de lá a este cliente.
   arenahubTenantId String? @unique
+  // Produto do cliente: MK_ARENA | MK_CORE | MK_GROWTH | OUTROS. Nulo = automático (ver customer-product.service).
+  // Só quem é MK_ARENA aparece em ArenaHub > Clientes.
+  productLine      String?
   // Onboarding (Suporte > Clientes): CADASTRO → CONTRATO → BRIEFING_CONFIG → CONFIGURACAO → CONFIG_CONCLUIDA → ENTREGA → ATIVO
   onboardingStage          String    @default("CADASTRO")
   onboardingStageChangedAt DateTime  @default(now())

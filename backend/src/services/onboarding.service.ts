@@ -8,6 +8,7 @@ import { decryptSecret, encryptSecret } from '../utils/crypto'
 import { ONBOARDING_STAGES, OnboardingStage } from '../schemas/onboarding.schema'
 import { BriefingField } from '../schemas/briefing.schema'
 import * as briefing from './briefing.service'
+import { catalogIndex, resolveProductLine } from './customer-product.service'
 
 /**
  * Esteira de implantação do cliente (Suporte > Clientes):
@@ -41,11 +42,13 @@ export async function board(scope: Prisma.CustomerWhereInput = {}) {
     select: {
       id: true, name: true, contactName: true, email: true, phone: true, mrrValue: true, onboardingStage: true, onboardingStageChangedAt: true,
       scheduledDeliveryAt: true, deliveryMeetLink: true, deliveredAt: true, provisionedAt: true, provisionError: true, arenahubTenantId: true,
-      contracts: { select: { status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+      productLine: true,
+      contracts: { select: { status: true, createdAt: true, items: true }, orderBy: { createdAt: 'desc' } },
       briefingRequests: { select: { type: true, status: true, token: true, sentAt: true, submittedAt: true }, orderBy: { createdAt: 'desc' } },
-      lead: { select: { owner: { select: { id: true, name: true } } } },
+      lead: { select: { segment: true, owner: { select: { id: true, name: true } } } },
     },
   })
+  const catalog = catalogIndex(await prisma.serviceCatalogItem.findMany({ select: { name: true, group: true } }))
   return customers.map((c) => {
     const latest = (type: string) => c.briefingRequests.find((b) => b.type === type)
     const cad = latest('CADASTRO')
@@ -63,6 +66,8 @@ export async function board(scope: Prisma.CustomerWhereInput = {}) {
       cadastroBriefing: cad ? { status: cad.status, token: cad.token, sentAt: cad.sentAt, submittedAt: cad.submittedAt } : null,
       configBriefing: cfg ? { status: cfg.status, token: cfg.token, sentAt: cfg.sentAt, submittedAt: cfg.submittedAt } : null,
       owner: c.lead?.owner ?? null,
+      // Produto do cliente (MK_ARENA, MK_CORE...): ArenaHub > Clientes só mostra MK_ARENA.
+      productLine: resolveProductLine(c, catalog),
     }
   })
 }
@@ -147,7 +152,7 @@ export async function overview(customerId: string) {
     select: {
       id: true, name: true, contactName: true, email: true, phone: true, document: true, notes: true,
       mrrValue: true, setupFee: true, active: true, churnedAt: true, archivedAt: true, archiveReason: true, createdAt: true,
-      arenahubTenantId: true, onboardingStage: true, onboardingStageChangedAt: true,
+      arenahubTenantId: true, productLine: true, onboardingStage: true, onboardingStageChangedAt: true,
       scheduledDeliveryAt: true, deliveryMeetLink: true, deliveredAt: true, provisionedAt: true, provisionError: true,
       lead: { select: { id: true, source: true, segment: true, city: true, state: true, owner: { select: { id: true, name: true } } } },
       contracts: {
@@ -158,9 +163,11 @@ export async function overview(customerId: string) {
     },
   })
   if (!c) throw httpError(404, 'Cliente não encontrado')
-  const [openTickets, briefings] = await Promise.all([
+  const [openTickets, briefings, contractItems, catalogRows] = await Promise.all([
     prisma.supportTicket.count({ where: { customerId, status: { in: OPEN_TICKET_STATUSES } } }),
     briefing.listForCustomer(customerId),
+    prisma.contract.findMany({ where: { customerId }, select: { status: true, items: true } }),
+    prisma.serviceCatalogItem.findMany({ select: { name: true, group: true } }),
   ])
   const latest = (type: string) => {
     const b = briefings.find((x) => x.type === type)
@@ -176,6 +183,8 @@ export async function overview(customerId: string) {
     contracts: contracts.map((k) => ({ ...k, monthlyValue: Number(k.monthlyValue), setupFee: Number(k.setupFee) })),
     tickets,
     openTickets,
+    // productLine = o que a equipe definiu (nulo = automático); resolvedProductLine = o que vale de fato.
+    resolvedProductLine: resolveProductLine({ ...c, contracts: contractItems }, catalogIndex(catalogRows)),
     cadastroBriefing: latest('CADASTRO'),
     configBriefing: latest('CONFIGURACAO'),
   }

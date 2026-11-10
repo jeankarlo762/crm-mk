@@ -5,6 +5,7 @@ import { prisma } from '../config/database'
 import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
 import { audit } from '../utils/audit'
 import { withoutSecrets } from '../utils/customer-safe'
+import { PRODUCT_LINES } from '../services/customer-product.service'
 import { archiveCustomer, unarchiveCustomer } from '../services/customer-archive.service'
 import { httpError } from '../utils/errors'
 import { LIMITS, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
@@ -20,6 +21,8 @@ const updateSchema = z.object({
   active: z.boolean().optional(),
   notes: optionalText(LIMITS.long),
   arenahubTenantId: optionalText(64),
+  // Nulo = automático (deduzido do ArenaHub/contratos/segmento).
+  productLine: z.enum(PRODUCT_LINES).nullable().optional(),
 })
 
 const customerInclude = {

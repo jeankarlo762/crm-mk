@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const db = vi.hoisted(() => ({
   customer: { findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn() },
   briefingRequest: { findFirst: vi.fn() },
+  serviceCatalogItem: { findMany: vi.fn().mockResolvedValue([]) },
 }))
 vi.mock('../config/database', () => ({ prisma: db }))
 vi.mock('./briefing.service', () => ({ sendBriefing: vi.fn() }))
