@@ -4,6 +4,7 @@ import { idParam } from '../utils/validation'
 import { audit } from '../utils/audit'
 import * as contractService from '../services/contract.service'
 import * as financialService from '../services/financial.service'
+import * as billingService from '../services/billing.service'
 import * as zapsignService from '../services/zapsign.service'
 import * as asaasService from '../services/asaas.service'
 import * as settingsService from '../services/contract-settings.service'
@@ -22,6 +23,12 @@ export async function financialRoutes(app: FastifyInstance) {
   app.get('/overview', async (request, reply) => {
     const q = overviewQuerySchema.parse(request.query)
     return reply.send(await financialService.getOverview(q))
+  })
+
+  // Aba Financeiro do cliente: dia de pagamento, valores e próximos vencimentos (previstos pelo contrato).
+  app.get('/customers/:id/billing', async (request, reply) => {
+    const { id } = idParam.parse(request.params)
+    return reply.send(await billingService.customerBilling(id))
   })
 
   // Dados da CONTRATADA/condições (leitura) e catálogo de serviços ativos: quem monta contrato precisa ver.

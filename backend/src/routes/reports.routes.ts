@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { authenticate, requireRole } from '../middlewares/auth'
 import { httpError } from '../utils/errors'
 import * as reports from '../services/reports.service'
+import * as billing from '../services/billing.service'
 
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (use AAAA-MM-DD)')
 const periodQuery = z.object({ from: dateOnly.optional(), to: dateOnly.optional() })
@@ -52,5 +53,12 @@ export async function reportRoutes(app: FastifyInstance) {
   app.get('/funnel', async (req, reply) => {
     const q = periodQuery.extend({ ownerId: idQuery }).parse(req.query)
     return reply.send(await reports.funnelReport({ ...period(q), ownerId: q.ownerId }))
+  })
+
+  // Financeiro: vencimentos previstos pelos contratos assinados (sem período = mês atual).
+  app.get('/financial', async (req, reply) => {
+    const q = periodQuery.parse(req.query)
+    period(q)
+    return reply.send(await billing.financialReport({ from: q.from, to: q.to }))
   })
 }

@@ -10,6 +10,7 @@ import UsuariosReport from './UsuariosReport'
 import ComercialReport from './ComercialReport'
 import ProspeccaoReport from './ProspeccaoReport'
 import FunilReport from './FunilReport'
+import FinanceiroReport from './FinanceiroReport'
 
 const TABS: { key: string; label: string }[] = [
   { key: 'campanhas', label: 'Campanhas' },
@@ -17,6 +18,7 @@ const TABS: { key: string; label: string }[] = [
   { key: 'comercial', label: 'Comercial' },
   { key: 'prospeccao', label: 'Prospecção' },
   { key: 'funil', label: 'Funil' },
+  { key: 'financeiro', label: 'Financeiro' },
 ]
 
 const TZ = 'America/Sao_Paulo'
@@ -77,7 +79,7 @@ export default function RelatoriosPage() {
         title="Relatórios"
         subtitle={
           <>
-            Campanhas, usuários, comercial, prospecção e funil — calculados na hora com os dados do CRM
+            Campanhas, usuários, comercial, prospecção, funil e financeiro — calculados na hora com os dados do CRM
             {preset !== 'all' && from && to && <> · <strong className="font-semibold text-fg">{fmtDay(from)}</strong> a <strong className="font-semibold text-fg">{fmtDay(to)}</strong></>}
           </>
         }
@@ -108,6 +110,7 @@ export default function RelatoriosPage() {
       {tab === 'comercial' && <ComercialReport {...common} users={users} />}
       {tab === 'prospeccao' && <ProspeccaoReport {...common} />}
       {tab === 'funil' && <FunilReport {...common} users={users} />}
+      {tab === 'financeiro' && <FinanceiroReport {...common} />}
     </div>
   )
 }

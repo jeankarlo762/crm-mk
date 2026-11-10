@@ -143,3 +143,19 @@ export interface UserDetail {
 export async function userDetail(id: string, p: PeriodParams): Promise<UserDetail> {
   return (await api.get(`/reports/users/${id}`, { params: p })).data
 }
+
+// ── Financeiro ───────────────────────────────────────────────────────────────
+export interface FinancialReport {
+  /** Período usado (sem filtro: o mês atual). Datas "AAAA-MM-DD". */
+  period: { from: string; to: string; explicit: boolean }
+  kpis: { activeCustomers: number; mrr: number; dueTotal: number; dueMonthly: number; dueSetup: number; dueCount: number; withoutPaymentDay: number }
+  byDay: { day: number; customers: number; amount: number }[]
+  customers: {
+    id: string; name: string; owner: string | null; mrrValue: number; paymentDays: number[]
+    nextDue: { date: string; amount: number } | null; dueInPeriod: number; setupRemainingCount: number; setupRemainingAmount: number
+  }[]
+  dues: { date: string; customerId: string; customer: string; label: string; kind: 'MENSALIDADE' | 'IMPLANTACAO'; amount: number }[]
+}
+export async function financialReport(p: PeriodParams): Promise<FinancialReport> {
+  return (await api.get('/reports/financial', { params: p })).data
+}
