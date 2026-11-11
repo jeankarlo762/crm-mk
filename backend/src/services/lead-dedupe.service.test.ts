@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   },
   searchPlaces: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: mocks.prisma }))
+vi.mock('../shared/config/database', () => ({ prisma: mocks.prisma }))
 vi.mock('./places.service', async (orig) => ({ ...(await orig<typeof import('./places.service')>()), searchPlaces: mocks.searchPlaces }))
 vi.mock('./site-classify-queue.service', () => ({ enqueueManySiteClassify: vi.fn(), enqueueSiteClassify: vi.fn(), leadPriority: () => 0 }))
 

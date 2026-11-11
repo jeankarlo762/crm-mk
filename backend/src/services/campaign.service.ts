@@ -1,6 +1,6 @@
 import { eligibleForNoWebsiteCampaign } from './lead-score.service'
 import { noWebsiteEligibility } from './no-website-eligibility.service'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { CreateCampaignInput, UpdateCampaignInput } from '../schemas/campaign.schema'
 import { compareLeads } from './lead.service'
 import { renderCampaignMessage } from '../utils/campaign-variables'

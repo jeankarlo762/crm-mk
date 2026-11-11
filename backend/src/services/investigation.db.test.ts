@@ -7,13 +7,13 @@ const URL = process.env.TEST_DATABASE_URL
 const mocks = vi.hoisted(() => ({ searchPlaces: vi.fn(), sendMessage: vi.fn() }))
 vi.mock('./evolution.service', () => ({ sendMessage: mocks.sendMessage, getInfo: () => ({ status: 'connected', qr: null }), onIncomingMessage: () => {} }))
 vi.mock('./places.service', async (orig) => ({ ...(await orig<typeof import('./places.service')>()), searchPlaces: mocks.searchPlaces }))
-vi.mock('../config/database', async () => {
+vi.mock('../shared/config/database', async () => {
   const { PrismaClient } = await import('@prisma/client')
   return { prisma: new PrismaClient({ datasources: { db: { url: process.env.TEST_DATABASE_URL ?? 'postgresql://x@127.0.0.1:1/none' } } }) }
 })
 
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { reserve, prismaQuotaStore, setQuotaStore, QuotaRun, getUsage, _resetQuotaForTests } from './api-quota.service'
 import { setCacheStore, prismaCacheStore } from './api-guard.service'
 import { _resetProviderStateForTests, resumeProvider } from './provider-state.service'

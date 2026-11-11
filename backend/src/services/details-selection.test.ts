@@ -4,11 +4,11 @@ const mocks = vi.hoisted(() => ({
   prisma: { prospect: { findMany: vi.fn(), updateMany: vi.fn() }, leadEvidence: { findMany: vi.fn() } },
   kick: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: mocks.prisma }))
+vi.mock('../shared/config/database', () => ({ prisma: mocks.prisma }))
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: async () => {}, resumeProvider: async () => {} }))
 vi.mock('./site-classify-queue.service', () => ({ kick: mocks.kick }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { detailsPriority, selectLeadsForDetails, enqueueDetails } from './details-selection.service'
 import { MemoryQuotaStore, reserve, setQuotaStore, _resetQuotaForTests } from './api-quota.service'
 

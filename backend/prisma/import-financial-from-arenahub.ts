@@ -18,7 +18,7 @@
 import 'dotenv/config'
 import crypto from 'node:crypto'
 import { PrismaClient } from '@prisma/client'
-import { encryptSecret } from '../src/utils/crypto'
+import { encryptSecret } from '../src/shared/security/crypto'
 
 const apply = process.argv.includes('--apply')
 const sourceUrl = process.env.SOURCE_DATABASE_URL

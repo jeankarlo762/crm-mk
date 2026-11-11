@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { STATUS_CONTATO } from '../schemas/lead.schema'
 import { effectiveColor } from '../utils/user-color'
 

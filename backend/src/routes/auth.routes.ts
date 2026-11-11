@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import * as authService from '../services/auth.service'
-import { authenticate } from '../middlewares/auth'
-import { prisma } from '../config/database'
-import { newPasswordSchema } from '../utils/password'
-import { LIMITS, optionalText, requiredText } from '../utils/validation'
+import { authenticate } from '../shared/http/auth'
+import { prisma } from '../shared/config/database'
+import { newPasswordSchema } from '../shared/security/password'
+import { LIMITS, optionalText, requiredText } from '../shared/http/validation'
 import { HEX_COLOR, effectiveColor } from '../utils/user-color'
 
 // Limite rígido contra força bruta no login/refresh.

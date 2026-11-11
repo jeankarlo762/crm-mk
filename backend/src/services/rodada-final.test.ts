@@ -88,7 +88,7 @@ describe('5. score: fixo e sem telefone', () => {
 })
 
 const mocks = vi.hoisted(() => ({ prisma: { prospect: { findMany: vi.fn(), update: vi.fn(), count: vi.fn() } } }))
-vi.mock('../config/database', () => ({ prisma: mocks.prisma }))
+vi.mock('../shared/config/database', () => ({ prisma: mocks.prisma }))
 
 describe('6. ownerGroupId só para celulares', () => {
   const lead = (id: string, mobile: boolean) => ({ id, arenaName: id, phoneE164: '+554836451021', ownerGroupId: null, avaliacao: 4, numAvaliacoes: 100, statusSite: 'sem_site', siteStatus: null, whatsapp: '4836451021', instagram: null, instagramHandle: null, foundWebsite: null, foundSiteStatus: null, phoneMobile: mobile })

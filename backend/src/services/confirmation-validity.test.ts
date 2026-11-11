@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 import { nextConfirmation, legacyConfirmation, type ConfirmationRecord } from './site-classify-queue.service'
 import { resolveFromEvidence } from './website-resolve.service'
 import { LEAD, opts, factsRow, googleRow, searchRow, OWN_PAGE, hoursAgo } from './website-test-fixtures'

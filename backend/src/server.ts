@@ -1,5 +1,5 @@
-import { env } from './config/env'
-import { prisma } from './config/database'
+import { env } from './shared/config/env'
+import { prisma } from './shared/config/database'
 import { buildApp } from './app'
 import { initSeedIfNeeded } from './seed'
 import { startInvestigationWorker, stopInvestigationWorker } from './services/site-classify-queue.service'

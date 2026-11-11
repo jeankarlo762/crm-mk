@@ -1,7 +1,7 @@
 // Enriquecimento via busca web: acha Instagram e site próprio de um lead sem
 // site próprio. O provedor fica atrás de SearchProvider (hoje Tavily). A
 // extração é pura (testável com resposta mockada).
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { OPERATIONS, type QuotaRun } from './api-quota.service'
 import { isProviderDisabled } from './provider-state.service'
 import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderPlanLimitError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'

@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client'
-import { env } from './config/env'
-import { hashPassword, isBlockedPassword } from './utils/password'
+import { env } from './shared/config/env'
+import { hashPassword, isBlockedPassword } from './shared/security/password'
 
 const DEFAULT_STAGES = [
   { name: 'Reunião agendada', color: '#8b5cf6', kind: 'OPEN' },

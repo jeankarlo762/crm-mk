@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => ({
   pause: vi.fn(async () => {}),
   env: { PLACES_MOCK: 'false', GOOGLE_PLACES_API_KEY: 'k', MAX_GOOGLE_QUERIES_PER_CITY: 4, MAX_GOOGLE_PAGES_PER_QUERY: 3, MAX_GOOGLE_REQUESTS_PER_SEARCH: 10, GOOGLE_EXPANSION_MIN_NEW: 2, PLACES_CACHE_TTL_HOURS: 0, GOOGLE_EVIDENCE_TTL_HOURS: 720 },
 }))
-vi.mock('../config/env', () => ({ env: mocks.env }))
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/env', () => ({ env: mocks.env }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: mocks.pause, resumeProvider: async () => {} }))
 vi.mock('./api-quota.service', () => ({ reserve: mocks.reserve, noteSaved: () => {}, pauseKeyOf: (p: string) => (p.startsWith('GOOGLE_') ? 'GOOGLE_PLACES' : p), OPERATIONS: { GOOGLE_TEXT_SEARCH: 'TEXT_SEARCH_PRO', GOOGLE_PLACE_DETAILS: 'PLACE_DETAILS_ENTERPRISE', TAVILY_SEARCH: 'SEARCH_BASIC', META_BUSINESS_DISCOVERY: 'BUSINESS_DISCOVERY' } }))
 

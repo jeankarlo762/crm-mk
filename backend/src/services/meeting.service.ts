@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
 import { effectiveColor } from '../utils/user-color'
 import {
   MEETING_TZ, connectedUserIds, createEvent, deleteEvent, getConnection, isGoogleConfigured, updateEvent, type EventInput,

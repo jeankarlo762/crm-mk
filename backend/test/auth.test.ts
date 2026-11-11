@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app'
-import { prisma } from '../src/config/database'
+import { prisma } from '../src/shared/config/database'
 import { HAS_DB, PASSWORD, bearer, createUser, login, resetDb } from './helpers'
 
 describe.skipIf(!HAS_DB)('autenticação', () => {

@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // Visão financeira da carteira: receita recorrente (MRR/ARR) dos clientes ativos e receita de implantação
 // (única, contada na data em que virou cliente) dentro do período pedido.

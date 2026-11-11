@@ -7,7 +7,7 @@ const db = vi.hoisted(() => ({
   stage: { findMany: vi.fn() },
   activity: { findMany: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
 import { commercialReport, funnelReport, isChurnedCustomer, parsePeriod } from './reports.service'
 

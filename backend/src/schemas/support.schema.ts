@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS, optionalText, requiredText } from '../utils/validation'
+import { LIMITS, optionalText, requiredText } from '../shared/http/validation'
 
 export const TICKET_STATUS = ['OPEN', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'] as const
 export const TICKET_PRIORITY = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const

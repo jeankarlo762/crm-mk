@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { createSystemAlert } from './system-alert.service'
 
 // WhatsApp das campanhas via Evolution API v2 (código aberto, roda como serviço "evolution-api" no projeto do Railway).

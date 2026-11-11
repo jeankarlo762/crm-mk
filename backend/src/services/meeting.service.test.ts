@@ -12,7 +12,7 @@ const g = vi.hoisted(() => ({
   updateEvent: vi.fn(),
   deleteEvent: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./google-calendar.service', () => ({
   MEETING_TZ: 'America/Sao_Paulo',
   isGoogleConfigured: async () => g.configured,

@@ -1,11 +1,11 @@
 import Fastify, { FastifyInstance } from 'fastify'
-import { redactUrl } from './utils/log-redact'
+import { redactUrl } from './shared/security/log-redact'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
-import { env } from './config/env'
+import { env } from './shared/config/env'
 import { registerRoutes } from './routes'
-import { errorHandler } from './middlewares/errorHandler'
+import { errorHandler } from './shared/http/error-handler'
 
 /**
  * Monta a aplicação sem subir o servidor. Usado por server.ts (produção) e

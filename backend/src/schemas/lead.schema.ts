@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AREAS } from '../utils/validation'
+import { AREAS } from '../shared/http/validation'
 
 import { STATUS_SITE_LEGADO } from '../services/status-site-legacy.service'
 

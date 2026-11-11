@@ -1,4 +1,4 @@
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { OPERATIONS, type Block, type QuotaRun } from './api-quota.service'
 import { GOOGLE_DETAILS_COLLECTION_VERSION } from './website-types'
 import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'

@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const pauseCalls = vi.hoisted(() => [] as string[])
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: async (p: string) => { pauseCalls.push(p) }, resumeProvider: async () => {} }))
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { MemoryQuotaStore, setQuotaStore, getUsage, _resetQuotaForTests } from './api-quota.service'
 import { guardedCall, MemoryCacheStore, setCacheStore, ProviderAuthError, ProviderRateLimitError, ProviderPlanLimitError, cacheKeyOf, type CacheStore } from './api-guard.service'
 

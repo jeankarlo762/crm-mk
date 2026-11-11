@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
-import { encryptSecret, decryptSecret } from '../utils/crypto'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
+import { encryptSecret, decryptSecret } from '../shared/security/crypto'
 
 // Integração com o ZapSign (assinatura eletrônica). O token é configurado em Integrações
 // e guardado criptografado. Docs: https://docs.zapsign.com.br/

@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { AMBIGUOUS, MUNICIPIO_UF } from '../data/municipios-uf'
 
 // Descobre a UF de um prospect quando a busca não informou ("Tubarão" em vez de "Tubarão - SC").

@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
 import { installmentValues } from './contract-pdf.service'
 
 /**

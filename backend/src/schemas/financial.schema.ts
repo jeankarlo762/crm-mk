@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS, emailField, moneyField, optionalText, requiredText } from '../utils/validation'
+import { LIMITS, emailField, moneyField, optionalText, requiredText } from '../shared/http/validation'
 
 export const CONTRACT_STATUS = ['DRAFT', 'SENT', 'SIGNED', 'CANCELLED'] as const
 export type ContractStatus = (typeof CONTRACT_STATUS)[number]

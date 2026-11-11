@@ -116,13 +116,12 @@ backend/
   src/
     app.ts                    monta o Fastify (helmet, rate limit, CORS, rotas); usado pelo server e pelos testes
     server.ts                 boot: seed + listen
-    config/                   env (validado com Zod) e cliente Prisma
-    middlewares/              auth (JWT + perfis) e tratamento de erros
-    routes/                   auth, users e o módulo comercial (/api/commercial/*)
-    services/auth.service.ts  login, refresh com rotação e detecção de reuso, logout
-    utils/validation.ts       limites de tamanho e validações compartilhadas entre rotas
-    utils/password.ts         bcrypt + política de senha (lista de senhas bloqueadas)
-    utils/audit.ts            trilha de auditoria em JSON no stdout
+    modules/<área>/           um módulo por área do negócio: routes, schema, service, index (ver backend/ARCHITECTURE.md)
+    shared/config/            env (validado com Zod) e cliente Prisma
+    shared/http/              auth (JWT + perfis), erros tipados, error-handler e validações comuns
+    shared/security/          bcrypt + política de senha, tokens, criptografia, redação de logs
+    shared/audit.ts           trilha de auditoria em JSON no stdout
+    routes/ e services/       código ainda não migrado para modules/ (a migração é por módulo)
     seed.ts                   funil padrão + admin inicial
   test/                       Vitest: unitários + integração (app.inject contra um Postgres de teste)
 frontend/
@@ -135,7 +134,7 @@ frontend/
 
 ## Adicionando um novo módulo (Financeiro, Suporte, ...)
 
-1. **Backend**: crie `src/routes/<modulo>.routes.ts` e registre em `src/routes/index.ts` com o prefixo `/api/<modulo>`; modelos novos vão no `schema.prisma`. Auth, usuários e perfis já são compartilhados.
+1. **Backend**: crie `src/modules/<modulo>/` seguindo o [`backend/ARCHITECTURE.md`](backend/ARCHITECTURE.md) (o módulo `tarefas` é o modelo) e registre as rotas em `src/routes/index.ts` com o prefixo `/api/<modulo>`; modelos novos vão no `schema.prisma`. Auth, usuários e perfis já são compartilhados.
 2. **Frontend**: crie as páginas em `src/pages/<Modulo>/`, adicione as rotas em `App.tsx` (dentro do `AppLayout`) e um novo grupo em `src/config/modules.ts` — o item já respeita `roles`.
 3. Para restringir um módulo a certos perfis, use `roles` no item do menu e `<RequireAuth roles={[...]}>` na rota (no backend, `requireRole(...)`).
 

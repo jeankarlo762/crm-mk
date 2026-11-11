@@ -8,11 +8,11 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn(async () => { store.row = null }),
   },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { clearConfig, getAdminView, getEffectiveConfig, invalidateGoogleConfig, saveConfig } from './google-config.service'
-import { decryptSecret } from '../utils/crypto'
+import { decryptSecret } from '../shared/security/crypto'
 
 beforeEach(() => {
   store.row = null

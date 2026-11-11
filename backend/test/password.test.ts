@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBlockedPassword, newPasswordSchema } from '../src/utils/password'
+import { isBlockedPassword, newPasswordSchema } from '../src/shared/security/password'
 
 describe('política de senha (sem banco)', () => {
   it('bloqueia a senha do .env.example e variações', () => {

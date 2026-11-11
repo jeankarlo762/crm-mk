@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { requireInboundApiKey } from '../middlewares/inbound-api-key'
+import { requireInboundApiKey } from '../shared/http/inbound-api-key'
 import * as support from '../services/support.service'
 import { inboundMessageSchema, inboundTicketSchema } from '../schemas/support.schema'
 

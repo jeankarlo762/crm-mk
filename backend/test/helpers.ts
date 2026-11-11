@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
-import { prisma } from '../src/config/database'
-import { hashPassword } from '../src/utils/password'
+import { prisma } from '../src/shared/config/database'
+import { hashPassword } from '../src/shared/security/password'
 
 export const HAS_DB = !!process.env.TEST_DATABASE_URL
 

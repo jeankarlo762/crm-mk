@@ -1,6 +1,6 @@
-import { prisma } from '../config/database'
-import { env } from '../config/env'
-import { decryptSecret, encryptSecret } from '../utils/crypto'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
+import { decryptSecret, encryptSecret } from '../shared/security/crypto'
 
 /**
  * Credenciais OAuth do Google Calendar. Configuráveis pela tela de Configurações (guardadas no banco, com o segredo

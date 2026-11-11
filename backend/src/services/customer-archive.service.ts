@@ -1,5 +1,5 @@
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
 
 /**
  * Arquivar cliente = tirar da lista de Clientes e inativar (sai do MRR). Se o cliente estava ativo, o arquivamento é o que o

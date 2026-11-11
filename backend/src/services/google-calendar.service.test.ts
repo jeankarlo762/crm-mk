@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { invalidateGoogleConfig } from './google-config.service'
 import { buildAuthUrl, buildEventBody, isGoogleConfigured, meetLinkOf, signState, verifyState, appUrl } from './google-calendar.service'
 import { defaultUserColor, effectiveColor, USER_COLOR_PALETTE } from '../utils/user-color'

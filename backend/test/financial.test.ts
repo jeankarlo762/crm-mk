@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app'
-import { prisma } from '../src/config/database'
+import { prisma } from '../src/shared/config/database'
 import { HAS_DB, bearer, createUser, login, resetDb, stageByKind } from './helpers'
-import { encryptSecret } from '../src/utils/crypto'
+import { encryptSecret } from '../src/shared/security/crypto'
 import { installmentValues, numWords } from '../src/services/contract-pdf.service'
 
 describe('contrato: cálculo de parcelas e números por extenso', () => {

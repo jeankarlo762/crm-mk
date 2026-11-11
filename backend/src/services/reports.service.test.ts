@@ -10,7 +10,7 @@ const db = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   $executeRaw: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
 import { campaignsReport, funnelReport, parsePeriod } from './reports.service'
 import { phoneKey, registerReply } from './campaign-replies.service'

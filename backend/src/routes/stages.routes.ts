@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { authenticate, requireAdmin } from '../middlewares/auth'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
-import { LIMITS, idParam, requiredText } from '../utils/validation'
+import { prisma } from '../shared/config/database'
+import { authenticate, requireAdmin } from '../shared/http/auth'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
+import { LIMITS, idParam, requiredText } from '../shared/http/validation'
 
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida (use #RRGGBB)')
 

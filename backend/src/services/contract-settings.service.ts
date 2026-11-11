@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
 import type { ContractSettingsInput } from '../schemas/financial.schema'
 
 // Dados da CONTRATADA e condições padrão das cláusulas (uma linha, id "default") + catálogo de serviços.

@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({
   contract: { update: vi.fn() },
 }))
 const contracts = vi.hoisted(() => ({ getContract: vi.fn(), markSigned: vi.fn(), serialize: vi.fn((c: unknown) => c) }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./contract.service', () => contracts)
 
 import { MAX_DOCUMENT_BYTES, attachSignedContract, detectFileType, getSignedContractFile, safeFileName, storeDocument, uploadCustomerDocument } from './customer-document.service'

@@ -5,11 +5,11 @@ const db = vi.hoisted(() => ({
   briefingRequest: { findFirst: vi.fn() },
   serviceCatalogItem: { findMany: vi.fn().mockResolvedValue([]) },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./briefing.service', () => ({ sendBriefing: vi.fn() }))
 
-import { env } from '../config/env'
-import { decryptSecret, encryptSecret } from '../utils/crypto'
+import { env } from '../shared/config/env'
+import { decryptSecret, encryptSecret } from '../shared/security/crypto'
 import { board, checkArenaHubConnection, explainArenaHubError, resumeStuckProvisions, runProvision, STALE_PROVISION_MS } from './onboarding.service'
 
 const fields = [{ id: 'quadras', fieldType: 'COURTS_LIST', label: 'Quadras', required: true }]

@@ -1,9 +1,9 @@
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
-import { assertActiveUser } from '../utils/validation'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
+import { assertActiveUser } from '../shared/http/validation'
 import {
   createTicketSchema, inboundMessageSchema, inboundTicketSchema, listTicketsQuerySchema, sendMessageSchema,
   updateTicketSchema, TICKET_STATUS, type TicketStatus,

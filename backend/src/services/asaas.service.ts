@@ -1,6 +1,6 @@
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
-import { encryptSecret, decryptSecret } from '../utils/crypto'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
+import { encryptSecret, decryptSecret } from '../shared/security/crypto'
 import type { SubaccountInput } from '../schemas/financial.schema'
 
 // Integração com o Asaas (pagamentos). A API key da conta RAIZ da MK fica criptografada no banco.

@@ -311,7 +311,7 @@ describe('manual, idempotência e recálculo sem APIs', () => {
 })
 
 // ── Revisão: evidência do Google, Meta, plataformas, validade, páginas internas, teto do Tavily ──────────────────────
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { googleEvidenceRow } from './lead-evidence.service'
 
 describe('Google: placeId não é "Google consultado"', () => {

@@ -1,10 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { requireInboundApiKey } from '../middlewares/inbound-api-key'
-import { audit } from '../utils/audit'
-import { httpError } from '../utils/errors'
-import { LIMITS, optionalText, requiredText } from '../utils/validation'
+import { prisma } from '../shared/config/database'
+import { requireInboundApiKey } from '../shared/http/inbound-api-key'
+import { audit } from '../shared/audit'
+import { httpError } from '../shared/http/errors'
+import { LIMITS, optionalText, requiredText } from '../shared/http/validation'
 
 /** Formulário "Tenho interesse" do site público, repassado pelo ArenaHub (POST /api/public/leads de lá). */
 const siteLeadSchema = z.object({
