@@ -55,13 +55,6 @@ const envSchema = z.object({
   // REQUIRED_WINDOWS) o provedor fica BLOQUEADO, nunca sem teto. Google Places = duas operações com contadores separados.
   GOOGLE_PLACES_API_KEY: z.string().optional(),
   TAVILY_API_KEY: z.string().optional(),
-  // Busca reserva (Serper.dev, resultados do Google): usada quando o Tavily está sem cota, sem plano ou sem chave.
-  SERPER_API_KEY: z.string().optional(),
-  SERPER_HOURLY_BUDGET: z.coerce.number().int().positive().optional(),
-  SERPER_MONTHLY_BUDGET: z.coerce.number().int().positive().optional(),
-  SERPER_QUOTA_RESET: z.string().optional(),
-  SERPER_QUOTA_TZ: z.string().default('UTC'),
-  SERPER_MAX_CALLS_PER_RUN: z.coerce.number().int().positive().default(30),
   PLACES_MOCK: z.enum(['true', 'false']).default('false'),
   GOOGLE_TEXT_SEARCH_PRO_HOURLY_BUDGET: z.coerce.number().int().positive().optional(),
   GOOGLE_TEXT_SEARCH_PRO_MONTHLY_BUDGET: z.coerce.number().int().positive().optional(),

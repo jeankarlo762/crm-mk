@@ -137,21 +137,8 @@ export async function purgeExpiredCache(): Promise<number> {
 
 // Integração retomada (credencial corrigida): acorda quem estava esperando por ela.
 export async function wakeWaitingFor(provider: string): Promise<number> {
-  if (provider === 'TAVILY' || provider === 'SERPER') return wakeWaitingForSearch()
   const r = await prisma.prospect.updateMany({
     where: { investigationState: { in: ['WAITING_RETRY', 'WAITING_QUOTA'] }, investigationWaitReason: { contains: provider === 'GOOGLE_PLACES' ? 'GOOGLE' : provider } },
-    data: { investigationNextRunAt: new Date() },
-  })
-  kick()
-  return r.count
-}
-
-// Leads parados numa etapa de busca web (TAVILY_*): o motivo de espera traz o texto do bloqueio do Tavily ou do Serper,
-// então a etapa pendente é o critério confiável. Usado ao retomar um dos dois e quando o worker sobe com a busca reserva
-// configurada — senão, quem esperava a cota do Tavily só voltaria no reset dele, mesmo com o Serper disponível.
-export async function wakeWaitingForSearch(): Promise<number> {
-  const r = await prisma.prospect.updateMany({
-    where: { investigationState: { in: ['WAITING_RETRY', 'WAITING_QUOTA'] }, investigationNextAction: { startsWith: 'TAVILY_' } },
     data: { investigationNextRunAt: new Date() },
   })
   kick()
@@ -464,11 +451,6 @@ export function startInvestigationWorker(): void {
   timer = setInterval(() => { void tick() }, env.INVESTIGATION_POLL_MS)
   timer.unref?.()
   console.log(`[investigation] worker ${INSTANCE_ID} ativo (concorrência ${env.INVESTIGATION_CONCURRENCY}, poll ${env.INVESTIGATION_POLL_MS}ms)`)
-  if (env.SERPER_API_KEY) {
-    wakeWaitingForSearch()
-      .then((n) => { if (n) console.log(`[investigation] busca reserva (Serper) configurada: ${n} lead(s) parados na busca web voltaram para a fila`) })
-      .catch((e) => console.error('[investigation] não acordou os leads da busca web:', (e as Error).message))
-  }
   kick()
 }
 

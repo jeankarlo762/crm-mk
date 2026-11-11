@@ -288,7 +288,7 @@ export async function getResumoInvestigacao(nichoId?: string) {
 
 // Credencial corrigida: retoma a integração pausada e acorda os leads que esperavam por ela.
 export async function retomarIntegracao(provider: string) {
-  if (!['GOOGLE_PLACES', 'TAVILY', 'SERPER', 'META'].includes(provider)) throw httpError(400, 'Provedor inválido')
+  if (!['GOOGLE_PLACES', 'TAVILY', 'META'].includes(provider)) throw httpError(400, 'Provedor inválido')
   await resumeProvider(provider)
   return { retomado: provider, acordados: await wakeWaitingFor(provider) }
 }

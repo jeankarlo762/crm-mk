@@ -251,7 +251,7 @@ export interface ConsumoProvedor {
   nota?: string
 }
 export interface Consumo {
-  usage: Record<'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'SERPER' | 'META', ConsumoProvedor>
+  usage: Record<'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'META', ConsumoProvedor>
   metrics: { callsSavedByCache: number; callsSavedByShortCircuit: number; callsSkippedByQuota: number; callsReserved: number }
   limitacoes: string[]
   integracoes: { provider: string; reason: string | null; since: string }[]

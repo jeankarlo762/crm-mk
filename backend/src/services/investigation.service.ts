@@ -123,7 +123,7 @@ export async function runInvestigation(initialLead: ResolveLead, initialRows: Ev
       const kind = SEARCH_KIND[step.action]
       if (!kind) { attempted.push(step.action); res = resolve(); continue }
       const r = await deps.search(step.key, { run: ctx.run, refresh })
-      if (r.status === 'NOT_CONFIGURED') { block({ step: step.action, code: 'NOT_CONFIGURED', retryAt: null, detail: 'Busca web não configurada (nem Tavily nem Serper)', transient: false }) }
+      if (r.status === 'NOT_CONFIGURED') { block({ step: step.action, code: 'NOT_CONFIGURED', retryAt: null, detail: 'Tavily não configurada', transient: false }) }
       else if (r.status === 'OK') {
         if (r.fromCache) stats.cacheHits++; else stats.tavilyCalls++
         const results = r.data.slice(0, 10)

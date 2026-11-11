@@ -21,23 +21,21 @@ import { parseCycle, windowSpec, type CycleConfig, type WindowSpec } from './quo
 import type { SourceState } from './website-types'
 
 export type { SourceState }
-export type Provider = 'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'SERPER' | 'META'
+export type Provider = 'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'META'
 export type Window = 'H' | 'M'
-export const PROVIDERS: Provider[] = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'SERPER', 'META']
+export const PROVIDERS: Provider[] = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'META']
 // Credencial/pausa por autenticação: as duas operações do Google usam a MESMA chave, então pausam juntas.
 export const pauseKeyOf = (p: Provider): string => (p.startsWith('GOOGLE_') ? 'GOOGLE_PLACES' : p)
 export const WINDOWS: Window[] = ['H', 'M']
 
-// Janelas sem as quais o provedor não opera. Google/Tavily/Serper: teto mensal; Meta: limite por hora.
-// Serper (busca reserva quando o Tavily esgota) é pré-pago: o teto mensal é o NOSSO limite de gasto, não uma franquia.
-export const REQUIRED_WINDOWS: Record<Provider, Window[]> = { GOOGLE_TEXT_SEARCH_PRO: ['M'], GOOGLE_PLACE_DETAILS_ENTERPRISE: ['M'], TAVILY: ['M'], SERPER: ['M'], META: ['H'] }
+// Janelas sem as quais o provedor não opera. Google/Tavily: franquia mensal; Meta: limite por hora.
+export const REQUIRED_WINDOWS: Record<Provider, Window[]> = { GOOGLE_TEXT_SEARCH_PRO: ['M'], GOOGLE_PLACE_DETAILS_ENTERPRISE: ['M'], TAVILY: ['M'], META: ['H'] }
 
 // Operação (SKU/endpoint) realmente usada. Google: descoberta só com campos Pro; telefone/website/nota/avaliações só no Details Enterprise.
 export const OPERATIONS = {
   GOOGLE_TEXT_SEARCH: 'TEXT_SEARCH_PRO',
   GOOGLE_PLACE_DETAILS: 'PLACE_DETAILS_ENTERPRISE', // telefone, website, nota e avaliações de leads PRIORIZADOS
   TAVILY_SEARCH: 'SEARCH_BASIC', // search_depth=basic: 1 crédito (advanced = 2)
-  SERPER_SEARCH: 'SEARCH', // Google orgânico, 10 resultados
   META_BUSINESS_DISCOVERY: 'BUSINESS_DISCOVERY',
 } as const
 
@@ -67,7 +65,6 @@ export function budgetsOf(provider: Provider): Budgets {
   if (isGoogle(provider)) return GOOGLE_ENV[provider]().b
   const b = {
     TAVILY: { H: e.TAVILY_HOURLY_BUDGET, M: e.TAVILY_MONTHLY_BUDGET },
-    SERPER: { H: e.SERPER_HOURLY_BUDGET, M: e.SERPER_MONTHLY_BUDGET },
     META: { H: e.META_HOURLY_BUDGET, M: e.META_MONTHLY_BUDGET },
   }
   return b[provider]
@@ -96,10 +93,7 @@ export function effectiveLimit(provider: Provider, w: Window, limit: number, now
 }
 
 export function cycleOf(provider: Provider): { ok: true; value: CycleConfig } | { ok: false; error: string } {
-  const [reset, tz] = isGoogle(provider) ? [env.GOOGLE_PLACES_QUOTA_RESET, env.GOOGLE_PLACES_QUOTA_TZ]
-    : provider === 'TAVILY' ? [env.TAVILY_QUOTA_RESET, env.TAVILY_QUOTA_TZ]
-    : provider === 'SERPER' ? [env.SERPER_QUOTA_RESET, env.SERPER_QUOTA_TZ]
-    : [env.META_QUOTA_RESET, env.META_QUOTA_TZ]
+  const [reset, tz] = isGoogle(provider) ? [env.GOOGLE_PLACES_QUOTA_RESET, env.GOOGLE_PLACES_QUOTA_TZ] : provider === 'TAVILY' ? [env.TAVILY_QUOTA_RESET, env.TAVILY_QUOTA_TZ] : [env.META_QUOTA_RESET, env.META_QUOTA_TZ]
   const c = parseCycle(reset, tz)
   if (c.ok && provider === 'META' && c.value.mode === 'ANCHOR_DAY') return { ok: false, error: 'ANCHOR_DAY só vale para janela mensal; a Meta usa hora (FIXED ou ROLLING)' }
   return c
@@ -332,7 +326,7 @@ export class QuotaRun {
   usedOf(p: Provider): number { return this.used[p] ?? 0 }
 }
 export function defaultRunCaps(): Partial<Record<Provider, number>> {
-  return { GOOGLE_TEXT_SEARCH_PRO: env.GOOGLE_TEXT_SEARCH_PRO_MAX_CALLS_PER_RUN, GOOGLE_PLACE_DETAILS_ENTERPRISE: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_MAX_CALLS_PER_RUN, TAVILY: env.TAVILY_MAX_CALLS_PER_RUN, SERPER: env.SERPER_MAX_CALLS_PER_RUN, META: env.META_MAX_CALLS_PER_RUN }
+  return { GOOGLE_TEXT_SEARCH_PRO: env.GOOGLE_TEXT_SEARCH_PRO_MAX_CALLS_PER_RUN, GOOGLE_PLACE_DETAILS_ENTERPRISE: env.GOOGLE_PLACE_DETAILS_ENTERPRISE_MAX_CALLS_PER_RUN, TAVILY: env.TAVILY_MAX_CALLS_PER_RUN, META: env.META_MAX_CALLS_PER_RUN }
 }
 
 export const metrics = { callsSavedByCache: 0, callsSavedByShortCircuit: 0, callsSkippedByQuota: 0, callsReserved: 0 }
