@@ -15,6 +15,7 @@ import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.ser
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 import { AREAS, AREA_LABEL, type Area } from '../utils/validation'
 import { inferState, type StateSource } from './geo-uf.service'
+import { COUNTRIES, type CountryCode } from './country'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
 export { phoneFields } // movido para phone.service (a fila também usa)
@@ -302,11 +303,11 @@ export async function retomarIntegracao(provider: string) {
 }
 
 // Cidades (da lista digitada) já buscadas nesse nicho nos últimos 7 dias.
-export async function buscasRecentes(nichoId: string, cidadesInput: string) {
+export async function buscasRecentes(nichoId: string, cidadesInput: string, pais: CountryCode = 'BR') {
   const cidades = parseCidades(cidadesInput)
   const desde = new Date(Date.now() - DIAS_BUSCA_REPETIDA * 24 * 60 * 60 * 1000)
   const logs = await prisma.buscaLog.findMany({
-    where: { nichoId, cidade: { in: cidades }, criadoEm: { gte: desde } },
+    where: { nichoId, cidade: { in: cidades }, pais, criadoEm: { gte: desde } },
     orderBy: { criadoEm: 'desc' },
   })
   const ultima = new Map<string, Date>()
@@ -400,13 +401,14 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
   return { filename, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body }
 }
 
-// "Tubarão - SC" → { city: 'Tubarão', state: 'SC' }
-function splitCidade(cidade: string) {
+// "Tubarão - SC" → { city: 'Tubarão', state: 'SC' }. Fora do Brasil não há UF: a cidade fica como foi digitada.
+function splitCidade(cidade: string, pais: CountryCode = 'BR') {
+  if (!COUNTRIES[pais].hasUF) return { city: cidade.trim(), state: null }
   const m = cidade.match(/^(.*?)\s*[-/]\s*([A-Za-z]{2})$/)
   return m ? { city: m[1].trim(), state: m[2].toUpperCase() } : { city: cidade, state: null }
 }
 
-export async function buscarLeads(nichoId: string, cidadesInput: string) {
+export async function buscarLeads(nichoId: string, cidadesInput: string, pais: CountryCode = 'BR') {
   const nicho = await prisma.nicho.findUnique({ where: { id: nichoId } })
   if (!nicho) throw httpError(404, 'Aba não encontrada')
 
@@ -421,11 +423,11 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
   for (const cidade of cidades) {
     if (requestsRestantes <= 0) break
     const stats = newSearchStats()
-    const places = await searchPlaces(nicho.nome, cidade, { termos: nicho.termosBusca ?? [], maxRequests: requestsRestantes, stats, run })
+    const places = await searchPlaces(nicho.nome, cidade, { termos: nicho.termosBusca ?? [], maxRequests: requestsRestantes, stats, run, country: pais })
     requestsRestantes -= stats.calls
     chamadas += stats.calls
-    await prisma.buscaLog.create({ data: { nichoId, cidade, numChamadas: stats.calls || 1, mock: env.PLACES_MOCK === 'true' } })
-    for (const p of places) if (!found.has(p.placeId)) found.set(p.placeId, { ...p, ...splitCidade(cidade) })
+    await prisma.buscaLog.create({ data: { nichoId, cidade, pais, numChamadas: stats.calls || 1, mock: env.PLACES_MOCK === 'true' } })
+    for (const p of places) if (!found.has(p.placeId)) found.set(p.placeId, { ...p, ...splitCidade(cidade, pais) })
   }
 
   // Deduplica por placeId contra o banco inteiro (qualquer aba).
@@ -463,15 +465,16 @@ export async function buscarLeads(nichoId: string, cidadesInput: string) {
       arenaName: p.nome,
       address: p.endereco,
       addressComponents: (p.addressComponents ?? undefined) as object | undefined,
-      ...phoneFields(p.telefoneInternacional, p.telefone),
+      ...phoneFields(p.telefoneInternacional, p.telefone, pais),
       website: p.website,
       googleMapsUrl: p.googleMapsUri ?? null,
       primaryType: p.primaryType ?? null,
       avaliacao: p.avaliacao,
       numAvaliacoes: p.numAvaliacoes,
       city: p.city,
-      // UF: a informada na busca ("Tubarão - SC") ou, sem ela, descoberta pelo endereço do Google / tabela do IBGE.
-      state: p.state ?? inferState({ city: p.city, address: p.endereco, addressComponents: p.addressComponents }),
+      country: pais,
+      // UF (só Brasil): a informada na busca ("Tubarão - SC") ou, sem ela, descoberta pelo endereço do Google / tabela do IBGE.
+      state: COUNTRIES[pais].hasUF ? (p.state ?? inferState({ city: p.city, address: p.endereco, addressComponents: p.addressComponents })) : null,
     })),
   })
 

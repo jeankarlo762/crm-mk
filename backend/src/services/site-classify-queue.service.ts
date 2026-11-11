@@ -26,6 +26,7 @@ import { dependsOnHash, loadEvidence, purgeInvalidEvidence, rowState, saveEviden
 import { factsFromHealth, progressFrom, runInvestigation, LeaseLostError, type InvestigationDeps } from './investigation.service'
 import { fetchPlaceDetails, type PlaceDetails } from './places.service'
 import { phoneFields } from './phone.service'
+import { countryOf } from './country'
 import { normUrl, type ResolveLead } from './website-resolve.service'
 import { FACTS_VERSION } from './page-facts.service'
 import { classifyUrl, isCandidateSiteKind } from './url-classify.service'
@@ -195,7 +196,7 @@ export async function instagramShared(l: Pick<ProspectRow, 'id' | 'instagramHand
 export function toResolveLead(l: ProspectRow, ownerSize: number, igShared = false): ResolveLead {
   return {
     instagramShared: igShared,
-    arenaName: l.arenaName, city: l.city, state: l.state, address: l.address, addressComponents: (l.addressComponents as AddressComponent[] | null) ?? null,
+    arenaName: l.arenaName, city: l.city, state: l.state, country: l.country, address: l.address, addressComponents: (l.addressComponents as AddressComponent[] | null) ?? null,
     phoneE164: l.phoneE164, whatsapp: l.whatsapp, placeId: l.placeId, website: l.website,
     instagramHandle: l.instagramHandle, instagramVerificar: l.instagramVerificar, instagramManual: l.instagramManual, siteManual: l.siteManual,
     foundWebsite: l.foundWebsite, foundWebsiteSource: l.foundWebsiteSource, confirmedWebsite: l.confirmedWebsite,
@@ -225,7 +226,7 @@ async function processLeadOwned(c: Claimed, run: QuotaRun, isActive: () => boole
 
   // Backfill do telefone em E.164 pra leads antigos/importados.
   if (!lead.phoneE164 && lead.whatsapp) {
-    const parsed = parsePhone([lead.whatsapp])
+    const parsed = parsePhone([lead.whatsapp], countryOf(lead.country))
     if (parsed) {
       lead = await prisma.prospect.update({ where: { id: c.id }, data: { phoneE164: parsed.e164, phoneCountry: parsed.country, phoneMobile: parsed.isMobile } })
       await syncOwnerGroups([parsed.e164])

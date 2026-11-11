@@ -65,7 +65,7 @@ export function candidateStates(city: string): string[] {
 /** Preenche a UF dos prospects que estão sem ela. Idempotente; só grava quando descobre algo. */
 export async function backfillProspectStates(): Promise<{ scanned: number; filled: number; unresolved: number }> {
   const rows = await prisma.prospect.findMany({
-    where: { state: null, city: { not: null } },
+    where: { state: null, city: { not: null }, country: 'BR' }, // UF só existe no Brasil ("Coimbra" de Portugal não é Coimbra-MG)
     select: { id: true, city: true, address: true, addressComponents: true },
   })
   let filled = 0

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AREAS } from '../utils/validation'
 
 import { STATUS_SITE_LEGADO } from '../services/status-site-legacy.service'
+import { COUNTRY_CODES } from '../services/country'
 
 export const STATUS_SITE = ['sem_site', 'so_instagram', 'so_facebook', 'link_bio', 'so_ota', 'site_proprio', 'fora_do_ar', 'sem_https', 'certificado_invalido', 'verificar'] as const
 // Ordem = ordem de exibição. A cadência da campanha avança nao_contatado -> contato_1 -> contato_2 ->
@@ -26,6 +27,7 @@ export const updateNichoTermosSchema = z.object({
 export const buscarLeadsSchema = z.object({
   nichoId: z.string().min(1, 'Nicho obrigatório'),
   cidades: z.string().trim().min(1, 'Informe ao menos uma cidade').max(300),
+  pais: z.enum(COUNTRY_CODES).default('BR'),
 })
 
 // Aceita um ou vários status separados por vírgula (?statusSite=sem_site,so_redes).
@@ -78,6 +80,7 @@ export const exportLeadsQuerySchema = listLeadsQuerySchema.extend({
 export const buscasRecentesQuerySchema = z.object({
   nichoId: z.string().min(1, 'Nicho obrigatório'),
   cidades: z.string().trim().min(1).max(300),
+  pais: z.enum(COUNTRY_CODES).default('BR'),
 })
 
 // Edição parcial de um lead: status de contato, anotação e responsável.
