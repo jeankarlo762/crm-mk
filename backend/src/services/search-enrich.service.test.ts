@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('../config/database', () => ({ prisma: {} }))
-vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: vi.fn(async () => {}), resumeProvider: async () => {} }))
+vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, isProviderDisabled: async () => false, listProviderStates: async () => [], pauseProvider: vi.fn(async () => {}), resumeProvider: async () => {} }))
 
 import { env } from '../config/env'
 import { extractFromResults, extractSiteByHandle, mentionsBusiness, searchTavily, TavilyProvider, TAVILY_PARAMS, _setSearchProviderForTests, type SearchResult } from './search-enrich.service'

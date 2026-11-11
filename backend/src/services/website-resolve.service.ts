@@ -30,6 +30,9 @@ export interface ResolveOptions {
   now?: Date
   dependsOn: string
   tavilyConfigured: boolean
+  // Tavily desligado DE PROPÓSITO (tela Consumo): as buscas deixam de ser exigidas e de ser planejadas; a conclusão usa só
+  // Google, Instagram/Meta e a leitura HTTP dos sites. Diferente de "não configurado", que interrompe a conclusão negativa.
+  tavilyDisabled?: boolean
   metaConfigured: boolean
   googleConfigured?: boolean // Place Details disponível (chave real, sem mock); false → a etapa GOOGLE pendente não é executável
   forceAt?: Date | null // reverificar: etapas coletadas antes deste instante contam como NÃO feitas (ainda sujeitas a orçamento)
@@ -239,12 +242,15 @@ export function resolveFromEvidence(lead: ResolveLead, allRows: EvidenceRow[], o
   const bioUnsupported = !!bioRow && bioRow.state === 'FRESH' && !bioRow.value.found
   const metaAlt = igConfirmed && !bioUsable && (!opts.metaConfigured || bioUnsupported)
   const notes: string[] = []
-  if (metaAlt) notes.push(bioUnsupported ? 'META_BIO_UNSUPPORTED_ACCOUNT_ALT_TAVILY_HANDLE' : 'META_NOT_CONFIGURED_ALT_TAVILY_HANDLE')
+  const tavilyOff = !!opts.tavilyDisabled
+  if (tavilyOff) notes.push('TAVILY_DISABLED')
+  if (metaAlt) notes.push(tavilyOff ? (bioUnsupported ? 'META_BIO_UNSUPPORTED_ACCOUNT_NO_ALT' : 'META_NOT_CONFIGURED_NO_ALT') : bioUnsupported ? 'META_BIO_UNSUPPORTED_ACCOUNT_ALT_TAVILY_HANDLE' : 'META_NOT_CONFIGURED_ALT_TAVILY_HANDLE')
   const required: RequiredStep[] = []
   if (lead.placeId) required.push('GOOGLE')
   // MAX_TAVILY_SEARCHES_PER_LEAD é configuração explícita e NÃO reduz a investigação mínima: se for menor que as consultas
   // obrigatórias, a conclusão negativa fica pendente com a configuração apontada como insuficiente.
-  const reqTav: RequiredStep[] = ['TAVILY_NAME', ...(phone ? ['TAVILY_PHONE' as const] : []), ...(metaAlt ? ['TAVILY_HANDLE' as const] : [])]
+  // Tavily desativado: nenhuma busca é obrigatória (nem a busca pelo @ como alternativa à bio).
+  const reqTav: RequiredStep[] = tavilyOff ? [] : ['TAVILY_NAME', ...(phone ? ['TAVILY_PHONE' as const] : []), ...(metaAlt ? ['TAVILY_HANDLE' as const] : [])]
   required.push(...reqTav)
   if (igConfirmed && !metaAlt) required.push('META_BIO')
   const done: RequiredStep[] = []
@@ -264,11 +270,14 @@ export function resolveFromEvidence(lead: ResolveLead, allRows: EvidenceRow[], o
   if (metaAlt) doneIf('TAVILY_HANDLE', searchRow('HANDLE'))
   else if (igConfirmed) doneIf('META_BIO', bioRow)
 
-  const tavilyState: SourceState = opts.blocked?.some((b) => b.step.startsWith('TAVILY')) ? stateOfBlock(opts.blocked.find((b) => b.step.startsWith('TAVILY'))?.code) : queries.length === 0 ? (opts.tavilyConfigured ? 'NOT_CHECKED' : 'NOT_CONFIGURED') : queries.some((q) => q.state === 'CHECKED_CANDIDATES_UNEVALUABLE') ? 'CHECKED_CANDIDATES_UNEVALUABLE' : queries.some((q) => q.state === 'CHECKED_WITH_RESULT') ? 'CHECKED_WITH_RESULT' : queries.every((q) => q.state === 'CHECKED_NO_RESULT') ? 'CHECKED_NO_RESULT' : 'CHECKED_RESULTS_DISCARDED'
+  const tavilyState: SourceState = opts.blocked?.some((b) => b.step.startsWith('TAVILY')) ? stateOfBlock(opts.blocked.find((b) => b.step.startsWith('TAVILY'))?.code) : queries.length === 0 ? (tavilyOff ? 'DISABLED' : opts.tavilyConfigured ? 'NOT_CHECKED' : 'NOT_CONFIGURED') : queries.some((q) => q.state === 'CHECKED_CANDIDATES_UNEVALUABLE') ? 'CHECKED_CANDIDATES_UNEVALUABLE' : queries.some((q) => q.state === 'CHECKED_WITH_RESULT') ? 'CHECKED_WITH_RESULT' : queries.every((q) => q.state === 'CHECKED_NO_RESULT') ? 'CHECKED_NO_RESULT' : 'CHECKED_RESULTS_DISCARDED'
   const igState: SourceState = !igConfirmed ? 'NOT_CHECKED' : opts.blocked?.some((b) => b.step === 'META_BIO') ? stateOfBlock(opts.blocked.find((b) => b.step === 'META_BIO')?.code) : !bioRow ? (opts.metaConfigured ? 'NOT_CHECKED' : 'NOT_CONFIGURED') : !bioRow.value.found ? 'NOT_CHECKED' : bioRow.value.website ? 'CHECKED_WITH_RESULT' : 'CHECKED_NO_RESULT'
   const failed = [...new Set([...(opts.blocked ?? []).map((b) => b.step), ...(unreadableLinkPages.length ? ['LINK_RESOLVE'] : [])])] // link na bio ilegível: não dá pra afirmar que não há site
   // Etapas obrigatórias que NÃO podem rodar (provedor não configurado) também interrompem a conclusão negativa.
-  if (!opts.tavilyConfigured) for (const s of ['TAVILY_NAME', 'TAVILY_PHONE', 'TAVILY_HANDLE'] as const) if (required.includes(s) && !done.includes(s) && !failed.includes(s)) failed.push(s)
+  if (!opts.tavilyConfigured && !tavilyOff) for (const s of ['TAVILY_NAME', 'TAVILY_PHONE', 'TAVILY_HANDLE'] as const) if (required.includes(s) && !done.includes(s) && !failed.includes(s)) failed.push(s)
+  // Sem Tavily, a conclusão negativa precisa de ao menos UMA fonte que a sustente (Google do lugar ou bio do Instagram).
+  // Lead sem nenhuma (ex.: planilha sem Place nem Instagram legível) vai para conferência, nunca vira "sem site" sem evidência.
+  if (tavilyOff && required.length === 0) failed.push('NO_SOURCE_WITHOUT_TAVILY')
   if (lead.placeId && !googleFresh && !googleRow && opts.googleConfigured === false && !failed.includes('GOOGLE_DETAILS')) failed.push('GOOGLE_DETAILS')
   if (reqTav.length > env.MAX_TAVILY_SEARCHES_PER_LEAD) { failed.push('CONFIG_MAX_TAVILY_SEARCHES_PER_LEAD'); notes.push(`CONFIG_INSUFFICIENT: MAX_TAVILY_SEARCHES_PER_LEAD=${env.MAX_TAVILY_SEARCHES_PER_LEAD} < ${reqTav.length} consultas obrigatórias`) }
 
@@ -306,11 +315,13 @@ export function resolveFromEvidence(lead: ResolveLead, allRows: EvidenceRow[], o
   const maxQ = env.MAX_TAVILY_SEARCHES_PER_LEAD
   const tav: PlanStep[] = []
   const pushT = (action: NextAction, kind: SearchValue['kind'], req: boolean) => { const before = plan.length; addTavily(action, kind, req); if (plan.length > before) tav.push(plan[plan.length - 1]) }
-  pushT('TAVILY_NAME', 'NAME', true)
-  if (phone) pushT('TAVILY_PHONE', 'PHONE', true)
-  if (handle && (!opts.metaConfigured || !igConfirmed || (bioRow && !bioRow.value.found))) pushT('TAVILY_HANDLE', 'HANDLE', metaAlt) // Meta lê a bio mais barato; sem ela, a busca pelo @
-  if (!phone) pushT('TAVILY_ADDRESS', 'ADDRESS', false)
-  if (!handle) pushT('TAVILY_INSTAGRAM', 'INSTAGRAM', false)
+  if (!tavilyOff) { // desativado: nenhuma consulta Tavily entra no plano (nem as opcionais)
+    pushT('TAVILY_NAME', 'NAME', true)
+    if (phone) pushT('TAVILY_PHONE', 'PHONE', true)
+    if (handle && (!opts.metaConfigured || !igConfirmed || (bioRow && !bioRow.value.found))) pushT('TAVILY_HANDLE', 'HANDLE', metaAlt) // Meta lê a bio mais barato; sem ela, a busca pelo @
+    if (!phone) pushT('TAVILY_ADDRESS', 'ADDRESS', false)
+    if (!handle) pushT('TAVILY_INSTAGRAM', 'INSTAGRAM', false)
+  }
   // teto de consultas por lead: as obrigatórias primeiro, depois as demais até maxQ
   const keep = new Set([...tav.filter((t) => t.required), ...tav.filter((t) => !t.required)].slice(0, maxQ))
   for (let i = plan.length - 1; i >= 0; i--) if (plan[i].provider === 'TAVILY' && !keep.has(plan[i])) plan.splice(i, 1)

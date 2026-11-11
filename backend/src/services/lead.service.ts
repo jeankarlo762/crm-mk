@@ -3,12 +3,12 @@ import { prisma } from '../config/database'
 import { parseCidades, searchPlaces, newSearchStats, PlaceResult } from './places.service'
 import { getUsage, QuotaRun } from './api-quota.service'
 import { selectLeadsForDetails, enqueueDetails } from './details-selection.service'
-import { enqueueManySiteClassify, enqueueSiteClassify, getQueueSummary, leadPriority, wakeWaitingFor } from './site-classify-queue.service'
-import { listProviderStates, resumeProvider } from './provider-state.service'
+import { enqueueManySiteClassify, enqueueSiteClassify, getQueueSummary, leadPriority, wakeWaitingFor, wakeWaitingForSearch } from './site-classify-queue.service'
+import { isProviderDisabled, listProviderStates, resumeProvider, setProviderDisabled } from './provider-state.service'
 import { env } from '../config/env'
 import { ownerGroupSize, withOwnerGroups } from './owner-group.service'
 import { phoneFields } from './phone.service'
-import { isSearchConfigured } from './search-enrich.service'
+import { isSearchEnabled } from './search-enrich.service'
 import { checkSiteHealth, parseSiteUrl } from './site-health.service'
 import { extractInstagramHandle } from './site-kind.service'
 import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.service'
@@ -278,7 +278,15 @@ export async function getQuota() {
 
 // Consumo das APIs externas (mês/hora) contra o orçamento interno + chamadas poupadas por cache/short-circuit/cota.
 export async function getConsumo() {
-  return { ...(await getUsage()), integracoes: await listProviderStates() }
+  return { ...(await getUsage()), integracoes: await listProviderStates(), tavilyDesativado: await isProviderDisabled('TAVILY') }
+}
+
+// Liga/desliga SÓ o Tavily. Desligado, a investigação de site não busca na web e conclui com Google, Instagram/Meta e a
+// leitura dos sites; quem estava parado esperando cota/retry do Tavily volta para a fila já. Religar vale para as próximas
+// investigações (conclusões já feitas sem a busca seguem válidas até vencer).
+export async function definirTavily(ativo: boolean, by?: string) {
+  await setProviderDisabled('TAVILY', !ativo, by)
+  return { tavilyDesativado: !ativo, acordados: ativo ? 0 : await wakeWaitingForSearch() }
 }
 
 // Contadores da aba: decisão (o que sabemos) e andamento (em que ponto está) — separados de propósito.
@@ -552,5 +560,5 @@ export async function enriquecerNicho(nichoId: string, opts: { limite?: number; 
   const semPlace = await prisma.prospect.findMany({ where: { nichoId, placeId: null }, select: { id: true, phoneMobile: true, whatsapp: true, numAvaliacoes: true, avaliacao: true, instagramHandle: true } })
   await enqueueManySiteClassify(semPlace.map((l) => l.id), new Map(semPlace.map((l) => [l.id, leadPriority(l)])))
   await enqueueDetails(sel.selecionados)
-  return { enfileirados: sel.selecionados.length + semPlace.length, buscaConfigurada: isSearchConfigured(), details: detailsResumo(sel) }
+  return { enfileirados: sel.selecionados.length + semPlace.length, buscaConfigurada: await isSearchEnabled(), details: detailsResumo(sel) }
 }

@@ -3,6 +3,7 @@
 // extração é pura (testável com resposta mockada).
 import { env } from '../config/env'
 import { OPERATIONS, type QuotaRun } from './api-quota.service'
+import { isProviderDisabled } from './provider-state.service'
 import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderPlanLimitError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'
 import { phonesInText } from './contact-normalize'
 import { candidateBase, siteKeyOf } from './url-classify.service'
@@ -263,6 +264,11 @@ export function isSearchConfigured(): boolean {
   return getProvider() !== null
 }
 
+// Tem chave E não foi desligado na tela Consumo.
+export async function isSearchEnabled(): Promise<boolean> {
+  return isSearchConfigured() && !(await isProviderDisabled('TAVILY'))
+}
+
 export function _setSearchProviderForTests(p: SearchProvider | null | undefined): void { provider = p }
 
 // Segunda busca: com o @ do Instagram, procura o domínio próprio. Aceita o domínio se o nome do
@@ -289,6 +295,7 @@ export function extractSiteByHandle(results: SearchResult[], leadName: string, h
 export async function searchTavily(query: string, opts: { run?: QuotaRun; refresh?: boolean } = {}): Promise<GuardedResult<SearchResult[]> | { status: 'NOT_CONFIGURED' }> {
   const p = getProvider()
   if (!p) return { status: 'NOT_CONFIGURED' }
+  if (await isProviderDisabled('TAVILY')) return { status: 'NOT_CONFIGURED' } // desligado na tela Consumo: não gasta crédito
   return guardedCall<SearchResult[]>({
     provider: 'TAVILY',
     operation: OPERATIONS.TAVILY_SEARCH,

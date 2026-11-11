@@ -39,6 +39,7 @@ export interface RunContext {
   run?: QuotaRun
   forceAt?: Date | null
   tavilyConfigured: boolean
+  tavilyDisabled?: boolean // desligado na tela Consumo: as buscas saem do plano e deixam de ser exigidas
   metaConfigured: boolean
   googleConfigured?: boolean
   isActive?: () => boolean // false = o claim foi perdido: nenhuma nova chamada externa
@@ -70,7 +71,7 @@ export async function runInvestigation(initialLead: ResolveLead, initialRows: Ev
   const maxIter = ctx.maxIterations ?? 14
   const maxFetch = ctx.maxPageFetches ?? 8
   const resolve = (exhausted = false) => resolveFromEvidence(lead, [...rows.values()], {
-    now: deps.now(), dependsOn, tavilyConfigured: ctx.tavilyConfigured, metaConfigured: ctx.metaConfigured, googleConfigured: ctx.googleConfigured,
+    now: deps.now(), dependsOn, tavilyConfigured: ctx.tavilyConfigured, tavilyDisabled: ctx.tavilyDisabled, metaConfigured: ctx.metaConfigured, googleConfigured: ctx.googleConfigured,
     forceAt: ctx.forceAt, attempted, blocked: blocked.map((b) => ({ step: b.step, code: b.code })), exhausted,
   })
   const put = async (r: EvidenceRow) => { rows.set(rowId(r), r); await deps.save(r) }

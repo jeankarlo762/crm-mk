@@ -20,6 +20,7 @@ import { parsePhone } from './phone.service'
 import { computeLeadScore, investigationPriority } from './lead-score.service'
 import { syncOwnerGroups, ownerGroupSize } from './owner-group.service'
 import { QuotaRun } from './api-quota.service'
+import { isProviderDisabled } from './provider-state.service'
 import { rejectInstagramHandle } from './found-site-rules.service'
 import { dependsOnHash, loadEvidence, purgeInvalidEvidence, rowState, saveEvidence, type EvidenceRow } from './lead-evidence.service'
 import { factsFromHealth, progressFrom, runInvestigation, LeaseLostError, type InvestigationDeps } from './investigation.service'
@@ -145,6 +146,17 @@ export async function wakeWaitingFor(provider: string): Promise<number> {
   return r.count
 }
 
+// Leads parados numa etapa de busca (TAVILY_*), esperando cota/retry do Tavily. Ao desativar o Tavily eles voltam para a
+// fila já e são concluídos sem a busca. A etapa pendente é o critério: o texto do motivo varia ("TAVILY: ...", "Tavily: ...").
+export async function wakeWaitingForSearch(): Promise<number> {
+  const r = await prisma.prospect.updateMany({
+    where: { investigationState: { in: ['WAITING_RETRY', 'WAITING_QUOTA'] }, investigationNextAction: { startsWith: 'TAVILY_' } },
+    data: { investigationNextRunAt: new Date() },
+  })
+  kick()
+  return r.count
+}
+
 // ── Dependências reais ───────────────────────────────────────────────────────────────────────
 
 // Pontos de injeção (testes): rede/HTTP/APIs. Em produção valem os padrões.
@@ -152,10 +164,11 @@ export interface QueueDeps {
   makeDeps: (prospectId: string) => InvestigationDeps
   classify: typeof classifyPresencaDigital
   tavilyConfigured: () => boolean
+  tavilyDisabled: () => Promise<boolean>
   metaConfigured: () => boolean
   googleConfigured: () => boolean
 }
-const defaultQueueDeps: QueueDeps = { makeDeps: (id) => realDeps(id), classify: classifyPresencaDigital, tavilyConfigured: isSearchConfigured, metaConfigured: isBusinessDiscoveryConfigured, googleConfigured: () => env.PLACES_MOCK !== 'true' && !!env.GOOGLE_PLACES_API_KEY }
+const defaultQueueDeps: QueueDeps = { makeDeps: (id) => realDeps(id), classify: classifyPresencaDigital, tavilyConfigured: isSearchConfigured, tavilyDisabled: () => isProviderDisabled('TAVILY'), metaConfigured: isBusinessDiscoveryConfigured, googleConfigured: () => env.PLACES_MOCK !== 'true' && !!env.GOOGLE_PLACES_API_KEY }
 let queueDeps: QueueDeps = defaultQueueDeps
 export function _setQueueDepsForTests(d: Partial<QueueDeps> | null): void { queueDeps = d ? { ...defaultQueueDeps, ...d } : defaultQueueDeps }
 
@@ -270,7 +283,7 @@ async function processLeadOwned(c: Claimed, run: QuotaRun, isActive: () => boole
     refreshLead: async () => { const l = await prisma.prospect.findUniqueOrThrow({ where: { id: c.id } }); return toResolveLead(l, await ownerGroupSize(l), igShared) },
   }
   const out = await runInvestigation(toResolveLead(lead, ownerSize, igShared), rows, {
-    deps, dependsOn, run, forceAt: c.forceAt, tavilyConfigured: queueDeps.tavilyConfigured(), metaConfigured: queueDeps.metaConfigured(), googleConfigured: queueDeps.googleConfigured(), isActive,
+    deps, dependsOn, run, forceAt: c.forceAt, tavilyConfigured: queueDeps.tavilyConfigured(), tavilyDisabled: await queueDeps.tavilyDisabled(), metaConfigured: queueDeps.metaConfigured(), googleConfigured: queueDeps.googleConfigured(), isActive,
   })
   const latest = (await prisma.prospect.findUnique({ where: { id: c.id } })) ?? lead
   await persistRun(latest, out, c, purged > 0, await ownerGroupSize(latest), startedAt)

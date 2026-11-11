@@ -147,7 +147,9 @@ as rotas ficam em `/api/commercial/nichos`, `/api/commercial/prospects` e `/api/
 - **Prospecção**: abas por nicho; busca no Google Places (nicho + cidades) ou importação CSV/XLSX com prévia;
   telefone em E.164 com celular/fixo e "mesmo dono"; score; filtros; ações em massa; exportação CSV/XLSX.
 - **Investigação de site**: worker em fila no Postgres que decide se o negócio tem site próprio (Google Place Details,
-  Tavily, Instagram/Meta e HTTP), com orçamento rígido por API, cache e tela "Consumo". Alimenta o público
+  Tavily, Instagram/Meta e HTTP), com orçamento rígido por API, cache e tela "Consumo". Na tela Consumo dá para
+  **desativar só o Tavily**: a investigação passa a concluir com Google, Instagram/Meta e a leitura dos sites (lead sem
+  nenhuma dessas fontes vai para conferência manual). Alimenta o público
   "só quem não tem site" das campanhas.
 - **Campanhas**: disparo em massa por WhatsApp via Evolution API (QR code na própria tela, sessão mantida no serviço `evolution-api`),
   variações de mensagem, intervalo entre envios, pausa/retomada; cada envio avança o status de contato do prospect.

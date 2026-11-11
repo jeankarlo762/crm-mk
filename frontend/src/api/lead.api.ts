@@ -254,7 +254,8 @@ export interface Consumo {
   usage: Record<'GOOGLE_TEXT_SEARCH_PRO' | 'GOOGLE_PLACE_DETAILS_ENTERPRISE' | 'TAVILY' | 'META', ConsumoProvedor>
   metrics: { callsSavedByCache: number; callsSavedByShortCircuit: number; callsSkippedByQuota: number; callsReserved: number }
   limitacoes: string[]
-  integracoes: { provider: string; reason: string | null; since: string }[]
+  integracoes: { provider: string; status: string; reason: string | null; since: string }[] // status: PAUSED_AUTH | DISABLED
+  tavilyDesativado: boolean
   atualizadoEm: string
 }
 
@@ -266,6 +267,12 @@ export async function getConsumo(): Promise<Consumo> {
 // Credencial corrigida: retoma a integração pausada e acorda os leads que esperavam por ela.
 export async function retomarIntegracao(provider: string): Promise<{ retomado: string; acordados: number }> {
   const res = await api.post<{ retomado: string; acordados: number }>(`/commercial/prospects/integracoes/${provider}/retomar`)
+  return res.data
+}
+
+// Liga/desliga só o Tavily. Desligado, a investigação usa só Google, Instagram/Meta e a leitura dos sites.
+export async function definirTavily(ativo: boolean): Promise<{ tavilyDesativado: boolean; acordados: number }> {
+  const res = await api.post<{ tavilyDesativado: boolean; acordados: number }>('/commercial/prospects/integracoes/TAVILY/ativo', { ativo })
   return res.data
 }
 

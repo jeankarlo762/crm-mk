@@ -25,6 +25,12 @@ describe('listDecision', () => {
   it('só o Google consultado sem URL não é "Provavelmente sem site"', () => {
     expect(listDecision({ ...base, websiteStatus: 'PROBABLY_NO_WEBSITE', investigationState: 'DONE', websiteCoverage: googleOnly })).toBe('IN_ANALYSIS')
   })
+  it('com o Tavily DESATIVADO, Google sem URL basta: mostra "Provavelmente sem site" e a fonte como desativada', () => {
+    const tavilyOff = { sources: { GOOGLE: 'CHECKED_NO_RESULT', TAVILY: 'DISABLED', INSTAGRAM: 'NOT_CHECKED' } }
+    expect(listDecision({ ...base, websiteStatus: 'PROBABLY_NO_WEBSITE', investigationState: 'DONE', websiteCoverage: tavilyOff } as Parameters<typeof listDecision>[0])).toBe('PROBABLY_NO_WEBSITE')
+    const lead = { website: null, siteUrl: null, statusSite: 'sem_site', verificadoEm: null, instagramHandle: null, instagramVerificar: false, websiteCoverage: tavilyOff, websiteEvidence: [] } as unknown as Parameters<typeof sourceEvidence>[0]
+    expect(sourceEvidence(lead).find((e) => e.source === 'Tavily')?.text).toBe('Desativado (busca web desligada)')
+  })
   it('nenhuma combinação exibe "Sem site no Google" como decisão principal', () => {
     const sts: (WebsiteStatus | null)[] = [null, 'HAS_WEBSITE', 'PROBABLY_NO_WEBSITE', 'SOCIAL_ONLY', 'UNKNOWN', 'CONFLICT']
     const ps: (InvestigationState | null)[] = [null, 'PENDING', 'PROCESSING', 'WAITING_QUOTA', 'WAITING_RETRY', 'DONE', 'MANUAL_REVIEW']
