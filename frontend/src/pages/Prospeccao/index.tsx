@@ -153,6 +153,11 @@ export default function ProspeccaoPage() {
   const [deletingNicho, setDeletingNicho] = useState<Nicho | null>(null)
 
   const [cidades, setCidades] = useState('')
+  // País da busca: lembra a última escolha neste navegador (só conveniência; sem armazenamento, volta para Brasil).
+  const [pais, setPaisState] = useState<leadApi.Pais>(() => {
+    try { const v = localStorage.getItem('prospeccao.pais'); return v === 'PT' ? 'PT' : 'BR' } catch { return 'BR' }
+  })
+  const setPais = (v: leadApi.Pais) => { setPaisState(v); try { localStorage.setItem('prospeccao.pais', v) } catch { /* sem armazenamento */ } }
   const [buscando, setBuscando] = useState(false)
   const [siteFilter, setSiteFilter] = useState<StatusSite[]>(SITE_FILTER_DEFAULT)
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter[]>([]) // vazio = todas as decisões
@@ -304,7 +309,7 @@ export default function ProspeccaoPage() {
     if (!active || !cidades.trim()) return
     setBuscando(true)
     try {
-      const recentes = await leadApi.buscasRecentes(active.id, cidades)
+      const recentes = await leadApi.buscasRecentes(active.id, cidades, pais)
       if (recentes.length > 0) { setRepetidas(recentes); setBuscando(false); return }
     } catch {
       // se a checagem falhar, segue com a busca normal
@@ -317,7 +322,7 @@ export default function ProspeccaoPage() {
     setRepetidas(null)
     setBuscando(true)
     try {
-      const r = await leadApi.buscarLeads(active.id, cidades)
+      const r = await leadApi.buscarLeads(active.id, cidades, pais)
       toast.success(`${r.novos} novo(s) lead(s) · ${r.duplicados} já existiam (${r.atualizados} atualizado(s) com dados do Google)`)
       setResumoBusca(r.details ? { encontrados: r.encontrados, details: r.details } : null)
       await loadLeads(active.id)
@@ -731,12 +736,18 @@ export default function ProspeccaoPage() {
                   <span className="text-xs font-semibold text-fg-muted">Nicho</span>
                   <span className="min-h-[44px] flex items-center px-3 rounded-lg border border-border bg-background text-sm text-fg truncate">{active.nome}</span>
                 </div>
+                <label className="flex flex-col gap-1.5 flex-[0_1_160px] min-w-0 text-xs font-semibold text-fg-muted">
+                  País
+                  <select value={pais} onChange={(e) => setPais(e.target.value as leadApi.Pais)} className={cn(inputClass, 'bg-background font-normal')} aria-label="País da busca">
+                    {leadApi.PAISES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                  </select>
+                </label>
                 <label className="flex flex-col gap-1.5 flex-[3_1_320px] min-w-0 text-xs font-semibold text-fg-muted">
                   Cidades
                   <input
                     value={cidades}
                     onChange={(e) => setCidades(e.target.value)}
-                    placeholder="Cidades separadas por vírgula. Ex: Tubarão, Itajaí - SC"
+                    placeholder={`Cidades separadas por vírgula. Ex: ${leadApi.PAISES.find((p) => p.value === pais)?.exemploCidades}`}
                     className={cn(inputClass, 'bg-background font-normal')}
                   />
                 </label>

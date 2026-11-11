@@ -91,6 +91,27 @@ describe('searchPlaces', () => {
     expect(stats.filtradosForaDaCidade).toBe(2)
   })
 
+  it('Portugal: consulta o Google com região PT e pt-PT e mantém as arenas de lá (antes eram todas descartadas)', async () => {
+    mocks.env.MAX_GOOGLE_PAGES_PER_QUERY = 1
+    const pt = (id: string, city: string) => ({ id, displayName: { text: id }, addressComponents: [
+      { longText: city, shortText: city, types: ['locality', 'political'] },
+      { longText: 'Portugal', shortText: 'PT', types: ['country', 'political'] },
+    ] })
+    const bodies = stubFetch([{ places: [pt('lx1', 'Lisboa'), pt('lx2', 'Lisboa'), raw('br', 'Lisboa', 'SC')] }])
+    const stats = newSearchStats()
+    const r = await searchPlaces('Arena', 'Lisboa', { stats, country: 'PT' })
+    expect(bodies[0]).toMatchObject({ textQuery: 'Arena em Lisboa', regionCode: 'PT', languageCode: 'pt-PT' })
+    expect(r.map((p) => p.placeId)).toEqual(['lx1', 'lx2'])
+    expect(stats.filtradosForaDaCidade).toBe(1)
+  })
+
+  it('sem país informado continua Brasil (região BR, pt-BR)', async () => {
+    mocks.env.MAX_GOOGLE_PAGES_PER_QUERY = 1
+    const bodies = stubFetch([{ places: [raw('a')] }])
+    await searchPlaces('Arena', 'Tubarão - SC', { stats: newSearchStats() })
+    expect(bodies[0]).toMatchObject({ regionCode: 'BR', languageCode: 'pt-BR' })
+  })
+
   it('descarta fechado permanentemente', async () => {
     mocks.env.MAX_GOOGLE_PAGES_PER_QUERY = 1
     stubFetch([{ places: [raw('a'), { ...raw('b'), businessStatus: 'CLOSED_PERMANENTLY' }] }])
@@ -162,6 +183,16 @@ describe('belongsToRequestedCity / buildQueries', () => {
     expect(belongsToRequestedCity({ addressComponents: [{ longText: 'Tubarao', types: ['administrative_area_level_2'] }], endereco: null }, 'Tubarão', 'SC')).toBe('yes')
     expect(belongsToRequestedCity({ addressComponents: null, endereco: null }, 'Tubarão', 'SC')).toBe('unknown')
     expect(belongsToRequestedCity({ addressComponents: null, endereco: 'Rua A, 1 - Centro, Tubarão - SC, Brasil' }, 'Tubarão', 'SC')).toBe('yes')
+  })
+  it('Portugal: aceita o país pedido, recusa o outro e não confere UF (o nível 1 lá é o distrito)', () => {
+    const lisboa: AddressComponent[] = [
+      { longText: 'Lisboa', shortText: 'Lisboa', types: ['locality', 'political'] },
+      { longText: 'Lisboa', shortText: 'Lisboa', types: ['administrative_area_level_1', 'political'] },
+      { longText: 'Portugal', shortText: 'PT', types: ['country', 'political'] },
+    ]
+    expect(belongsToRequestedCity({ addressComponents: lisboa, endereco: null }, 'Lisboa', null, 'PT')).toBe('yes')
+    expect(belongsToRequestedCity({ addressComponents: lisboa, endereco: null }, 'Lisboa', null)).toBe('no') // busca no Brasil
+    expect(belongsToRequestedCity({ addressComponents: comps('Coimbra', 'MG'), endereco: null }, 'Coimbra', null, 'PT')).toBe('no') // Coimbra-MG
   })
   it('queries: principal primeiro, aliases sem repetir', () => {
     expect(buildQueries('Arenas', 'Tubarão - SC', ['arenas', 'Padel'])).toEqual(['Arenas em Tubarão - SC', 'Padel em Tubarão - SC'])

@@ -43,6 +43,20 @@ describe('buscarLeads: dedupe só por placeId; mesmo telefone é salvo e agrupad
     const r = await buscarLeads('n1', 'Laguna - SC')
     expect(r).toMatchObject({ encontrados: 3, novos: 2, duplicados: 1 })
     expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data.map((d: { placeId: string }) => d.placeId)).toEqual(['p2', 'p3'])
+    expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data[0]).toMatchObject({ country: 'BR', city: 'Laguna', state: 'SC' })
+  })
+
+  it('Portugal: busca com o país, grava o lead como PT, sem UF (Coimbra não vira Coimbra-MG) e lê o telefone de lá', async () => {
+    const { buscarLeads } = await import('./lead.service')
+    mocks.prisma.nicho.findUnique.mockResolvedValue({ id: 'n1', nome: 'Arena' })
+    mocks.searchPlaces.mockResolvedValue([{ placeId: 'c1', nome: 'Arena Coimbra', endereco: 'Rua X, 3000-001 Coimbra, Portugal', addressComponents: null, telefone: '912 345 678', telefoneInternacional: null, website: null, avaliacao: null, numAvaliacoes: null }])
+    mocks.prisma.prospect.findMany.mockResolvedValue([])
+    mocks.prisma.prospect.createMany.mockImplementation(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
+
+    await buscarLeads('n1', 'Coimbra', 'PT')
+    expect(mocks.searchPlaces).toHaveBeenCalledWith('Arena', 'Coimbra', expect.objectContaining({ country: 'PT' }))
+    expect(mocks.prisma.buscaLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ cidade: 'Coimbra', pais: 'PT' }) })
+    expect(mocks.prisma.prospect.createMany.mock.calls[0][0].data[0]).toMatchObject({ country: 'PT', city: 'Coimbra', state: null, phoneE164: '+351912345678', phoneCountry: 'PT' })
   })
 })
 

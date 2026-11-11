@@ -2,6 +2,7 @@ import { env } from '../config/env'
 import { OPERATIONS, type Block, type QuotaRun } from './api-quota.service'
 import { GOOGLE_DETAILS_COLLECTION_VERSION } from './website-types'
 import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'
+import { COUNTRIES, type CountryCode } from './country'
 
 // Google Places API (New). Só roda no backend; a chave nunca vai pro frontend.
 // DUAS etapas, com SKUs, operações e orçamentos separados:
@@ -89,16 +90,17 @@ function mockPlaces(nicho: string, cidade: string): PlaceResult[] {
 
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
-// "yes": bate com a cidade/UF pedidas; "no": o Google diz que é outro município/estado; "unknown": faltam dados
+// "yes": bate com a cidade/UF pedidas; "no": o Google diz que é outro país/município/estado; "unknown": faltam dados
 // (não descarta — só não dá pra provar). Município no Places (New) vem como locality ou administrative_area_level_2.
-export function belongsToRequestedCity(p: Pick<PlaceResult, 'addressComponents' | 'endereco'>, city: string, state: string | null): 'yes' | 'no' | 'unknown' {
+// A UF só é conferida no Brasil: em Portugal o nível 1 é o distrito, que a busca não informa.
+export function belongsToRequestedCity(p: Pick<PlaceResult, 'addressComponents' | 'endereco'>, city: string, state: string | null, country: CountryCode = 'BR'): 'yes' | 'no' | 'unknown' {
   const comps = p.addressComponents ?? []
   const want = fold(city)
   const cities = comps.filter((c) => c.types?.some((t) => t === 'locality' || t === 'administrative_area_level_2')).flatMap((c) => [c.longText, c.shortText]).filter((x): x is string => !!x).map(fold)
   const uf = comps.find((c) => c.types?.includes('administrative_area_level_1'))?.shortText?.toUpperCase()
-  const country = comps.find((c) => c.types?.includes('country'))?.shortText?.toUpperCase()
-  if (country && country !== 'BR') return 'no'
-  if (uf && state && uf !== state.toUpperCase()) return 'no'
+  const placeCountry = comps.find((c) => c.types?.includes('country'))?.shortText?.toUpperCase()
+  if (placeCountry && placeCountry !== COUNTRIES[country].region) return 'no'
+  if (COUNTRIES[country].hasUF && uf && state && uf !== state.toUpperCase()) return 'no'
   if (cities.length > 0) return cities.includes(want) ? 'yes' : 'no'
   // Sem componentes: tenta o endereço formatado ("... - Tubarão - SC, 88700-000, Brasil").
   const addr = fold(p.endereco ?? '')
@@ -127,6 +129,7 @@ export interface SearchOptions {
   maxRequests?: number // o que sobra do teto por busca (MAX_GOOGLE_REQUESTS_PER_SEARCH)
   stats?: SearchStats
   run?: QuotaRun // teto por execução (clique em Buscar)
+  country?: CountryCode // país da busca (padrão: Brasil)
 }
 export function newSearchStats(): SearchStats {
   return { calls: 0, queries: 0, filtradosForaDaCidade: 0, fechadosPermanentemente: 0, stoppedBy: 'ok' }
@@ -142,13 +145,14 @@ interface PageMeta { collectedAt: Date; fromCache: boolean }
 
 // Uma página do Text Search. TODA tentativa passa pelo guard (cache → dedupe → reserva atômica → chamada), inclusive a
 // retentativa de 5xx/rede. 4xx não é retentado; 401/403 pausa a integração (credencial/API), 429 é rate limit.
-async function fetchPage(textQuery: string, pageToken: string | undefined, run?: QuotaRun): Promise<PlacesPage & PageMeta> {
+async function fetchPage(textQuery: string, pageToken: string | undefined, run?: QuotaRun, country: CountryCode = 'BR'): Promise<PlacesPage & PageMeta> {
   assertProMask(FIELD_MASK) // nunca chama o Text Search com campo Enterprise
+  const { language: lang, region } = COUNTRIES[country]
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = await guardedCall<PlacesPage>({
       provider: 'GOOGLE_TEXT_SEARCH_PRO',
       operation: OPERATIONS.GOOGLE_TEXT_SEARCH,
-      cacheKey: cacheKeyOf('GOOGLE_TEXT_SEARCH_PRO', OPERATIONS.GOOGLE_TEXT_SEARCH, PLACES_CACHE_VERSION, { q: textQuery, page: pageToken ?? '', mask: FIELD_MASK, lang: 'pt-BR', region: 'BR', size: PAGE_SIZE }),
+      cacheKey: cacheKeyOf('GOOGLE_TEXT_SEARCH_PRO', OPERATIONS.GOOGLE_TEXT_SEARCH, PLACES_CACHE_VERSION, { q: textQuery, page: pageToken ?? '', mask: FIELD_MASK, lang, region, size: PAGE_SIZE }),
       run,
       classify: (d) => ({ outcome: (d.places?.length ?? 0) > 0 ? 'POSITIVE' : 'NEGATIVE', ttlMs: env.PLACES_CACHE_TTL_HOURS * 3600_000 }),
       call: async () => {
@@ -157,7 +161,7 @@ async function fetchPage(textQuery: string, pageToken: string | undefined, run?:
           res = await fetch(PLACES_ENDPOINT, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': env.GOOGLE_PLACES_API_KEY as string, 'X-Goog-FieldMask': FIELD_MASK },
-            body: JSON.stringify({ textQuery, languageCode: 'pt-BR', regionCode: 'BR', pageSize: PAGE_SIZE, ...(pageToken ? { pageToken } : {}) }),
+            body: JSON.stringify({ textQuery, languageCode: lang, regionCode: region, pageSize: PAGE_SIZE, ...(pageToken ? { pageToken } : {}) }),
             signal: AbortSignal.timeout(20000),
           })
         } catch (e) {
@@ -209,8 +213,10 @@ export async function searchPlaces(nicho: string, cidade: string, opts: SearchOp
   if (!env.GOOGLE_PLACES_API_KEY) {
     throw Object.assign(new Error('GOOGLE_PLACES_API_KEY não configurada no backend'), { statusCode: 500 })
   }
-  const state = cidade.match(/[-/]\s*([A-Za-z]{2})$/)?.[1]?.toUpperCase() ?? null
-  const cityName = cidade.replace(/\s*[-/]\s*[A-Za-z]{2}$/, '').trim()
+  const country = opts.country ?? 'BR'
+  // "Tubarão - SC" só no Brasil; em Portugal a cidade vem sem sufixo.
+  const state = COUNTRIES[country].hasUF ? cidade.match(/[-/]\s*([A-Za-z]{2})$/)?.[1]?.toUpperCase() ?? null : null
+  const cityName = COUNTRIES[country].hasUF ? cidade.replace(/\s*[-/]\s*[A-Za-z]{2}$/, '').trim() : cidade.trim()
   const queries = buildQueries(nicho, cidade, opts.termos).slice(0, env.MAX_GOOGLE_QUERIES_PER_CITY)
   const maxRequests = opts.maxRequests ?? env.MAX_GOOGLE_REQUESTS_PER_SEARCH
   const found = new Map<string, PlaceResult>()
@@ -224,7 +230,7 @@ export async function searchPlaces(nicho: string, cidade: string, opts: SearchOp
       let data: PlacesPage & PageMeta
       try {
         stats.calls += 1
-        data = await fetchPage(query, token, opts.run)
+        data = await fetchPage(query, token, opts.run, country)
       } catch (e) {
         stats.calls -= e instanceof PlacesBlockedError ? 1 : 0 // não chegou a chamar
         if (e instanceof PlacesBlockedError) { stats.stoppedBy = 'quota'; if (found.size === 0) throw Object.assign(e, { statusCode: 429, message: `Google Places bloqueado: ${e.block.detail}` }); break outer }
@@ -237,7 +243,7 @@ export async function searchPlaces(nicho: string, cidade: string, opts: SearchOp
         if (found.has(raw.id)) continue
         const place = toPlaceResult(raw, data)
         if (place.businessStatus === 'CLOSED_PERMANENTLY') { stats.fechadosPermanentemente += 1; continue }
-        if (belongsToRequestedCity(place, cityName, state) === 'no') { stats.filtradosForaDaCidade += 1; continue }
+        if (belongsToRequestedCity(place, cityName, state, country) === 'no') { stats.filtradosForaDaCidade += 1; continue }
         found.set(place.placeId, place)
         novosNaPagina += 1
       }
@@ -248,7 +254,7 @@ export async function searchPlaces(nicho: string, cidade: string, opts: SearchOp
     // Retorno decrescente: alias que quase não trouxe nada novo encerra a expansão.
     if (qi > 0 && novosNaQuery < env.GOOGLE_EXPANSION_MIN_NEW) { stats.stoppedBy = 'diminishing_returns'; break }
   }
-  console.log(`[places] "${nicho}" em ${cidade}: ${found.size} únicos, ${stats.calls} chamadas, ${stats.queries} queries, ${stats.filtradosForaDaCidade} fora da cidade, parou por ${stats.stoppedBy}`)
+  console.log(`[places] "${nicho}" em ${cidade} (${country}):${found.size} únicos, ${stats.calls} chamadas, ${stats.queries} queries, ${stats.filtradosForaDaCidade} fora da cidade, parou por ${stats.stoppedBy}`)
   return [...found.values()]
 }
 

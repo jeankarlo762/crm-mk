@@ -199,8 +199,15 @@ export async function exportLeads(
   URL.revokeObjectURL(url)
 }
 
-export async function buscarLeads(nichoId: string, cidades: string): Promise<BuscaResultado> {
-  const res = await api.post<BuscaResultado>('/commercial/prospects/buscar', { nichoId, cidades })
+// Países em que a prospecção busca (o backend aceita os mesmos códigos: backend/src/services/country.ts).
+export type Pais = 'BR' | 'PT'
+export const PAISES: { value: Pais; label: string; exemploCidades: string }[] = [
+  { value: 'BR', label: 'Brasil', exemploCidades: 'Tubarão, Itajaí - SC' },
+  { value: 'PT', label: 'Portugal', exemploCidades: 'Lisboa, Porto, Braga' },
+]
+
+export async function buscarLeads(nichoId: string, cidades: string, pais: Pais = 'BR'): Promise<BuscaResultado> {
+  const res = await api.post<BuscaResultado>('/commercial/prospects/buscar', { nichoId, cidades, pais })
   return res.data
 }
 
@@ -286,8 +293,8 @@ export interface BuscaRecente {
   diasAtras: number
 }
 
-export async function buscasRecentes(nichoId: string, cidades: string): Promise<BuscaRecente[]> {
-  const res = await api.get<BuscaRecente[]>('/commercial/prospects/buscas-recentes', { params: { nichoId, cidades } })
+export async function buscasRecentes(nichoId: string, cidades: string, pais: Pais = 'BR'): Promise<BuscaRecente[]> {
+  const res = await api.get<BuscaRecente[]>('/commercial/prospects/buscas-recentes', { params: { nichoId, cidades, pais } })
   return res.data
 }
 

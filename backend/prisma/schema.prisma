@@ -315,7 +315,8 @@ model Prospect {
   nichoId       String?
   nicho         Nicho?   @relation(fields: [nichoId], references: [id], onDelete: Cascade)
   arenaName     String
-  state         String?
+  country       String   @default("BR") // país da busca (BR | PT): define região do Google, telefone e se há UF
+  state         String?  // UF: só para leads do Brasil
   city          String?
   address       String?
   addressComponents Json? // addressComponents do Places (New): usado pra confirmar a cidade no enriquecimento
@@ -409,11 +410,12 @@ model BuscaLog {
   id          String   @id @default(cuid())
   nichoId     String   @map("nicho_id")
   cidade      String
+  pais        String   @default("BR") // BR | PT
   numChamadas Int      @default(1) @map("num_chamadas")
   mock        Boolean  @default(false)
   criadoEm    DateTime @default(now()) @map("criado_em")
 
-  @@index([nichoId, cidade, criadoEm])
+  @@index([nichoId, cidade, pais, criadoEm])
   @@index([criadoEm])
   @@map("buscas_log")
 }

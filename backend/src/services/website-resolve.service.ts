@@ -11,6 +11,7 @@ import type { NextAction, SourceState } from './website-types'
 import { rowId, rowState, ttlMs, type EvidenceRow, type GoogleFieldValue } from './lead-evidence.service'
 import { extractFromResults, extractSiteByHandle, type SearchResult } from './search-enrich.service'
 import { rejectFoundSite } from './found-site-rules.service'
+import { COUNTRIES, countryOf } from './country'
 import { domainRelatesToBusiness, registrableDomain } from './domain-classifier.service'
 
 export interface ResolveLead extends IdentityLead {
@@ -60,9 +61,11 @@ export const linkageRank: Record<Linkage, number> = { CONFIRMED: 5, PLAUSIBLE: 4
 export function normUrl(u: string | null | undefined): string | null { return classifyUrl(u).url }
 
 // Consultas por tipo, da mais discriminante para a menos: nome+cidade+UF, telefone, @, endereço.
-export function queryFor(kind: 'NAME' | 'PHONE' | 'HANDLE' | 'ADDRESS' | 'INSTAGRAM', lead: Pick<ResolveLead, 'arenaName' | 'city' | 'state' | 'address' | 'phoneE164' | 'whatsapp'>, handle?: string | null): string | null {
-  const uf = (lead.state ?? '').trim().toUpperCase().slice(0, 2)
-  const loc = [lead.city, uf].filter(Boolean).join(' ')
+// Fora do Brasil não há UF: o local vira cidade + nome do país ("Arena X Lisboa Portugal").
+export function queryFor(kind: 'NAME' | 'PHONE' | 'HANDLE' | 'ADDRESS' | 'INSTAGRAM', lead: Pick<ResolveLead, 'arenaName' | 'city' | 'state' | 'country' | 'address' | 'phoneE164' | 'whatsapp'>, handle?: string | null): string | null {
+  const country = COUNTRIES[countryOf(lead.country)]
+  const uf = country.hasUF ? (lead.state ?? '').trim().toUpperCase().slice(0, 2) : ''
+  const loc = [lead.city, uf, country.hasUF ? '' : country.name].filter(Boolean).join(' ')
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
   if (kind === 'NAME') return clean(`${lead.arenaName} ${loc}`)
   if (kind === 'PHONE') { const p = leadPhoneCanon(lead); return p ? clean(`"${lead.arenaName}" ${p.length === 11 ? `(${p.slice(0, 2)}) ${p.slice(2, 7)}-${p.slice(7)}` : `(${p.slice(0, 2)}) ${p.slice(2, 6)}-${p.slice(6)}`}`) : null }

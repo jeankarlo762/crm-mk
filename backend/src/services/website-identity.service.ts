@@ -34,6 +34,7 @@ export interface IdentityLead {
   arenaName: string
   city: string | null
   state: string | null
+  country?: string | null // BR | PT (ausente = BR)
   address?: string | null
   addressComponents?: { longText?: string; shortText?: string; types?: string[] }[] | null
   phoneE164?: string | null

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { resolveFromEvidence, type ResolveLead } from './website-resolve.service'
+import { queryFor, resolveFromEvidence, type ResolveLead } from './website-resolve.service'
 import { dependsOnHash } from './lead-evidence.service'
 import { LEAD, opts, factsRow, searchRow, bioRow, googleRow, hit, hoursAgo, html, OWN_PAGE, OTHER_COMPANY_PAGE, VAGUE_PAGE, ldBusiness } from './website-test-fixtures'
 
@@ -595,5 +595,13 @@ describe('Tavily DESATIVADO (tela Consumo): conclui só com Google, Instagram/Me
   it('Tavily só sem chave (não desativado) mantém a regra antiga: a conclusão negativa fica interrompida', () => {
     const r = resolveFromEvidence(LEAD, [googleRow()], opts({ tavilyConfigured: false, exhausted: true }))
     expect(r.decision.status).toBe('UNKNOWN')
+  })
+})
+
+describe('consultas de busca por país', () => {
+  it('Brasil usa cidade + UF; Portugal usa cidade + país e ignora UF', () => {
+    expect(queryFor('NAME', { arenaName: 'Arena X', city: 'Tubarão', state: 'SC', address: null, phoneE164: null, whatsapp: null })).toBe('Arena X Tubarão SC')
+    expect(queryFor('NAME', { arenaName: 'Arena X', city: 'Porto', state: null, country: 'PT', address: null, phoneE164: null, whatsapp: null })).toBe('Arena X Porto Portugal')
+    expect(queryFor('INSTAGRAM', { arenaName: 'Arena X', city: 'Porto', state: 'PI', country: 'PT', address: null, phoneE164: null, whatsapp: null })).toBe('Arena X instagram Porto Portugal')
   })
 })

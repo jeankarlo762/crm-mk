@@ -34,8 +34,9 @@ export function phoneKey(v: string | null | undefined): string | null {
 }
 
 // Campos de telefone do Prospect a partir do que o Google devolve (internacional/nacional).
-export function phoneFields(internacional: string | null, nacional: string | null) {
-  const parsed = parsePhone([internacional, nacional])
+// defaultCountry: país do lead, usado quando o número vem sem DDI (ex.: "912 345 678" de Portugal).
+export function phoneFields(internacional: string | null, nacional: string | null, defaultCountry: 'BR' | 'PT' = 'BR') {
+  const parsed = parsePhone([internacional, nacional], defaultCountry)
   return {
     whatsapp: parsed?.display ?? nacional ?? internacional,
     phoneE164: parsed?.e164 ?? null,

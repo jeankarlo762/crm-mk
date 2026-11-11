@@ -175,8 +175,8 @@ export async function leadRoutes(app: FastifyInstance) {
   })
 
   app.post('/buscar', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nichoId, cidades } = buscarLeadsSchema.parse(req.body)
-    return reply.send(await leadService.buscarLeads(nichoId, cidades))
+    const { nichoId, cidades, pais } = buscarLeadsSchema.parse(req.body)
+    return reply.send(await leadService.buscarLeads(nichoId, cidades, pais))
   })
 
   // Contador de buscas do mês (só chamadas reais à Places API).
@@ -215,8 +215,8 @@ export async function leadRoutes(app: FastifyInstance) {
 
   // Buscas nicho+cidade dos últimos 7 dias — o frontend usa pra avisar antes de repetir.
   app.get('/buscas-recentes', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nichoId, cidades } = buscasRecentesQuerySchema.parse(req.query)
-    return reply.send(await leadService.buscasRecentes(nichoId, cidades))
+    const { nichoId, cidades, pais } = buscasRecentesQuerySchema.parse(req.query)
+    return reply.send(await leadService.buscasRecentes(nichoId, cidades, pais))
   })
 
   // Aplica status ou responsável a vários leads de uma vez (seleção na tabela).
