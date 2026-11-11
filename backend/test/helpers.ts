@@ -37,8 +37,12 @@ export async function createUser(role: 'ADMIN' | 'MANAGER' | 'SELLER', email = `
   })
 }
 
+// A rota de login aceita 10 tentativas por minuto por IP. Um arquivo de teste faz dezenas de logins
+// (vários usuários a cada teste), então cada login sai de um IP diferente para não esbarrar no limite.
+let loginSeq = 0
 export async function login(app: FastifyInstance, email: string, password = PASSWORD) {
-  const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password } })
+  const n = ++loginSeq
+  const res = await app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password }, remoteAddress: `10.99.${(n >> 8) & 255}.${n & 255}` })
   return { status: res.statusCode, body: res.json() as { accessToken: string; refreshToken: string } }
 }
 
