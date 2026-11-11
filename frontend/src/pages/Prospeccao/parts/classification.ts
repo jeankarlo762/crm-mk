@@ -46,7 +46,7 @@ export function listDecision(l: L): ListDecisionKey {
 }
 
 // ── Evidências por fonte (gaveta) ────────────────────────────────────────────────────────────
-export interface SourceEvidence { source: 'Google Maps' | 'Tavily' | 'Meta/Instagram'; text: string; at: string | null; fromCache: boolean }
+export interface SourceEvidence { source: 'Google Maps' | 'Busca web' | 'Meta/Instagram'; text: string; at: string | null; fromCache: boolean }
 
 type E = Pick<Lead, 'website' | 'siteUrl' | 'statusSite' | 'verificadoEm' | 'instagramHandle' | 'instagramVerificar' | 'websiteCoverage' | 'websiteEvidence'>
 
@@ -81,7 +81,7 @@ export function sourceEvidence(l: E): SourceEvidence[] {
   const tv = stamp(l, 'TAVILY'); const mt = stamp(l, 'META')
   return [
     { source: 'Google Maps', text: googleText, at: g.at ?? l.verificadoEm, fromCache: g.fromCache },
-    { source: 'Tavily', text: tavilyText, at: tv.at, fromCache: tv.fromCache },
+    { source: 'Busca web', text: tavilyText, at: tv.at, fromCache: tv.fromCache },
     { source: 'Meta/Instagram', text: metaText, at: mt.at, fromCache: mt.fromCache },
   ]
 }

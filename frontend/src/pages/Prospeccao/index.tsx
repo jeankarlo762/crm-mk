@@ -291,7 +291,7 @@ export default function ProspeccaoPage() {
       if (r.details) setResumoBusca((prev) => ({ encontrados: prev?.encontrados ?? 0, details: r.details as leadApi.DetailsResumo }))
       toast.success(r.buscaConfigurada
         ? `Enriquecendo ${r.enfileirados} lead(s) em segundo plano${r.details ? ` · ${r.details.selecionados} priorizado(s) para telefone/site (Google Details)${r.details.aguardando ? `, ${r.details.aguardando} aguardando` : ''}` : ''}`
-        : 'Reverificando sites (busca web desativada: falta TAVILY_API_KEY)')
+        : 'Reverificando sites (busca web desativada: falta TAVILY_API_KEY ou SERPER_API_KEY)')
       startPolling(active.id)
     } catch (err) {
       toast.error(errMsg(err) ?? 'Erro ao enriquecer')

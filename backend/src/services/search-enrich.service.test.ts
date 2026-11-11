@@ -1,11 +1,11 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest'
 
 vi.mock('../config/database', () => ({ prisma: {} }))
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, listProviderStates: async () => [], pauseProvider: vi.fn(async () => {}), resumeProvider: async () => {} }))
 
 import { env } from '../config/env'
-import { extractFromResults, extractSiteByHandle, mentionsBusiness, searchTavily, TavilyProvider, TAVILY_PARAMS, _setSearchProviderForTests, type SearchResult } from './search-enrich.service'
-import { MemoryQuotaStore, setQuotaStore, getUsage, _resetQuotaForTests } from './api-quota.service'
+import { extractFromResults, extractSiteByHandle, mentionsBusiness, searchTavily, TavilyProvider, TAVILY_PARAMS, SerperProvider, SERPER_PARAMS, isSearchConfigured, _setSearchProviderForTests, _setFallbackProviderForTests, type SearchResult } from './search-enrich.service'
+import { MemoryQuotaStore, setQuotaStore, getUsage, _resetQuotaForTests, QuotaRun } from './api-quota.service'
 import { MemoryCacheStore, setCacheStore, ProviderAuthError, ProviderRateLimitError, ProviderPlanLimitError } from './api-guard.service'
 
 // Formato de results[] do Tavily: title, url, content.
@@ -180,8 +180,9 @@ describe('searchTavily: cache e orçamento antes de gastar', () => {
   beforeEach(() => {
     _resetQuotaForTests(); setQuotaStore(new MemoryQuotaStore()); setCacheStore(new MemoryCacheStore())
     Object.assign(env, { TAVILY_MONTHLY_BUDGET: 3, TAVILY_DAILY_BUDGET: undefined, TAVILY_HOURLY_BUDGET: undefined, API_QUOTA_SAFETY_PERCENT: 0, TAVILY_EXTERNAL_RESERVED: 0, API_OPERATION_BUDGETS: undefined, SEARCH_CACHE_TTL_HOURS: 168, SEARCH_CACHE_NEGATIVE_TTL_HOURS: 24 })
+    _setFallbackProviderForTests(null)
   })
-  afterEach(() => _setSearchProviderForTests(undefined))
+  afterEach(() => { _setSearchProviderForTests(undefined); _setFallbackProviderForTests(undefined) })
 
   it('a mesma consulta (acento/caixa diferentes) é servida do cache: 1 chamada, 1 crédito', async () => {
     const search = vi.fn(async () => [{ title: 'a', url: 'https://x.com', content: 'c' }])
@@ -203,5 +204,105 @@ describe('searchTavily: cache e orçamento antes de gastar', () => {
     expect(search).toHaveBeenCalledTimes(1)
     _setSearchProviderForTests(null)
     expect((await searchTavily('q3')).status).toBe('NOT_CONFIGURED')
+  })
+})
+
+describe('SerperProvider (busca reserva)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('POST com X-API-KEY, Brasil/pt-br, 10 resultados; organic vira {title, url, content} cortado', async () => {
+    let url = ''; let init: { headers: Record<string, string>; body: string } = { headers: {}, body: '{}' }
+    vi.stubGlobal('fetch', async (u: string, i: typeof init) => { url = u; init = i; return new Response(JSON.stringify({ organic: [{ title: 'Arena', link: 'https://arena.com.br', snippet: 's'.repeat(900) }, {}] }), { status: 200 }) })
+    const out = await new SerperProvider('k').search('arena tribo')
+    expect(url).toBe('https://google.serper.dev/search')
+    expect(init.headers['X-API-KEY']).toBe('k')
+    expect(JSON.parse(init.body)).toEqual({ q: 'arena tribo', ...SERPER_PARAMS })
+    expect(out[0]).toMatchObject({ title: 'Arena', url: 'https://arena.com.br' })
+    expect(out[0].content.length).toBe(400)
+    expect(out[1]).toEqual({ title: '', url: '', content: '' })
+  })
+  it('crédito esgotado → limite do plano; 401/403 → auth; 429 → rate limit; 5xx → erro comum', async () => {
+    const p = new SerperProvider('k')
+    vi.stubGlobal('fetch', async () => new Response('{"message":"Not enough credits","statusCode":400}', { status: 400 }))
+    await expect(p.search('x')).rejects.toBeInstanceOf(ProviderPlanLimitError)
+    for (const st of [401, 403]) { vi.stubGlobal('fetch', async () => new Response('Unauthorized', { status: st })); await expect(p.search('x')).rejects.toBeInstanceOf(ProviderAuthError) }
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429, headers: { 'retry-after': '3' } }))
+    await expect(p.search('x')).rejects.toMatchObject({ constructor: ProviderRateLimitError, retryAfterMs: 3000 })
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))
+    const e = await p.search('x').catch((x) => x)
+    expect(e).not.toBeInstanceOf(ProviderPlanLimitError); expect(e).not.toBeInstanceOf(ProviderAuthError)
+  })
+})
+
+describe('searchTavily: cai para o Serper quando o Tavily não pode buscar', () => {
+  const hit = [{ title: 'a', url: 'https://x.com', content: 'c' }]
+  let tavily: Mock<(q: string) => Promise<SearchResult[]>>; let serper: Mock<(q: string) => Promise<SearchResult[]>>
+  beforeEach(() => {
+    _resetQuotaForTests(); setQuotaStore(new MemoryQuotaStore()); setCacheStore(new MemoryCacheStore())
+    Object.assign(env, { TAVILY_MONTHLY_BUDGET: 1, TAVILY_HOURLY_BUDGET: undefined, SERPER_MONTHLY_BUDGET: 2, SERPER_HOURLY_BUDGET: undefined, API_QUOTA_SAFETY_PERCENT: 0, TAVILY_EXTERNAL_RESERVED: 0, API_OPERATION_BUDGETS: undefined, SEARCH_CACHE_TTL_HOURS: 168, SEARCH_CACHE_NEGATIVE_TTL_HOURS: 24 })
+    tavily = vi.fn(async (_q: string) => hit); serper = vi.fn(async (_q: string) => hit)
+    _setSearchProviderForTests({ search: tavily }); _setFallbackProviderForTests({ search: serper })
+  })
+  afterEach(() => { _setSearchProviderForTests(undefined); _setFallbackProviderForTests(undefined) })
+
+  it('com saldo no Tavily, o Serper nem é chamado', async () => {
+    expect((await searchTavily('q1')).status).toBe('OK')
+    expect(tavily).toHaveBeenCalledTimes(1); expect(serper).not.toHaveBeenCalled()
+  })
+  it('orçamento mensal do Tavily esgotado → busca no Serper, que conta no orçamento dele', async () => {
+    await searchTavily('q1')
+    const r = await searchTavily('q2')
+    expect(r.status === 'OK' && !r.fromCache).toBe(true)
+    expect(tavily).toHaveBeenCalledTimes(1); expect(serper).toHaveBeenCalledWith('q2')
+    const u = (await getUsage()).usage
+    expect(u.TAVILY.janelas.M.usado).toBe(1); expect(u.SERPER.janelas.M.usado).toBe(1)
+  })
+  it('a resposta do Serper também vai para o cache (mesma consulta não gasta de novo)', async () => {
+    await searchTavily('q1'); await searchTavily('q2')
+    const again = await searchTavily('Q2 ')
+    expect(again.status === 'OK' && again.fromCache).toBe(true)
+    expect(serper).toHaveBeenCalledTimes(1)
+  })
+  it('Tavily diz que o plano acabou (432) ou a chave é inválida → Serper', async () => {
+    tavily.mockRejectedValueOnce(new ProviderPlanLimitError('432'))
+    expect((await searchTavily('a')).status).toBe('OK')
+    _resetQuotaForTests(); setQuotaStore(new MemoryQuotaStore())
+    tavily.mockRejectedValueOnce(new ProviderAuthError('401'))
+    expect((await searchTavily('b')).status).toBe('OK')
+    expect(serper).toHaveBeenCalledTimes(2)
+  })
+  it('sem chave do Tavily, só com o Serper: a busca funciona e conta como configurada', async () => {
+    _setSearchProviderForTests(null)
+    expect(isSearchConfigured()).toBe(true)
+    expect((await searchTavily('q')).status).toBe('OK')
+    expect(serper).toHaveBeenCalledTimes(1)
+  })
+  it('falha passageira do Tavily (erro/rate limit) NÃO gasta o Serper: tenta o Tavily de novo depois', async () => {
+    Object.assign(env, { TAVILY_MONTHLY_BUDGET: 100 })
+    tavily.mockRejectedValueOnce(new Error('502'))
+    expect((await searchTavily('a')).status).toBe('ERROR')
+    tavily.mockRejectedValueOnce(new ProviderRateLimitError('429'))
+    expect((await searchTavily('b')).status).toBe('RATE_LIMITED')
+    expect(serper).not.toHaveBeenCalled()
+  })
+  it('teto POR EXECUÇÃO do Tavily não desvia para o Serper (ainda há saldo no mês)', async () => {
+    Object.assign(env, { TAVILY_MONTHLY_BUDGET: 100 })
+    const run = new QuotaRun('t', { TAVILY: 1, SERPER: 10 })
+    await searchTavily('a', { run })
+    const r = await searchTavily('b', { run })
+    expect(r.status === 'BLOCKED' && r.block.code).toBe('RUN_LIMIT')
+    expect(serper).not.toHaveBeenCalled()
+  })
+  it('os dois esgotados → BLOCKED (a etapa espera, não vira "sem site")', async () => {
+    Object.assign(env, { SERPER_MONTHLY_BUDGET: 1 })
+    await searchTavily('q1'); await searchTavily('q2')
+    const r = await searchTavily('q3')
+    expect(r.status).toBe('BLOCKED')
+    expect(tavily).toHaveBeenCalledTimes(1); expect(serper).toHaveBeenCalledTimes(1)
+  })
+  it('Serper com falha passageira depois do Tavily esgotado → devolve a falha passageira (retenta logo)', async () => {
+    await searchTavily('q1')
+    serper.mockRejectedValueOnce(new Error('503'))
+    expect((await searchTavily('q2')).status).toBe('ERROR')
   })
 })

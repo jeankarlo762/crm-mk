@@ -34,7 +34,7 @@ function ClassificationSection({ lead }: { lead: Lead }) {
         {lead.websiteConfidence != null && lead.websiteStatus && <span className="text-xs text-fg-muted" title="Valor heurístico; ainda não calibrado contra casos rotulados">confiança {Math.round(lead.websiteConfidence * 100)}% (heurística)</span>}
       </div>
       {lead.websiteReason && <p className="text-sm text-fg break-words [overflow-wrap:anywhere]">{reasonLabel(lead.websiteReason)}</p>}
-      <p className="text-xs text-fg-muted break-words [overflow-wrap:anywhere]">Decidido em {fmtTime(lead.websiteDecidedAt)}{cov?.calls ? ` · ${cov.calls.tavily} busca(s) Tavily, ${cov.calls.meta} Instagram, ${cov.calls.cacheHits} do cache` : ''}.</p>
+      <p className="text-xs text-fg-muted break-words [overflow-wrap:anywhere]">Decidido em {fmtTime(lead.websiteDecidedAt)}{cov?.calls ? ` · ${cov.calls.tavily} busca(s) na web, ${cov.calls.meta} Instagram, ${cov.calls.cacheHits} do cache` : ''}.</p>
 
       {conf && (
         <p className="text-xs text-fg-muted break-words [overflow-wrap:anywhere]">

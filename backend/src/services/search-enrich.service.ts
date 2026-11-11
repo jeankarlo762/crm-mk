@@ -73,6 +73,34 @@ export class TavilyProvider implements SearchProvider {
   }
 }
 
+// Busca reserva: Serper.dev (resultados orgânicos do Google). Entra só quando o Tavily não pode buscar (ver searchTavily).
+// Códigos de erro não são documentados publicamente: 401/403 = chave; 429 = rate limit; resposta citando crédito = saldo acabou.
+const SERPER_URL = 'https://google.serper.dev/search'
+const SERPER_CACHE_VERSION = 'v1'
+export const SERPER_PARAMS = { gl: 'br', hl: 'pt-br', num: 10 } as const
+
+export class SerperProvider implements SearchProvider {
+  constructor(private readonly apiKey: string) {}
+
+  async search(query: string): Promise<SearchResult[]> {
+    const res = await fetch(SERPER_URL, {
+      method: 'POST',
+      headers: { 'X-API-KEY': this.apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: query, ...SERPER_PARAMS }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (!res.ok) {
+      const body = (await res.text().catch(() => '')).slice(0, 200)
+      if (/credit/i.test(body) || res.status === 402) throw new ProviderPlanLimitError(`Serper: créditos esgotados (${res.status})`)
+      if (res.status === 401 || res.status === 403) throw new ProviderAuthError(`Serper: chave ausente ou inválida (${res.status})`)
+      if (res.status === 429) throw new ProviderRateLimitError('Serper: rate limit (429)', Number(res.headers.get('retry-after') ?? 0) * 1000 || undefined)
+      throw new Error(`Serper respondeu ${res.status}${body ? `: ${body}` : ''}`)
+    }
+    const data = (await res.json()) as { organic?: { title?: string; link?: string; snippet?: string }[] }
+    return (data.organic ?? []).map((r) => ({ title: r.title ?? '', url: r.link ?? '', content: (r.snippet ?? '').slice(0, 400) }))
+  }
+}
+
 function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
@@ -259,11 +287,18 @@ function getProvider(): SearchProvider | null {
   return provider
 }
 
+let fallbackProvider: SearchProvider | null | undefined
+function getFallbackProvider(): SearchProvider | null {
+  if (fallbackProvider === undefined) fallbackProvider = env.SERPER_API_KEY ? new SerperProvider(env.SERPER_API_KEY) : null
+  return fallbackProvider
+}
+
 export function isSearchConfigured(): boolean {
-  return getProvider() !== null
+  return getProvider() !== null || getFallbackProvider() !== null
 }
 
 export function _setSearchProviderForTests(p: SearchProvider | null | undefined): void { provider = p }
+export function _setFallbackProviderForTests(p: SearchProvider | null | undefined): void { fallbackProvider = p }
 
 // Segunda busca: com o @ do Instagram, procura o domínio próprio. Aceita o domínio se o nome do
 // negócio OU o @ aparece no título/conteúdo; a cidade confirma, senão fica "verificar".
@@ -284,22 +319,65 @@ export function extractSiteByHandle(results: SearchResult[], leadName: string, h
   return sites.length > 0 ? { foundWebsite: sites[0].origin, verificar: true } : null
 }
 
-// Uma consulta Tavily: cache persistente (consulta normalizada + parâmetros de custo + versão) → dedupe → reserva atômica
-// → chamada. Quem decide O QUE consultar é a investigação (investigation.service); aqui só se executa UMA consulta.
-export async function searchTavily(query: string, opts: { run?: QuotaRun; refresh?: boolean } = {}): Promise<GuardedResult<SearchResult[]> | { status: 'NOT_CONFIGURED' }> {
-  const p = getProvider()
-  if (!p) return { status: 'NOT_CONFIGURED' }
+type SearchOutcome = GuardedResult<SearchResult[]> | { status: 'NOT_CONFIGURED' }
+type SearchOpts = { run?: QuotaRun; refresh?: boolean }
+
+const classifySearch = (rs: SearchResult[]) => rs.length > 0
+  ? { outcome: 'POSITIVE' as const, ttlMs: env.SEARCH_CACHE_TTL_HOURS * 3600_000 }
+  : { outcome: 'NEGATIVE' as const, ttlMs: env.SEARCH_CACHE_NEGATIVE_TTL_HOURS * 3600_000 }
+
+function tavilyCall(p: SearchProvider, query: string, opts: SearchOpts): Promise<GuardedResult<SearchResult[]>> {
   return guardedCall<SearchResult[]>({
     provider: 'TAVILY',
     operation: OPERATIONS.TAVILY_SEARCH,
     cacheKey: cacheKeyOf('TAVILY', OPERATIONS.TAVILY_SEARCH, TAVILY_CACHE_VERSION, { q: query, ...TAVILY_PARAMS }),
     run: opts.run,
     refresh: opts.refresh,
-    classify: (rs) => rs.length > 0
-      ? { outcome: 'POSITIVE', ttlMs: env.SEARCH_CACHE_TTL_HOURS * 3600_000 }
-      : { outcome: 'NEGATIVE', ttlMs: env.SEARCH_CACHE_NEGATIVE_TTL_HOURS * 3600_000 },
+    classify: classifySearch,
     call: () => p.search(query),
   })
+}
+
+function serperCall(p: SearchProvider, query: string, opts: SearchOpts): Promise<GuardedResult<SearchResult[]>> {
+  return guardedCall<SearchResult[]>({
+    provider: 'SERPER',
+    operation: OPERATIONS.SERPER_SEARCH,
+    cacheKey: cacheKeyOf('SERPER', OPERATIONS.SERPER_SEARCH, SERPER_CACHE_VERSION, { q: query, ...SERPER_PARAMS }),
+    run: opts.run,
+    refresh: opts.refresh,
+    classify: classifySearch,
+    call: () => p.search(query),
+  })
+}
+
+// Quando o Tavily "não pode" buscar por um tempo longo (cota/plano esgotado, chave inválida, sem configuração), a consulta
+// vai para a reserva. NÃO desvia em falha passageira (erro, rate limit, consulta em andamento) nem no teto POR EXECUÇÃO
+// (RUN_LIMIT: o Tavily ainda tem saldo, só espera o próximo lote) nem em falha do banco (STORE_ERROR: a reserva também falharia).
+const NO_FALLBACK_BLOCKS = new Set(['RUN_LIMIT', 'STORE_ERROR'])
+export function shouldFallBack(r: SearchOutcome): boolean {
+  if (r.status === 'NOT_CONFIGURED' || r.status === 'PLAN_LIMIT' || r.status === 'AUTH') return true
+  return r.status === 'BLOCKED' && !NO_FALLBACK_BLOCKS.has(r.block.code)
+}
+
+// Uma consulta de busca web: cache persistente (consulta normalizada + parâmetros de custo + versão) → dedupe → reserva
+// atômica → chamada, primeiro no Tavily e, se ele estiver indisponível (shouldFallBack), no Serper — cada um com cache,
+// orçamento e teto próprios. Quem decide O QUE consultar é a investigação (investigation.service); aqui só se executa UMA consulta.
+export async function searchTavily(query: string, opts: SearchOpts = {}): Promise<SearchOutcome> {
+  const primary = getProvider()
+  const first: SearchOutcome = primary ? await tavilyCall(primary, query, opts) : { status: 'NOT_CONFIGURED' }
+  if (!shouldFallBack(first)) return first
+  const fb = getFallbackProvider()
+  if (!fb) return first
+  const second = await serperCall(fb, query, opts)
+  if (second.status === 'OK' || first.status === 'NOT_CONFIGURED') return second
+  // Os dois indisponíveis. Falha passageira da reserva: devolve ela (tenta de novo em minutos, não no fim do mês do Tavily).
+  if (second.status === 'ERROR' || second.status === 'RATE_LIMITED' || second.status === 'IN_FLIGHT') return second
+  // Dois bloqueios: retoma no que liberar primeiro.
+  if (first.status === 'BLOCKED' && second.status === 'BLOCKED') {
+    const a = first.block.retryAt, b = second.block.retryAt
+    if (b && (!a || b < a)) return second
+  }
+  return first
 }
 
 function siteKeyOfBase(origin: string): string { return siteKeyOf(origin) ?? origin }

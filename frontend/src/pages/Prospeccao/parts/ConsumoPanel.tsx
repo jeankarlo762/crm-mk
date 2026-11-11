@@ -5,7 +5,7 @@ import { cn } from '../../../utils/cn'
 import { getConsumo, retomarIntegracao, type Consumo } from '../../../api/lead.api'
 import { useClickOutside } from './shared'
 
-const NOME: Record<string, string> = { GOOGLE_TEXT_SEARCH_PRO: 'Google Text Search Pro', GOOGLE_PLACE_DETAILS_ENTERPRISE: 'Google Place Details Enterprise', TAVILY: 'Tavily', META: 'Instagram (Meta)' }
+const NOME: Record<string, string> = { GOOGLE_TEXT_SEARCH_PRO: 'Google Text Search Pro', GOOGLE_PLACE_DETAILS_ENTERPRISE: 'Google Place Details Enterprise', TAVILY: 'Tavily', SERPER: 'Serper (busca reserva)', META: 'Instagram (Meta)' }
 const JANELA: Record<string, string> = { H: 'hora', M: 'mês' }
 const BLOQUEIO: Record<string, string> = {
   NOT_CONFIGURED: 'Orçamento não configurado', ABOVE_DOCUMENTED_CAP: 'Orçamento acima da franquia gratuita', INVALID_CONFIG: 'Configuração inválida', PROVIDER_PAUSED: 'Pausado (credencial inválida)',
