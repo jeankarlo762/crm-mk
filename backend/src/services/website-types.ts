@@ -20,6 +20,7 @@ export type NextAction =
 export type SourceState =
   | 'CHECKED_WITH_RESULT' | 'CHECKED_NO_RESULT' | 'CHECKED_RESULTS_DISCARDED' | 'CHECKED_CANDIDATES_UNEVALUABLE'
   | 'NOT_CHECKED' | 'NOT_CHECKED_QUOTA' | 'RATE_LIMITED' | 'API_ERROR' | 'AUTH_PAUSED' | 'NOT_CONFIGURED'
+  | 'DISABLED' // fonte desligada de propósito (ex.: Tavily desativado na tela Consumo): não é exigida para concluir
 
 export const NEGATIVE_VALID_STATES: SourceState[] = ['CHECKED_NO_RESULT', 'CHECKED_RESULTS_DISCARDED']
 export const isNegativeValid = (s: SourceState | undefined | null): boolean => !!s && NEGATIVE_VALID_STATES.includes(s)

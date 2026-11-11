@@ -205,6 +205,14 @@ export async function leadRoutes(app: FastifyInstance) {
     return reply.send(await leadService.retomarIntegracao(req.params.provider))
   })
 
+  // Liga/desliga só o Tavily (busca web). Desligado, a investigação usa só Google, Instagram/Meta e a leitura dos sites.
+  app.post<{ Body: { ativo?: unknown } }>('/integracoes/TAVILY/ativo', async (req, reply: FastifyReply) => {
+    const { ativo } = z.object({ ativo: z.boolean() }).parse(req.body ?? {})
+    const r = await leadService.definirTavily(ativo, req.user.id)
+    audit(ativo ? 'prospect.tavily_enabled' : 'prospect.tavily_disabled', { by: req.user.id, acordados: r.acordados })
+    return reply.send(r)
+  })
+
   // Buscas nicho+cidade dos últimos 7 dias — o frontend usa pra avisar antes de repetir.
   app.get('/buscas-recentes', async (req: FastifyRequest, reply: FastifyReply) => {
     const { nichoId, cidades } = buscasRecentesQuerySchema.parse(req.query)

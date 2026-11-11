@@ -30,6 +30,8 @@ type L = Pick<Lead, 'websiteStatus' | 'investigationState' | 'investigationLastE
 function onlyGoogleChecked(l: L): boolean {
   const s = l.websiteCoverage?.sources
   if (!s) return false // legado sem cobertura: segue a decisão armazenada
+  // Tavily desativado de propósito: a conclusão com Google (e Instagram, se houver) é a regra escolhida, não falta de consulta.
+  if (s.TAVILY === 'DISABLED') return false
   return !CHECKED(s.TAVILY) && !CHECKED(s.INSTAGRAM)
 }
 
@@ -71,6 +73,7 @@ export function sourceEvidence(l: E): SourceEvidence[] {
   const tavilyText = t === 'CHECKED_NO_RESULT' || t === 'CHECKED_RESULTS_DISCARDED' ? 'Nenhum site próprio encontrado'
     : t === 'CHECKED_WITH_RESULT' ? 'Site candidato encontrado'
     : t === 'CHECKED_CANDIDATES_UNEVALUABLE' ? 'Candidatos encontrados, não deu para avaliar'
+    : t === 'DISABLED' ? 'Desativado (busca web desligada)'
     : NOT_ASKED(t) ? 'Não consultado' : 'Não consultado (cota, limite ou erro)'
 
   const ig = s.INSTAGRAM

@@ -3,7 +3,8 @@
 import { prisma } from '../config/database'
 import type { Provider } from './api-quota.service'
 
-export interface PauseInfo { provider: string; reason: string | null; since: Date }
+// status: PAUSED_AUTH (credencial inválida, pausado pelo sistema) | DISABLED (desligado de propósito por um usuário)
+export interface PauseInfo { provider: string; status: string; reason: string | null; since: Date }
 
 const CACHE_MS = 3000
 let cache: { at: number; map: Map<string, PauseInfo> } | null = null
@@ -13,7 +14,7 @@ async function load(): Promise<Map<string, PauseInfo>> {
   const map = new Map<string, PauseInfo>()
   try {
     const rows = await prisma.providerState.findMany({ where: { status: { not: 'ACTIVE' } } })
-    for (const r of rows) map.set(r.provider, { provider: r.provider, reason: r.reason, since: r.since })
+    for (const r of rows) map.set(r.provider, { provider: r.provider, status: r.status, reason: r.reason, since: r.since })
     cache = { at: Date.now(), map }
   } catch (e) {
     // Sem ler o estado, assume o último conhecido (ou ativo): quem protege o orçamento é a reserva, que falha fechada.
@@ -23,8 +24,22 @@ async function load(): Promise<Map<string, PauseInfo>> {
   return map
 }
 
+// Só a pausa por credencial bloqueia a reserva de orçamento; provedor DESATIVADO nem chega a pedir reserva.
 export async function getProviderPause(provider: Provider | string): Promise<PauseInfo | null> {
-  return (await load()).get(provider) ?? null
+  const p = (await load()).get(provider)
+  return p && p.status !== 'DISABLED' ? p : null
+}
+
+export async function isProviderDisabled(provider: Provider | string): Promise<boolean> {
+  return (await load()).get(provider)?.status === 'DISABLED'
+}
+
+// Liga/desliga um provedor de propósito. Religar volta para ACTIVE (se a credencial estiver ruim, a próxima chamada pausa de novo).
+export async function setProviderDisabled(provider: Provider | string, disabled: boolean, by?: string): Promise<void> {
+  const status = disabled ? 'DISABLED' : 'ACTIVE'
+  const reason = disabled ? `Desativado manualmente${by ? ` por ${by}` : ''}`.slice(0, 300) : null
+  await prisma.providerState.upsert({ where: { provider }, create: { provider, status, reason }, update: { status, reason, since: new Date() } })
+  cache = null
 }
 
 export async function listProviderStates(): Promise<PauseInfo[]> {

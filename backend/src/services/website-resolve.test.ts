@@ -546,3 +546,54 @@ describe('Place Details primeiro: nada pago antes dele', () => {
     expect(r.decision.pending).toContain('GOOGLE')
   })
 })
+
+describe('Tavily DESATIVADO (tela Consumo): conclui só com Google, Instagram/Meta e HTTP', () => {
+  const off = (over: Parameters<typeof opts>[0] = {}, l: ResolveLead = LEAD) => opts({ tavilyDisabled: true, exhausted: true, ...over }, l)
+
+  it('Google consultado sem site → "provavelmente sem site" FINAL, sem nenhuma busca Tavily no plano', () => {
+    const r = resolveFromEvidence(LEAD, [googleRow()], off())
+    expect(r.decision.status).toBe('PROBABLY_NO_WEBSITE')
+    expect(r.decision.outcome).toBe('FINAL')
+    expect(r.coverage.required).toEqual(['GOOGLE'])
+    expect(r.coverage.sources.TAVILY).toBe('DISABLED')
+    expect(r.decision.reasons).toContain('TAVILY_DISABLED')
+    expect(r.plan.some((p) => p.provider === 'TAVILY')).toBe(false)
+    expect(r.next).toBeNull()
+  })
+  it('Google ainda pendente → a próxima etapa é o Place Details, nunca o Tavily', () => {
+    const r = resolveFromEvidence(LEAD, [], off({ exhausted: false }))
+    expect(r.next).toMatchObject({ action: 'GOOGLE_DETAILS' })
+    expect(r.decision.status).toBe('UNKNOWN')
+  })
+  it('Google informa o site → confirma pela leitura HTTP, como antes', () => {
+    const l = lead({ website: 'https://arenatribo.com.br' })
+    const r = resolveFromEvidence(l, [googleRow({ lead: l, websiteUri: 'https://arenatribo.com.br' }), factsRow('https://arenatribo.com.br', OWN_PAGE)], off({}, l))
+    expect(r.decision.status).toBe('HAS_WEBSITE')
+  })
+  it('@ confirmado: a bio (Meta) entra no lugar da busca; bio sem site → SOCIAL_ONLY', () => {
+    const ig = lead({ instagramHandle: 'arenatribo', instagramVerificar: false })
+    const pending = resolveFromEvidence(ig, [googleRow({ lead: ig })], off({ metaConfigured: true, exhausted: false }, ig))
+    expect(pending.next).toMatchObject({ action: 'META_BIO' })
+    const r = resolveFromEvidence(ig, [googleRow({ lead: ig }), bioRow('arenatribo', { website: null }, { lead: ig })], off({ metaConfigured: true }, ig))
+    expect(r.decision.status).toBe('SOCIAL_ONLY')
+    expect(r.coverage.required).toEqual(['GOOGLE', 'META_BIO'])
+  })
+  it('sem Meta não há alternativa pelo @: não exige a busca e registra o motivo', () => {
+    const ig = lead({ instagramHandle: 'arenatribo', instagramVerificar: false })
+    const r = resolveFromEvidence(ig, [googleRow({ lead: ig })], off({ metaConfigured: false }, ig))
+    expect(r.coverage.required).not.toContain('TAVILY_HANDLE')
+    expect(r.decision.reasons).toContain('META_NOT_CONFIGURED_NO_ALT')
+    expect(r.decision.status).toBe('SOCIAL_ONLY')
+  })
+  it('lead sem nenhuma fonte (sem Google e sem Instagram legível) vai para conferência — nunca "sem site" sem evidência', () => {
+    const l = lead({ placeId: null })
+    const r = resolveFromEvidence(l, [], off({}, l))
+    expect(r.decision.status).toBe('UNKNOWN')
+    expect(r.decision.outcome).toBe('NEEDS_REVIEW')
+    expect(r.coverage.failed).toContain('NO_SOURCE_WITHOUT_TAVILY')
+  })
+  it('Tavily só sem chave (não desativado) mantém a regra antiga: a conclusão negativa fica interrompida', () => {
+    const r = resolveFromEvidence(LEAD, [googleRow()], opts({ tavilyConfigured: false, exhausted: true }))
+    expect(r.decision.status).toBe('UNKNOWN')
+  })
+})
