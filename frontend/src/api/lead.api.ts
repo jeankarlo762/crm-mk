@@ -49,7 +49,8 @@ export interface Lead {
   nichoId: string | null
   arenaName: string
   city: string | null
-  state: string | null
+  state: string | null // UF: só leads do Brasil
+  country: Pais // BR | PT
   address: string | null
   whatsapp: string | null
   phoneE164: string | null
@@ -176,6 +177,7 @@ export async function exportLeads(
     status?: StatusContato
     cidade?: string
     estado?: string
+    pais?: Pais
     avaliacaoMin?: number
     numAvaliacoesMin?: number
     numAvaliacoesMax?: number

@@ -3,7 +3,7 @@ import { safeHref } from '../../../utils/safeUrl'
 import { listUsers } from '../../../api/users.api'
 import { Globe, Instagram, Link2, BedDouble, MessageCircle, Users, TriangleAlert } from 'lucide-react'
 import { listDecision, LIST_DECISION_LABEL, LIST_DECISION_DOT, type ListDecisionKey } from './classification'
-import type { Lead, StatusSite, StatusContato, Responsavel, InvestigationState, DecisionFilter, ProgressFilter } from '../../../api/lead.api'
+import type { Lead, StatusSite, StatusContato, Responsavel, InvestigationState, DecisionFilter, ProgressFilter, Pais } from '../../../api/lead.api'
 
 export const SITE_LABEL: Record<StatusSite, string> = {
   sem_site: 'Sem site',
@@ -237,6 +237,7 @@ export const menuClass = 'absolute z-30 mt-1.5 min-w-[11rem] rounded-xl border b
 export const menuItemClass = 'flex w-full items-center gap-2 px-3 py-2 text-sm text-left text-fg hover:bg-surface-hover disabled:opacity-40'
 
 export interface Filters {
+  pais: Pais | ''
   estado: string
   cidade: string
   contato: StatusContato | ''
@@ -246,7 +247,7 @@ export interface Filters {
   avalMax: string
   soCelular: boolean
 }
-export const EMPTY_FILTERS: Filters = { estado: '', cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
+export const EMPTY_FILTERS: Filters = { pais: '', estado: '', cidade: '', contato: '', responsavel: '', notaMin: '', avalMin: '', avalMax: '', soCelular: false }
 
 // Selo de leads com o mesmo telefone (provável mesmo dono); os outros nomes ficam no tooltip.
 export function OwnerGroupBadge({ lead, className }: { lead: Lead; className?: string }) {

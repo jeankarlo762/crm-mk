@@ -463,6 +463,7 @@ export default function ProspeccaoPage() {
         status: filters.contato || undefined,
         cidade: filters.cidade || undefined,
         estado: filters.estado || undefined,
+        pais: filters.pais || undefined,
         avaliacaoMin: filters.notaMin !== '' ? Number(filters.notaMin) : undefined,
         numAvaliacoesMin: filters.avalMin !== '' ? Number(filters.avalMin) : undefined,
         numAvaliacoesMax: filters.avalMax !== '' ? Number(filters.avalMax) : undefined,
@@ -478,21 +479,22 @@ export default function ProspeccaoPage() {
     }
   }
 
+  // Com um país escolhido, estados e cidades mostram só os dele; com um estado, as cidades só as dele.
+  const doPais = useMemo(() => leads.filter((l) => !filters.pais || (l.country ?? 'BR') === filters.pais), [leads, filters.pais])
   const estadosDisponiveis = useMemo(
-    () => [...new Set(leads.map((l) => l.state).filter((s): s is string => !!s))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    [leads],
+    () => [...new Set(doPais.map((l) => l.state).filter((s): s is string => !!s))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [doPais],
   )
-
-  // Com um estado escolhido, a lista de cidades mostra só as dele.
   const cidadesDisponiveis = useMemo(
-    () => [...new Set(leads.filter((l) => !filters.estado || l.state === filters.estado).map((l) => l.city).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
-    [leads, filters.estado],
+    () => [...new Set(doPais.filter((l) => !filters.estado || l.state === filters.estado).map((l) => l.city).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [doPais, filters.estado],
   )
 
   // Filtros secundários (tudo menos a presença digital): base dos contadores dos chips.
   const baseFiltered = useMemo(
     () => leads.filter((l) =>
-      (!filters.contato || l.status === filters.contato) && (!filters.estado || l.state === filters.estado) && (!filters.cidade || l.city === filters.cidade) &&
+      (!filters.contato || l.status === filters.contato) && (!filters.pais || (l.country ?? 'BR') === filters.pais) &&
+      (!filters.estado || l.state === filters.estado) && (!filters.cidade || l.city === filters.cidade) &&
       (!filters.responsavel || (filters.responsavel === 'nenhum' ? !l.responsavel : l.responsavel === filters.responsavel)) &&
       (!filters.soCelular || l.phoneMobile === true) &&
       (filters.notaMin === '' || (l.avaliacao != null && l.avaliacao >= Number(filters.notaMin))) &&
