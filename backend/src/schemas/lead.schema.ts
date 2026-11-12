@@ -47,6 +47,7 @@ export const listLeadsQuerySchema = z.object({
   status: z.enum(STATUS_CONTATO).optional(),
   cidade: z.string().trim().min(1).optional(),
   estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).optional(),
+  pais: z.enum(COUNTRY_CODES).optional(),
   responsavel: responsavelId.optional(),
   // Filtros de avaliação do Google: nota mínima e faixa de nº de avaliações.
   avaliacaoMin: z.coerce.number().min(0).max(5).optional(),

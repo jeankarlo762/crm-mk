@@ -15,7 +15,7 @@ import { computeLeadScore, eligibleForNoWebsiteCampaign } from './lead-score.ser
 import type { ImportLeadsInput } from '../schemas/lead.schema'
 import { AREAS, AREA_LABEL, type Area } from '../utils/validation'
 import { inferState, type StateSource } from './geo-uf.service'
-import { COUNTRIES, type CountryCode } from './country'
+import { COUNTRIES, countryOf, type CountryCode } from './country'
 
 // Campos de telefone de um lead do Places: E.164 é a fonte principal (internacional primeiro).
 export { phoneFields } // movido para phone.service (a fila também usa)
@@ -79,6 +79,7 @@ interface LeadFilters {
   status?: string
   cidade?: string
   estado?: string // UF (ex.: 'SC')
+  pais?: CountryCode // BR | PT
   responsavel?: string // 'Max' | 'Jean' | 'nenhum' (sem responsável)
   avaliacaoMin?: number
   numAvaliacoesMin?: number
@@ -127,6 +128,7 @@ export async function listLeads(filters: LeadFilters) {
       status: filters.status,
       city: filters.cidade,
       state: filters.estado,
+      country: filters.pais,
       ...(filters.somenteCelular ? { phoneMobile: true } : {}),
       ...(filters.decisao ? { OR: filters.decisao.map((d) => (d === 'SEM_DECISAO' ? { websiteStatus: null } : { websiteStatus: d })) } : {}),
       ...(filters.andamento ? { AND: [{ OR: filters.andamento.map((a) => (a === 'LEGADO' ? { investigationState: null } : { investigationState: a })) }] } : {}),
@@ -342,7 +344,7 @@ const CONTATO_LABEL: Record<string, string> = {
 }
 
 const EXPORT_HEADERS = [
-  'Nome', 'Cidade', 'Estado', 'Endereço', 'WhatsApp', 'Instagram', 'Site', 'Situação do site', 'Decisão do site', 'Confiança (heurística)', 'Andamento',
+  'Nome', 'Cidade', 'Estado', 'País', 'Endereço', 'WhatsApp', 'Instagram', 'Site', 'Situação do site', 'Decisão do site', 'Confiança (heurística)', 'Andamento',
   'Avaliação', 'Nº de avaliações', 'Google Maps', 'Status de contato', 'Responsável', 'Notas',
 ]
 
@@ -361,6 +363,7 @@ export async function exportLeads(filters: LeadFilters, format: 'csv' | 'xlsx') 
     safeCell(l.arenaName),
     safeCell(l.city ?? ''),
     l.state ?? '',
+    COUNTRIES[countryOf(l.country)].name,
     safeCell(l.address ?? ''),
     safeCell(l.whatsapp ?? ''),
     safeCell(l.instagramHandle ? `@${l.instagramHandle}` : l.instagram ?? ''),

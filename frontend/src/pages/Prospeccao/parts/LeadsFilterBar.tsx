@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { FilterStat } from '../../../components/ui/Stat'
-import type { StatusSite, StatusContato, Responsavel, DecisionFilter, ProgressFilter } from '../../../api/lead.api'
+import { PAISES, type StatusSite, type StatusContato, type Responsavel, type DecisionFilter, type ProgressFilter } from '../../../api/lead.api'
 import {
   SITE_LABEL, SITE_DOT, SITE_OPTIONS, SITE_FILTER_DEFAULT, CONTATO_LABEL, CONTATO_OPTIONS, ResponsavelOptionTags,
   NOTA_OPTIONS, PAGE_SIZES, EMPTY_FILTERS, selectClass, useClickOutside, type Filters,
@@ -36,6 +36,7 @@ const ghostOff = 'border-border text-fg hover:bg-surface-hover'
 
 function activeFilterChips(f: Filters): { key: keyof Filters; label: string }[] {
   const out: { key: keyof Filters; label: string }[] = []
+  if (f.pais) out.push({ key: 'pais', label: PAISES.find((p) => p.value === f.pais)?.label ?? f.pais })
   if (f.estado) out.push({ key: 'estado', label: f.estado })
   if (f.cidade) out.push({ key: 'cidade', label: f.cidade })
   if (f.contato) out.push({ key: 'contato', label: CONTATO_LABEL[f.contato] })
@@ -116,12 +117,21 @@ export function LeadsFilterBar({
           </button>
           {open && (
             <div className="absolute left-0 z-30 mt-1.5 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface shadow-lg p-4 flex flex-col gap-3">
-              <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Estado
-                <select value={filters.estado} onChange={(e) => set('estado', e.target.value)} className={selectClass}>
-                  <option value="">Todos os estados</option>
-                  {estados.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+              <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">País
+                {/* Trocar de país limpa estado e cidade, que pertencem ao país anterior. */}
+                <select value={filters.pais} onChange={(e) => onFilters({ ...filters, pais: e.target.value as Filters['pais'], estado: '', cidade: '' })} className={selectClass}>
+                  <option value="">Todos os países</option>
+                  {PAISES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                 </select>
               </label>
+              {filters.pais !== 'PT' && ( // Portugal não tem UF
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Estado
+                  <select value={filters.estado} onChange={(e) => set('estado', e.target.value)} className={selectClass}>
+                    <option value="">Todos os estados</option>
+                    {estados.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="flex flex-col gap-1.5 text-xs font-semibold text-fg-muted">Cidade
                 <select value={filters.cidade} onChange={(e) => set('cidade', e.target.value)} className={selectClass}>
                   <option value="">Todas as cidades</option>
