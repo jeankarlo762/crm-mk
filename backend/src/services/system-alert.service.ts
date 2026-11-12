@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // Registro de falhas de envio (WhatsApp/e-mail) para o admin conseguir ver e
 // agir depois — hoje essas falhas só apareciam no log do servidor. Best-effort:

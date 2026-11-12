@@ -1,11 +1,11 @@
 import { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
-import { LIMITS, assertActiveUser, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
+import { prisma } from '../shared/config/database'
+import { authenticate, isRestricted, requireRole } from '../shared/http/auth'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
+import { LIMITS, assertActiveUser, emailField, idParam, moneyField, optionalText, requiredText } from '../shared/http/validation'
 import { assertDealTerms, dealTotal, isTerm } from '../utils/deal'
 
 const dateField = z

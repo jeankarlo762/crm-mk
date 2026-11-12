@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../config/env', () => ({
+vi.mock('../shared/config/env', () => ({
   env: {
     EVOLUTION_API_URL: 'http://evolution.test:8080',
     EVOLUTION_API_KEY: 'key-123',

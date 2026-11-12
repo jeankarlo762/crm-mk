@@ -8,16 +8,16 @@ const db = vi.hoisted(() => ({
   customer: { upsert: vi.fn() },
   $transaction: vi.fn(),
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../utils/audit', () => ({ audit: vi.fn() }))
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/config/database', () => ({ prisma: db }))
+vi.mock('../shared/audit', () => ({ audit: vi.fn() }))
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', role: 'MANAGER' } },
   requireRole: () => async () => undefined,
   isRestricted: () => false,
 }))
 
 import { leadRoutes } from './leads.routes'
-import { errorHandler } from '../middlewares/errorHandler'
+import { errorHandler } from '../shared/http/error-handler'
 
 const OPEN = { id: 's1', name: 'Novo', color: '#000', kind: 'OPEN', position: 0 }
 const leadRow = (over: Record<string, unknown> = {}) => ({

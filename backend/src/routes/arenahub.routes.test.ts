@@ -8,13 +8,13 @@ const db = vi.hoisted(() => ({
 }))
 const role = vi.hoisted(() => ({ current: 'ADMIN' as 'SELLER' | 'MANAGER' | 'ADMIN' }))
 
-vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../middlewares/auth', async (orig) => ({
-  ...(await orig<typeof import('../middlewares/auth')>()),
+vi.mock('../shared/config/database', () => ({ prisma: db }))
+vi.mock('../shared/http/auth', async (orig) => ({
+  ...(await orig<typeof import('../shared/http/auth')>()),
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', name: 'Ana', email: 'ana@grupomk.com', role: role.current } },
 }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { arenahubRoutes } from './arenahub.routes'
 import { siteLeadRoutes } from './site-leads.routes'
 

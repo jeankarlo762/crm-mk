@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireRole } from '../middlewares/auth'
-import { httpError } from '../utils/errors'
+import { authenticate, requireRole } from '../shared/http/auth'
+import { httpError } from '../shared/http/errors'
 import * as reports from '../services/reports.service'
 import * as billing from '../services/billing.service'
 

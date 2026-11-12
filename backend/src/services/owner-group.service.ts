@@ -1,6 +1,6 @@
 // Agrupa leads com o mesmo CELULAR (placeIds diferentes) num ownerGroupId; fixo compartilhado (recepção/PBX) não conta. O id é derivado do
 // E.164, então é estável e não precisa de coordenação. Lead sozinho no telefone fica com null.
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { computeLeadScore } from './lead-score.service'
 
 export function ownerGroupIdFor(phoneE164: string): string {

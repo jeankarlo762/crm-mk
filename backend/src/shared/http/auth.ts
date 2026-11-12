@@ -1,8 +1,9 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
-import { verifyAccessToken } from '../utils/token'
+import { verifyAccessToken } from '../security/token'
 import { prisma } from '../config/database'
+import type { Actor, Role } from '../actor'
 
-export type Role = 'ADMIN' | 'MANAGER' | 'SELLER'
+export type { Role }
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -50,4 +51,9 @@ export const requireAdmin = requireRole('ADMIN')
 /** Vendedor só enxerga o que é dele; ADMIN e MANAGER enxergam tudo. */
 export function isRestricted(request: FastifyRequest): boolean {
   return request.user.role === 'SELLER'
+}
+
+/** O usuário autenticado no formato que os services recebem. */
+export function actorOf(request: FastifyRequest): Actor {
+  return { id: request.user.id, role: request.user.role, restricted: isRestricted(request) }
 }

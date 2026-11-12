@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { httpUrl } from '../utils/validation'
+import { httpUrl } from '../shared/http/validation'
 
 /**
  * Validação dos blocos estruturados do briefing de CONFIGURACAO, espelhando as regras do ArenaHub

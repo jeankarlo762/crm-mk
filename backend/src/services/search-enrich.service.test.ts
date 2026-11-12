@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => null, isProviderDisabled: async () => false, listProviderStates: async () => [], pauseProvider: vi.fn(async () => {}), resumeProvider: async () => {} }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { extractFromResults, extractSiteByHandle, mentionsBusiness, searchTavily, TavilyProvider, TAVILY_PARAMS, _setSearchProviderForTests, type SearchResult } from './search-enrich.service'
 import { MemoryQuotaStore, setQuotaStore, getUsage, _resetQuotaForTests } from './api-quota.service'
 import { MemoryCacheStore, setCacheStore, ProviderAuthError, ProviderRateLimitError, ProviderPlanLimitError } from './api-guard.service'

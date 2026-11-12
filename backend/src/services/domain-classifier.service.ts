@@ -1,5 +1,5 @@
 import { getDomain } from 'tldts'
-import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS, INSTITUTIONAL_DOMAINS, UF_SIGLAS } from '../config/site-blocklist'
+import { BLOCKED_DOMAINS, GENERIC_TRAVEL_TERMS, INSTITUTIONAL_DOMAINS, UF_SIGLAS } from '../shared/config/site-blocklist'
 
 // Classifica um domínio em uma das 4 categorias da presença digital. Puro e
 // testável — sem I/O. As listas são configuráveis (arrays exportados).

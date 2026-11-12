@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireAdmin } from '../middlewares/auth'
-import { audit } from '../utils/audit'
+import { authenticate, requireAdmin } from '../shared/http/auth'
+import { audit } from '../shared/audit'
 import { adminRequest, AdminResponse, withCrmCustomers } from '../services/arenahub-admin.service'
 import { checkArenaHubConnection } from '../services/onboarding.service'
 

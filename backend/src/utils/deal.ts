@@ -1,4 +1,4 @@
-import { httpError } from './errors'
+import { httpError } from '../shared/http/errors'
 
 // Condições comerciais de um negócio (lead/proposta): mensalidade, implantação e prazo do contrato.
 // O prazo é sempre um dos cenários oferecidos: 3, 6 ou 12 meses.

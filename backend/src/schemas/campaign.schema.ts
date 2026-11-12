@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { STATUS_CONTATO } from './lead.schema'
-import { AREAS } from '../utils/validation'
+import { AREAS } from '../shared/http/validation'
 import { unknownVariables, CAMPAIGN_VARIABLES } from '../utils/campaign-variables'
 
 export const createCampaignSchema = z.object({

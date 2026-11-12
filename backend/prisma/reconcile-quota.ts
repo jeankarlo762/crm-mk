@@ -5,7 +5,7 @@
 //   tsx prisma/reconcile-quota.ts --provider META --used H=12 --note "..."
 import 'dotenv/config'
 import { reconcileQuotaConfig, PROVIDERS, type Provider, type Window } from '../src/services/api-quota.service'
-import { prisma } from '../src/config/database'
+import { prisma } from '../src/shared/config/database'
 
 const args = process.argv.slice(2)
 const all = (n: string) => args.flatMap((a, i) => (a === `--${n}` ? [args[i + 1]] : []))

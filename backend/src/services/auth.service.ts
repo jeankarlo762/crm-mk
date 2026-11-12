@@ -1,10 +1,10 @@
-import { prisma } from '../config/database'
-import { comparePassword, hashPassword } from '../utils/password'
+import { prisma } from '../shared/config/database'
+import { comparePassword, hashPassword } from '../shared/security/password'
 import {
   signAccessToken, signRefreshToken, verifyRefreshToken, hashToken, tokenExpiry, TokenPayload,
-} from '../utils/token'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
+} from '../shared/security/token'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
 import { effectiveColor } from '../utils/user-color'
 
 // Hash fixo comparado quando o e-mail não existe, para o tempo de resposta não

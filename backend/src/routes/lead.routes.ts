@@ -3,15 +3,15 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import multipart from '@fastify/multipart'
 import ExcelJS from 'exceljs'
 import { parse as parseCsv } from 'csv-parse/sync'
-import { authenticate, requireRole } from '../middlewares/auth'
+import { authenticate, requireRole } from '../shared/http/auth'
 
 // Prospecção e campanhas: gerentes e administradores (vendedor não acessa).
 const requireSuperAdmin = requireRole('ADMIN', 'MANAGER')
 import * as leadService from '../services/lead.service'
 import * as duplicates from '../services/prospect-duplicates.service'
-import { audit } from '../utils/audit'
+import { audit } from '../shared/audit'
 import { z } from 'zod'
-import { assertActiveUser } from '../utils/validation'
+import { assertActiveUser } from '../shared/http/validation'
 import {
   createNichoSchema, updateNichoTermosSchema, buscarLeadsSchema, listLeadsQuerySchema, updateLeadSchema, importLeadsSchema, exportLeadsQuerySchema, listCidadesQuerySchema, deleteLeadsSchema,
   bulkStatusSchema, bulkResponsavelSchema, buscasRecentesQuerySchema, enriquecerSchema,

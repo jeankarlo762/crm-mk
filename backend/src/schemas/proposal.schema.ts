@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS, emailField, moneyField, optionalText, requiredText } from '../utils/validation'
+import { LIMITS, emailField, moneyField, optionalText, requiredText } from '../shared/http/validation'
 import { isTerm } from '../utils/deal'
 
 const dateField = z

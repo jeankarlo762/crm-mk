@@ -1,6 +1,6 @@
-import { assertActiveUser } from '../utils/validation'
+import { assertActiveUser } from '../shared/http/validation'
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
-import { authenticate, requireRole } from '../middlewares/auth'
+import { authenticate, requireRole } from '../shared/http/auth'
 
 // Prospecção e campanhas: gerentes e administradores (vendedor não acessa).
 const requireSuperAdmin = requireRole('ADMIN', 'MANAGER')

@@ -10,8 +10,8 @@
 //  - `force` (reverificar) refaz etapas VENCIDAS, mas toda chamada externa continua passando pela reserva de orçamento.
 import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { classifyPresencaDigital, fetchPageHrefs } from './site-classifier.service'
 import { isSearchConfigured, searchTavily } from './search-enrich.service'
 import { getBusinessDiscoveryGuarded, isBusinessDiscoveryConfigured } from './instagram-business-discovery.service'

@@ -6,7 +6,7 @@
 //  4) a chamada. Erro depois da reserva NÃO devolve orçamento (o provedor pode ter contabilizado).
 // Cache reutilizado volta marcado fromCache=true e nunca vira "evidência recém-coletada".
 import { randomUUID } from 'node:crypto'
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import { reserve, noteSaved, pauseKeyOf, type Block, type Provider, type QuotaRun } from './api-quota.service'
 import { pauseProvider } from './provider-state.service'
 

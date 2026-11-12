@@ -1,7 +1,7 @@
 // Regras de aceitação para o que a BUSCA achou (foundWebsite / instagramHandle). Puras: usadas na
 // extração, na fila e no reprocessamento. Nunca se aplicam ao websiteUri cadastrado pelo dono no Google
 // (exceto a blocklist de plataformas, que já vive no classifyDomain).
-import { UF_SIGLAS } from '../config/site-blocklist'
+import { UF_SIGLAS } from '../shared/config/site-blocklist'
 import {
   domainRelatesToBusiness, hasOtherStateLabel, isBlockedDomain, isCityGluedToOtherState, isInstitutionalDomain,
   isSocialHost, looksLikeAggregator,

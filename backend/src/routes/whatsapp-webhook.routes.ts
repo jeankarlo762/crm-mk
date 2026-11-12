@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import { handleWebhook, webhookSecret } from '../services/evolution.service'
-import { secretsMatch } from '../utils/crypto'
+import { secretsMatch } from '../shared/security/crypto'
 
 // Rota PÚBLICA do webhook da Evolution API: mensagens recebidas no WhatsApp da campanha (alimenta o relatório de
 // respostas) e mudanças de conexão/QR. Segurança: segredo no path (derivado do JWT_SECRET, cadastrado pelo próprio CRM

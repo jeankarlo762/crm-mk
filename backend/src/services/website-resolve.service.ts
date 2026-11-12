@@ -1,7 +1,7 @@
 // Monta candidatos, cobertura e PLANO a partir das evidências já armazenadas e devolve a decisão. NÃO faz rede nem
 // toca no banco: é o que permite reclassificar a base inteira (dry-run) só com evidências guardadas.
 // Quem executa as etapas do plano (HTTP grátis, Meta, Tavily) é investigation.service.
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { fold, leadPhoneCanon, phonesInText, canonicalBrPhone, parseLeadAddress } from './contact-normalize'
 import { classifyUrl, candidateBase, isCandidateSiteKind, siteKeyOf, type UrlKind } from './url-classify.service'
 import { distinctiveTokens, matchIdentity, type IdentityLead, type Linkage } from './website-identity.service'

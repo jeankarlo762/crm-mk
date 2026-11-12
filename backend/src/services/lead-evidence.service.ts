@@ -8,8 +8,8 @@
 // Evidência vinda de cache (fromCache) guarda o instante REAL da coleta; reutilizá-la nunca a torna "recém-coletada".
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { FACTS_VERSION } from './page-facts.service'
 import { GOOGLE_COLLECTION_VERSIONS } from './website-types'
 import { fold, leadPhoneCanon } from './contact-normalize'

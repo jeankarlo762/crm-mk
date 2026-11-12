@@ -1,7 +1,7 @@
 // Business Discovery (Instagram Graph API): dado um @username, devolve site/seguidores/posts/bio de uma conta
 // Business ou Creator, consultando a partir da nossa conta Instagram Business (META_IG_BUSINESS_ID).
 // Conta inexistente ou pessoal não é erro: devolve null. Rate limit e falhas de auth/rede lançam BusinessDiscoveryError.
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { OPERATIONS, type QuotaRun } from './api-quota.service'
 import { cacheKeyOf, guardedCall, ProviderAuthError, ProviderRateLimitError, type GuardedResult } from './api-guard.service'
 

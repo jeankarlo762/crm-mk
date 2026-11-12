@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
-import { authenticate, requireAdmin } from '../middlewares/auth'
-import { idParam } from '../utils/validation'
+import { authenticate, requireAdmin } from '../shared/http/auth'
+import { idParam } from '../shared/http/validation'
 import * as support from '../services/support.service'
 import { createTicketSchema, listTicketsQuerySchema, sendMessageSchema, updateTicketSchema } from '../schemas/support.schema'
 

@@ -1,6 +1,6 @@
 // Estado operacional das integrações. Auth inválida (401, token Meta expirado...) PAUSA o provedor: nada mais é chamado
 // até alguém corrigir a credencial e retomar — sem retries infinitos, e visível na tela de consumo.
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 import type { Provider } from './api-quota.service'
 
 // status: PAUSED_AUTH (credencial inválida, pausado pelo sistema) | DISABLED (desligado de propósito por um usuário)

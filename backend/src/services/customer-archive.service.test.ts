@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const db = vi.hoisted(() => ({ customer: { findFirst: vi.fn(), update: vi.fn() } }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 
 import { archiveCustomer, unarchiveCustomer } from './customer-archive.service'
 

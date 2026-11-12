@@ -14,8 +14,8 @@
 // (obrigatório se *_QUOTA_SHARED=true) e *_PRIOR_USAGE/_UNTIL para o que veio antes deste contador; (2) o ciclo real do
 // provedor precisa ser conferido no console: a configuração é a nossa declaração, não uma leitura do provedor.
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { getProviderPause } from './provider-state.service'
 import { parseCycle, windowSpec, type CycleConfig, type WindowSpec } from './quota-cycle'
 import type { SourceState } from './website-types'

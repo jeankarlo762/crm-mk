@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { LIMITS, optionalText, requiredText } from '../utils/validation'
+import { LIMITS, optionalText, requiredText } from '../shared/http/validation'
 
 export const BRIEFING_TYPES = ['CADASTRO', 'CONFIGURACAO'] as const
 export type BriefingType = (typeof BRIEFING_TYPES)[number]

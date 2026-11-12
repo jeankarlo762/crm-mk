@@ -2,8 +2,8 @@
 // grátis), então só entram os PRIORIZADOS e necessários. Evita: duplicados, leads que já têm evidência vigente do Google,
 // leads em processamento. Fechados e fora da cidade já são descartados na descoberta (Text Search PRO).
 // Antes do Details não há telefone nem avaliações: a prioridade usa só o que o Pro entrega (tipo do lugar x aba, endereço completo).
-import { prisma } from '../config/database'
-import { env } from '../config/env'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
 import { currentBlock, remainingBudget } from './api-quota.service'
 import { fold } from './contact-normalize'
 import { GOOGLE_COLLECTION_VERSIONS } from './website-types'
