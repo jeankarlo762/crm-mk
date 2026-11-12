@@ -11,7 +11,7 @@ const svc = vi.hoisted(() => ({
   removeDocument: vi.fn(),
 }))
 vi.mock('../services/customer-document.service', () => svc)
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', role: 'MANAGER' } },
   requireRole: () => async () => undefined,
 }))

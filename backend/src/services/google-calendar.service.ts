@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken'
-import { prisma } from '../config/database'
-import { env } from '../config/env'
-import { decryptSecret, encryptSecret } from '../utils/crypto'
-import { httpError } from '../utils/errors'
+import { prisma } from '../shared/config/database'
+import { env } from '../shared/config/env'
+import { decryptSecret, encryptSecret } from '../shared/security/crypto'
+import { httpError } from '../shared/http/errors'
 import { defaultAppUrl, getEffectiveConfig, type GoogleConfig } from './google-config.service'
 
 /**

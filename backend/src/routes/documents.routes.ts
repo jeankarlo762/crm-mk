@@ -1,9 +1,9 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import multipart from '@fastify/multipart'
 import { z } from 'zod'
-import { authenticate, requireRole } from '../middlewares/auth'
-import { httpError } from '../utils/errors'
-import { idParam } from '../utils/validation'
+import { authenticate, requireRole } from '../shared/http/auth'
+import { httpError } from '../shared/http/errors'
+import { idParam } from '../shared/http/validation'
 import * as docs from '../services/customer-document.service'
 
 const uploadOptions = { bodyLimit: docs.MAX_DOCUMENT_BYTES + 512 * 1024 }

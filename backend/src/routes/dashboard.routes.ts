@@ -1,8 +1,8 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { authenticate, isRestricted } from '../middlewares/auth'
+import { prisma } from '../shared/config/database'
+import { authenticate, isRestricted } from '../shared/http/auth'
 
 const TZ = 'America/Sao_Paulo'
 const DAY_MS = 24 * 60 * 60 * 1000

@@ -1,6 +1,6 @@
-import { env } from '../config/env'
-import { prisma } from '../config/database'
-import { httpError } from '../utils/errors'
+import { env } from '../shared/config/env'
+import { prisma } from '../shared/config/database'
+import { httpError } from '../shared/http/errors'
 import { explainArenaHubError, networkMessage } from './onboarding.service'
 
 /**

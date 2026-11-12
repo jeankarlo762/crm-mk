@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { handleWebhook } from '../services/contract.service'
 import { getWebhookSecret } from '../services/zapsign.service'
-import { secretsMatch } from '../utils/crypto'
+import { secretsMatch } from '../shared/security/crypto'
 
 // Rota PÚBLICA do webhook do ZapSign: chamada quando um documento muda de estado (ex.: assinado).
 // A segurança vem do segredo no path (/webhook/:secret), que faz parte da URL cadastrada no painel do

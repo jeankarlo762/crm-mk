@@ -1,13 +1,13 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate } from '../middlewares/auth'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
-import { LIMITS, httpUrl, idParam, optionalText, requiredText } from '../utils/validation'
+import { authenticate } from '../shared/http/auth'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
+import { LIMITS, httpUrl, idParam, optionalText, requiredText } from '../shared/http/validation'
 import * as meetings from '../services/meeting.service'
 import * as google from '../services/google-calendar.service'
 import * as googleConfig from '../services/google-config.service'
-import { requireAdmin } from '../middlewares/auth'
+import { requireAdmin } from '../shared/http/auth'
 
 const isoDate = z.string().datetime({ offset: true, message: 'Data/hora inválida' }).transform((v) => new Date(v))
 const optionalEmail = z.string().trim().max(LIMITS.short).email('E-mail inválido').nullish().or(z.literal('').transform(() => null))

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../src/app'
-import { prisma } from '../src/config/database'
-import { env } from '../src/config/env'
+import { prisma } from '../src/shared/config/database'
+import { env } from '../src/shared/config/env'
 import { HAS_DB, bearer, createUser, login, resetDb } from './helpers'
 
 const API_KEY = 'k'.repeat(40)

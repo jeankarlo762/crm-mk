@@ -4,9 +4,9 @@ const db = vi.hoisted(() => ({
   taskList: { findMany: vi.fn(), findUnique: vi.fn(), createMany: vi.fn() },
   task: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../../shared/config/database', () => ({ prisma: db }))
 
-import { appendPosition, computePosition, doneFields, ensureLists, firstListOfKind, loadBoard, moveTask } from './task-board.service'
+import { appendPosition, computePosition, doneFields, ensureLists, firstListOfKind, loadBoard, moveTask } from './tarefas.service'
 
 const lists = [
   { id: 'a', name: 'A fazer', position: 0, kind: 'OPEN' },
@@ -94,7 +94,7 @@ describe('quadro', () => {
     db.task.findMany.mockResolvedValue([
       { id: 't1', listId: 'a' }, { id: 't2', listId: 'c' }, { id: 't3', listId: 'a' },
     ])
-    const board = await loadBoard({ assigneeId: 'u1' }, { assigneeId: 'u1' })
+    const board = await loadBoard({ id: 'u1', role: 'SELLER', restricted: true }, { mine: 'false', assigneeId: 'u1' })
     expect(board.map((l) => [l.id, l.tasks.map((t) => t.id)])).toEqual([['a', ['t1', 't3']], ['b', []], ['c', ['t2']]])
     const where = db.task.findMany.mock.calls[0][0].where
     expect(where.assigneeId).toBe('u1')

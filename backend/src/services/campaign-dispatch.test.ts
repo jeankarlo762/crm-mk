@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({
   prospect: { findUnique: vi.fn(), updateMany: vi.fn() },
 }))
 const wa = vi.hoisted(() => ({ status: 'disconnected', sendMessage: vi.fn() }))
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./evolution.service', () => ({
   getInfo: () => ({ status: wa.status, qr: null }),
   sendMessage: wa.sendMessage,

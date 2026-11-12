@@ -11,10 +11,10 @@ const onboarding = vi.hoisted(() => ({
 const briefing = vi.hoisted(() => ({ listForCustomer: vi.fn(), sendBriefing: vi.fn(), listTemplates: vi.fn(), createTemplate: vi.fn(), updateTemplate: vi.fn(), deleteTemplate: vi.fn() }))
 const role = vi.hoisted(() => ({ current: 'SELLER' as 'SELLER' | 'MANAGER' | 'ADMIN' }))
 
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('../services/onboarding.service', () => onboarding)
 vi.mock('../services/briefing.service', () => briefing)
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown }) => { req.user = { id: 'u1', role: role.current } },
   requireRole: (...roles: string[]) => async (req: { user: { role: string } }, reply: { status: (n: number) => { send: (b: unknown) => unknown } }) => {
     if (!roles.includes(req.user.role)) return reply.status(403).send({ error: true, message: 'Permissão insuficiente' })
@@ -26,7 +26,7 @@ vi.mock('../middlewares/auth', () => ({
 
 import { onboardingRoutes } from './onboarding.routes'
 import { customerRoutes } from './customers.routes'
-import { redactUrl } from '../utils/log-redact'
+import { redactUrl } from '../shared/security/log-redact'
 import { withoutSecrets } from '../utils/customer-safe'
 
 async function app() {

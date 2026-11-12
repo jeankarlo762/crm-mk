@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ prisma: { prospect: { findMany: vi.fn(), update: vi.fn(), count: vi.fn() } } }))
-vi.mock('../config/database', () => ({ prisma: mocks.prisma }))
+vi.mock('../shared/config/database', () => ({ prisma: mocks.prisma }))
 import { syncOwnerGroups, withOwnerGroups } from './owner-group.service'
 
 const lead = (id: string, extra = {}) => ({ id, arenaName: id, phoneE164: '+5548999087963', ownerGroupId: null, avaliacao: 4, numAvaliacoes: 100, statusSite: 'sem_site', siteStatus: null, whatsapp: '48999087963', instagram: null, instagramHandle: null, foundWebsite: null, foundSiteStatus: null, phoneMobile: true, ...extra })

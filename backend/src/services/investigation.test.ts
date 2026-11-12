@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { runInvestigation, progressFrom, backoffMs, type InvestigationDeps, type RunContext, type RunResult } from './investigation.service'
 import { extractPageFacts } from './page-facts.service'
 import { dependsOnHash, type EvidenceRow } from './lead-evidence.service'

@@ -1,4 +1,4 @@
-import { prisma } from '../config/database'
+import { prisma } from '../shared/config/database'
 
 // A resposta só conta para a campanha se veio até 30 dias depois do envio (conversa antiga não é "resposta à campanha").
 export const REPLY_WINDOW_DAYS = 30

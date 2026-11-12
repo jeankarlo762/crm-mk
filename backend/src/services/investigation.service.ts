@@ -4,7 +4,7 @@
 // Cada etapa PAGA passa por api-guard (cache → dedupe → reserva atômica). Falta de orçamento/erro/auth nunca vira
 // "sem site": a investigação fica com a etapa pendente e o lead vai para o andamento correto (aguardando cota/retry).
 // Esta camada não toca no banco do lead: recebe as evidências e devolve o que mudou (testável com dependências falsas).
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import type { GuardedResult } from './api-guard.service'
 import type { QuotaRun } from './api-quota.service'
 import { extractPageFacts, unevaluableFacts, FACTS_VERSION, type PageFacts } from './page-facts.service'

@@ -5,9 +5,9 @@ const db = vi.hoisted(() => ({
   proposal: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   lead: { findFirst: vi.fn() },
 }))
-vi.mock('../config/database', () => ({ prisma: db }))
-vi.mock('../utils/audit', () => ({ audit: vi.fn() }))
-vi.mock('../middlewares/auth', () => ({
+vi.mock('../shared/config/database', () => ({ prisma: db }))
+vi.mock('../shared/audit', () => ({ audit: vi.fn() }))
+vi.mock('../shared/http/auth', () => ({
   authenticate: async (req: { user?: unknown; headers: Record<string, unknown> }) => {
     req.user = { id: String(req.headers['x-user'] ?? 'u1'), role: String(req.headers['x-role'] ?? 'MANAGER') }
   },
@@ -18,7 +18,7 @@ vi.mock('../services/contract-settings.service', () => ({
 }))
 
 import { proposalRoutes } from './proposals.routes'
-import { errorHandler } from '../middlewares/errorHandler'
+import { errorHandler } from '../shared/http/error-handler'
 
 const row = (over: Record<string, unknown> = {}) => ({
   id: 'p1', number: 7, leadId: 'l1', title: 'Proposta Comercial', clientName: 'Arena Tubarão Esportes',

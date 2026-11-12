@@ -1,14 +1,14 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
-import { prisma } from '../config/database'
-import { authenticate, isRestricted, requireRole } from '../middlewares/auth'
-import { audit } from '../utils/audit'
+import { prisma } from '../shared/config/database'
+import { authenticate, isRestricted, requireRole } from '../shared/http/auth'
+import { audit } from '../shared/audit'
 import { withoutSecrets } from '../utils/customer-safe'
 import { PRODUCT_LINES } from '../services/customer-product.service'
 import { archiveCustomer, unarchiveCustomer } from '../services/customer-archive.service'
-import { httpError } from '../utils/errors'
-import { LIMITS, emailField, idParam, moneyField, optionalText, requiredText } from '../utils/validation'
+import { httpError } from '../shared/http/errors'
+import { LIMITS, emailField, idParam, moneyField, optionalText, requiredText } from '../shared/http/validation'
 
 const updateSchema = z.object({
   name: requiredText(LIMITS.short, 'Nome').optional(),

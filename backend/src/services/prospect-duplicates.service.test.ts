@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
 }))
 const sync = vi.hoisted(() => vi.fn())
-vi.mock('../config/database', () => ({ prisma: db }))
+vi.mock('../shared/config/database', () => ({ prisma: db }))
 vi.mock('./owner-group.service', () => ({ ownerGroupIdFor: (p: string) => `tel:${p}`, syncOwnerGroups: sync }))
 
 import { planDuplicates, removeDuplicates, compareKeep } from './prospect-duplicates.service'

@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const pause = vi.hoisted(() => ({ current: null as null | { reason: string } }))
 vi.mock('./provider-state.service', () => ({ getProviderPause: async () => pause.current, listProviderStates: async () => [], pauseProvider: async () => {}, resumeProvider: async () => {} }))
-vi.mock('../config/database', () => ({ prisma: {} }))
+vi.mock('../shared/config/database', () => ({ prisma: {} }))
 
-import { env } from '../config/env'
+import { env } from '../shared/config/env'
 import { reconcileQuotaConfig, remainingBudget, reserve, setQuotaStore, MemoryQuotaStore, QuotaRun, getUsage, configBlock, currentBlock, _resetQuotaForTests, type QuotaStore } from './api-quota.service'
 
 const KEYS = ['GOOGLE_TEXT_SEARCH_PRO', 'GOOGLE_PLACE_DETAILS_ENTERPRISE', 'TAVILY', 'META'].flatMap((p) => ['HOURLY', 'MONTHLY'].map((w) => `${p}_${w}_BUDGET`))

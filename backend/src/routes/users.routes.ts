@@ -1,11 +1,11 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { prisma } from '../config/database'
-import { authenticate, requireAdmin, requireRole } from '../middlewares/auth'
-import { hashPassword, newPasswordSchema } from '../utils/password'
-import { httpError } from '../utils/errors'
-import { audit } from '../utils/audit'
-import { LIMITS, idParam, optionalText, requiredText } from '../utils/validation'
+import { prisma } from '../shared/config/database'
+import { authenticate, requireAdmin, requireRole } from '../shared/http/auth'
+import { hashPassword, newPasswordSchema } from '../shared/security/password'
+import { httpError } from '../shared/http/errors'
+import { audit } from '../shared/audit'
+import { LIMITS, idParam, optionalText, requiredText } from '../shared/http/validation'
 import { HEX_COLOR, effectiveColor } from '../utils/user-color'
 
 const roleEnum = z.enum(['ADMIN', 'MANAGER', 'SELLER'])
