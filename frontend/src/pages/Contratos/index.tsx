@@ -11,6 +11,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { SearchInput } from '../../components/ui/SearchInput'
+import { Segmented } from '../../components/ui/Segmented'
 import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { FilterStat } from '../../components/ui/Stat'
@@ -71,12 +72,21 @@ function isValidStatus(s: string | null): s is ContractStatus {
 
 function ContractTemplateView() {
   const [tpl, setTpl] = useState<financialApi.ContractTemplate | null>(null)
+  const [view, setView] = useState<'pdf' | 'texto'>('pdf')
   useEffect(() => {
     financialApi.getContractTemplate().then(setTpl).catch((err) => toast.error(errMsg(err) ?? 'Erro ao carregar o modelo do contrato'))
   }, [])
   if (!tpl) return <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
   const c = tpl.company
   return (
+    <div className="flex flex-col gap-4">
+      <Segmented
+        ariaLabel="Formato do modelo"
+        value={view}
+        onChange={setView}
+        options={[{ value: 'pdf', label: 'Pré-visualização em PDF' }, { value: 'texto', label: 'Texto' }]}
+      />
+      {view === 'pdf' ? <TemplatePdfPreview /> : (
     <Card className="flex flex-col gap-4 max-w-4xl">
       <p className="rounded-lg bg-surface-hover px-3.5 py-2.5 text-[13px] text-fg-muted">
         Modelo vigente das cláusulas padrão, com os dados da CONTRATADA e as condições configuradas em Integrações. Dados e valores do cliente são exemplos; um contrato com "Cláusulas" próprias substitui este texto.
@@ -98,6 +108,36 @@ function ContractTemplateView() {
       </div>
       <p className="text-[13px] text-fg-muted">Foro: {c.forum}{c.signatoryName ? ` · Assina pela CONTRATADA: ${c.signatoryName}` : ''}</p>
     </Card>
+      )}
+    </div>
+  )
+}
+
+function TemplatePdfPreview() {
+  const [url, setUrl] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let objectUrl: string | null = null
+    let cancelled = false
+    financialApi.getContractTemplatePdf()
+      .then((blob) => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setUrl(objectUrl)
+      })
+      .catch((err) => { setFailed(true); toast.error(errMsg(err) ?? 'Erro ao gerar o PDF do modelo') })
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [])
+  if (failed) return <Card><p className="text-sm text-fg-muted text-center py-8">Não foi possível gerar o PDF do modelo.</p></Card>
+  if (!url) return <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <p className="text-[13px] text-fg-muted flex-1 min-w-[220px]">PDF gerado com os dados atuais da CONTRATADA; dados e valores do cliente são exemplos.</p>
+        <a href={url} download="modelo-contrato.pdf" className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg border border-border text-[13px] font-semibold text-fg hover:bg-surface-hover"><Download size={14} /> Baixar PDF</a>
+      </div>
+      <iframe src={url} title="Pré-visualização do modelo de contrato em PDF" className="w-full rounded-xl border border-border bg-surface h-[80vh] min-h-[480px]" />
+    </div>
   )
 }
 

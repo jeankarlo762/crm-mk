@@ -149,8 +149,8 @@ export function defaultContractBody(input: ContractPdfInput): string {
 }
 
 /** Modelo atual do contrato: cláusulas padrão com os dados vigentes da CONTRATADA e valores de exemplo do cliente. */
-export function contractTemplatePreview(settings: ContractSettings) {
-  const sample: ContractPdfInput = {
+function templateSample(settings: ContractSettings): ContractPdfInput {
+  return {
     id: 'MODELO000',
     title: 'Contrato de Prestação de Serviço',
     clientName: '[Nome / Razão social do cliente]',
@@ -165,6 +165,15 @@ export function contractTemplatePreview(settings: ContractSettings) {
     durationMonths: 12,
     settings,
   }
+}
+
+/** PDF do modelo atual (mesmo gerador dos contratos, com dados de exemplo do cliente). */
+export function generateContractTemplatePdf(settings: ContractSettings): Promise<Buffer> {
+  return generateContractPdf(templateSample(settings))
+}
+
+export function contractTemplatePreview(settings: ContractSettings) {
+  const sample = templateSample(settings)
   return {
     title: sample.title,
     body: defaultContractBody(sample),

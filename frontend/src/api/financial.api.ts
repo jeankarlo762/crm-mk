@@ -205,6 +205,12 @@ export async function getContractTemplate(): Promise<ContractTemplate> {
   return data
 }
 
+/** PDF do modelo atual como Blob (para pré-visualizar ou baixar). */
+export async function getContractTemplatePdf(): Promise<Blob> {
+  const res = await api.get('/financial/contract-template/pdf', { responseType: 'blob' })
+  return res.data as Blob
+}
+
 export interface ServiceCatalogItem {
   id: string
   group: ServiceGroup
