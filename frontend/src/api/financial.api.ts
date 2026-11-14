@@ -195,6 +195,16 @@ export async function setContractSettings(input: Partial<Omit<ContractSettings, 
   return data
 }
 
+export interface ContractTemplate {
+  title: string
+  body: string
+  company: { name: string; document: string; address: string; email: string | null; signatoryName: string | null; forum: string }
+}
+export async function getContractTemplate(): Promise<ContractTemplate> {
+  const { data } = await api.get<ContractTemplate>('/financial/contract-template')
+  return data
+}
+
 export interface ServiceCatalogItem {
   id: string
   group: ServiceGroup

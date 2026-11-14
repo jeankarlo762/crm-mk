@@ -7,6 +7,7 @@ import * as financialService from '../services/financial.service'
 import * as billingService from '../services/billing.service'
 import * as zapsignService from '../services/zapsign.service'
 import * as asaasService from '../services/asaas.service'
+import { contractTemplatePreview } from '../services/contract-pdf.service'
 import * as settingsService from '../services/contract-settings.service'
 import {
   asaasConfigSchema, catalogItemSchema, catalogItemUpdateSchema, contractSchema, contractSettingsSchema, contractUpdateSchema,
@@ -33,6 +34,7 @@ export async function financialRoutes(app: FastifyInstance) {
 
   // Dados da CONTRATADA/condições (leitura) e catálogo de serviços ativos: quem monta contrato precisa ver.
   app.get('/contract-settings', async (_request, reply) => reply.send(await settingsService.getSettings()))
+  app.get('/contract-template', async (_request, reply) => reply.send(contractTemplatePreview(await settingsService.getSettings())))
   app.get('/services', async (_request, reply) => reply.send(await settingsService.listCatalog(false)))
 
   // ── Contratos ──
