@@ -148,6 +148,37 @@ export function defaultContractBody(input: ContractPdfInput): string {
   ].join('\n\n')
 }
 
+/** Modelo atual do contrato: cláusulas padrão com os dados vigentes da CONTRATADA e valores de exemplo do cliente. */
+export function contractTemplatePreview(settings: ContractSettings) {
+  const sample: ContractPdfInput = {
+    id: 'MODELO000',
+    title: 'Contrato de Prestação de Serviço',
+    clientName: '[Nome / Razão social do cliente]',
+    clientDocument: '[CPF / CNPJ]',
+    clientEmail: '[e-mail do cliente]',
+    items: [],
+    monthlyValue: 1500,
+    setupFee: 3000,
+    setupFeeInstallments: 3,
+    paymentDay: 10,
+    startDate: null,
+    durationMonths: 12,
+    settings,
+  }
+  return {
+    title: sample.title,
+    body: defaultContractBody(sample),
+    company: {
+      name: settings.companyName,
+      document: settings.companyDocument,
+      address: settings.companyAddress,
+      email: settings.companyEmail,
+      signatoryName: settings.signatoryName,
+      forum: `${settings.forumCity}/${settings.forumState}`,
+    },
+  }
+}
+
 // ─── Renderização ──────────────────────────────────────────────────────────────────────────────
 
 type Doc = InstanceType<typeof PDFDocument>

@@ -15,6 +15,7 @@ import { Select } from '../../components/ui/Select'
 import { Spinner } from '../../components/ui/Spinner'
 import { FilterStat } from '../../components/ui/Stat'
 import { Table } from '../../components/ui/Table'
+import { Tabs } from '../../components/ui/Tabs'
 import { Textarea } from '../../components/ui/Textarea'
 import * as financialApi from '../../api/financial.api'
 import * as commercialApi from '../../api/commercial.api'
@@ -68,7 +69,40 @@ function isValidStatus(s: string | null): s is ContractStatus {
   return !!s && (CONTRACT_STATUS as string[]).includes(s)
 }
 
+function ContractTemplateView() {
+  const [tpl, setTpl] = useState<financialApi.ContractTemplate | null>(null)
+  useEffect(() => {
+    financialApi.getContractTemplate().then(setTpl).catch((err) => toast.error(errMsg(err) ?? 'Erro ao carregar o modelo do contrato'))
+  }, [])
+  if (!tpl) return <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
+  const c = tpl.company
+  return (
+    <Card className="flex flex-col gap-4 max-w-4xl">
+      <p className="rounded-lg bg-surface-hover px-3.5 py-2.5 text-[13px] text-fg-muted">
+        Modelo vigente das cláusulas padrão, com os dados da CONTRATADA e as condições configuradas em Integrações. Dados e valores do cliente são exemplos; um contrato com "Cláusulas" próprias substitui este texto.
+      </p>
+      <h2 className="text-lg font-bold text-fg text-center">{tpl.title}</h2>
+      <div className="text-sm text-fg">
+        <p className="font-bold">CONTRATADA</p>
+        <p>{c.name} — CNPJ {c.document}</p>
+        <p>{c.address}</p>
+        {c.email && <p>E-mail: {c.email}</p>}
+      </div>
+      <div className="flex flex-col gap-3 text-sm text-fg leading-relaxed">
+        {tpl.body.split(/\n\n+/).map((p, i) => {
+          const m = p.match(/^(CLÁUSULA\s+\d+ª\s+—\s+[^.]+\.)(.*)$/s)
+          return m
+            ? <p key={i}><strong>{m[1]}</strong> {m[2].trimStart()}</p>
+            : <p key={i}>{p}</p>
+        })}
+      </div>
+      <p className="text-[13px] text-fg-muted">Foro: {c.forum}{c.signatoryName ? ` · Assina pela CONTRATADA: ${c.signatoryName}` : ''}</p>
+    </Card>
+  )
+}
+
 export default function ContratosPage() {
+  const [tab, setTab] = useState<'lista' | 'modelo'>('lista')
   const [searchParams, setSearchParams] = useSearchParams()
   const [contracts, setContracts] = useState<Contract[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -297,6 +331,15 @@ export default function ContratosPage() {
         action={<Button onClick={openNew}><Plus size={16} /> Novo contrato</Button>}
       />
 
+      <Tabs
+        ariaLabel="Seções de contratos"
+        className="mb-5"
+        value={tab}
+        onChange={setTab}
+        items={[{ value: 'lista', label: 'Contratos' }, { value: 'modelo', label: 'Modelo atual' }]}
+      />
+
+      {tab === 'modelo' ? <ContractTemplateView /> : (<>
       <div role="group" aria-label="Filtrar por status" className="grid gap-2.5 mb-5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
         <FilterStat label="Todos" value={countAll} active={status === ''} onClick={() => changeStatus('')} />
         {CONTRACT_STATUS.map((s) => (
@@ -443,6 +486,8 @@ export default function ContratosPage() {
           />
         </div>
       )}
+
+      </>)}
 
       <Modal
         open={formOpen}
