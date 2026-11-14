@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { STATUS_CONTATO } from './lead.schema'
+import { COUNTRY_CODES } from '../services/country'
 import { AREAS } from '../shared/http/validation'
 import { unknownVariables, CAMPAIGN_VARIABLES } from '../utils/campaign-variables'
 
@@ -22,6 +23,8 @@ export const createCampaignSchema = z.object({
   targetStatus: z.enum(STATUS_CONTATO),
   // Opcional: restringe os destinatários a um nicho; sem valor = todos os nichos.
   nichoId: z.string().min(1).nullish(),
+  // Opcional: restringe os destinatários a um país (BR | PT); sem valor = todos os países.
+  pais: z.enum(COUNTRY_CODES).nullish(),
   // Opcional: restringe os destinatários a um estado (UF); sem valor = todos os estados.
   estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).nullish(),
   // Opcional: restringe os destinatários a uma cidade; sem valor = todas as cidades.

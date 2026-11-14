@@ -412,6 +412,7 @@ export default function ProspeccaoPage() {
     try { sessionStorage.setItem('campanha:leadIds', JSON.stringify([...selected].slice(0, 5000))) } catch { /* sem storage: abre sem a seleção */ }
     params.set('selecionados', String(Math.min(selected.size, 5000)))
     if (activeId) params.set('nichoId', activeId)
+    if (filters.pais) params.set('pais', filters.pais)
     if (filters.estado) params.set('estado', filters.estado)
     if (filters.cidade) params.set('cidade', filters.cidade)
     if (filters.contato) params.set('status', filters.contato)

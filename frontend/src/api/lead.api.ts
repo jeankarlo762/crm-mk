@@ -134,13 +134,13 @@ export async function deleteNicho(id: string): Promise<void> {
 }
 
 // Cidades que têm lead — de um nicho ou de todos (sem nichoId).
-export async function listCidades(nichoId?: string, estado?: string): Promise<string[]> {
-  const res = await api.get<string[]>('/commercial/prospects/cidades', { params: { ...(nichoId ? { nichoId } : {}), ...(estado ? { estado } : {}) } })
+export async function listCidades(nichoId?: string, estado?: string, pais?: string): Promise<string[]> {
+  const res = await api.get<string[]>('/commercial/prospects/cidades', { params: { ...(nichoId ? { nichoId } : {}), ...(estado ? { estado } : {}), ...(pais ? { pais } : {}) } })
   return res.data
 }
 
-export async function listEstados(nichoId?: string): Promise<string[]> {
-  const res = await api.get<string[]>('/commercial/prospects/estados', { params: nichoId ? { nichoId } : {} })
+export async function listEstados(nichoId?: string, pais?: string): Promise<string[]> {
+  const res = await api.get<string[]>('/commercial/prospects/estados', { params: { ...(nichoId ? { nichoId } : {}), ...(pais ? { pais } : {}) } })
   return res.data
 }
 

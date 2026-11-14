@@ -91,9 +91,9 @@ interface LeadFilters {
 }
 
 // Cidades distintas que têm lead (de um nicho ou de todos) — alimenta os filtros por cidade.
-export async function listCidades(nichoId?: string, estado?: string) {
+export async function listCidades(nichoId?: string, estado?: string, pais?: string) {
   const rows = await prisma.prospect.findMany({
-    where: { city: { not: null }, ...(nichoId ? { nichoId } : {}), ...(estado ? { state: estado } : {}) },
+    where: { city: { not: null }, ...(nichoId ? { nichoId } : {}), ...(estado ? { state: estado } : {}), ...(pais ? { country: pais } : {}) },
     select: { city: true },
     distinct: ['city'],
     orderBy: { city: 'asc' },
@@ -102,9 +102,9 @@ export async function listCidades(nichoId?: string, estado?: string) {
 }
 
 // Estados (UF) distintos que têm lead (de um nicho ou de todos) — alimenta os filtros por estado.
-export async function listEstados(nichoId?: string) {
+export async function listEstados(nichoId?: string, pais?: string) {
   const rows = await prisma.prospect.findMany({
-    where: { state: { not: null }, ...(nichoId ? { nichoId } : {}) },
+    where: { state: { not: null }, ...(nichoId ? { nichoId } : {}), ...(pais ? { country: pais } : {}) },
     select: { state: true },
     distinct: ['state'],
     orderBy: { state: 'asc' },

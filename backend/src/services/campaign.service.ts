@@ -129,6 +129,7 @@ async function selectRecipients(input: CreateCampaignInput) {
       whatsapp: { not: null },
       NOT: { whatsapp: '' }, // lead sem telefone (ex.: só descoberto, aguardando o Place Details) nunca entra em campanha de WhatsApp
       ...(nicho ? { nichoId: nicho.id } : {}),
+      ...(input.pais ? { country: input.pais } : {}),
       ...(input.estado ? { state: input.estado } : {}),
       ...(input.cidade ? { city: input.cidade } : {}),
     },
@@ -136,7 +137,7 @@ async function selectRecipients(input: CreateCampaignInput) {
   })
   if (input.publico === 'sem_site') found = found.filter((l) => eligibleForNoWebsiteCampaign(l))
   if (found.length === 0) {
-    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.cidade ? ` em ${input.cidade}` : '') + (input.estado ? ` (${input.estado})` : '')
+    const escopo = (nicho ? ` no nicho "${nicho.nome}"` : '') + (input.pais ? ` em ${input.pais === 'PT' ? 'Portugal' : 'Brasil'}` : '') + (input.cidade ? ` em ${input.cidade}` : '') + (input.estado ? ` (${input.estado})` : '')
     throw Object.assign(new Error(`Nenhum lead com o status "${input.targetStatus}"${escopo}${input.publico === 'sem_site' ? ' e decisão de "sem site" confirmada' : ''} no momento`), { statusCode: 400 })
   }
 
@@ -166,6 +167,7 @@ export async function createCampaign(input: CreateCampaignInput) {
       selecionados: !!input.prospectIds?.length,
       nichoId: nicho?.id ?? null,
       nichoNome: nicho?.nome ?? null,
+      pais: input.prospectIds?.length ? null : input.pais ?? null,
       estado: input.prospectIds?.length ? null : input.estado ?? null,
       cidade: input.prospectIds?.length ? null : input.cidade ?? null,
       limite: !input.prospectIds?.length && input.limite > 0 ? input.limite : null,
@@ -220,7 +222,8 @@ export async function updateCampaign(id: string, input: UpdateCampaignInput) {
           selecionados: !!input.prospectIds?.length,
           nichoId: nicho?.id ?? null,
           nichoNome: nicho?.nome ?? null,
-          estado: input.prospectIds?.length ? null : input.estado ?? null,
+          pais: input.prospectIds?.length ? null : input.pais ?? null,
+      estado: input.prospectIds?.length ? null : input.estado ?? null,
           cidade: input.prospectIds?.length ? null : input.cidade ?? null,
           limite: !input.prospectIds?.length && input.limite > 0 ? input.limite : null,
           publico: input.publico,

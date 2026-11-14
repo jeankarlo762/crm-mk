@@ -430,6 +430,7 @@ model Campaign {
   nichoId       String?
   nicho         Nicho?              @relation(fields: [nichoId], references: [id], onDelete: SetNull)
   nichoNome     String? // snapshot do nome do nicho na criação
+  pais          String? // BR | PT; null = todos os países
   estado        String?
   cidade        String?
   limite        Int?

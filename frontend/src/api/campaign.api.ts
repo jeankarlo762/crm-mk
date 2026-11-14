@@ -20,6 +20,7 @@ export interface Campaign {
   targetStatus: StatusContato
   nichoId: string | null
   nichoNome: string | null
+  pais?: string | null // 'BR' | 'PT'; null = todos os países
   estado: string | null
   cidade: string | null
   limite: number | null
@@ -90,6 +91,7 @@ export async function createCampaign(data: {
   messages: string[]
   targetStatus: StatusContato
   nichoId?: string | null
+  pais?: string | null
   estado?: string | null
   cidade?: string | null
   limite: number

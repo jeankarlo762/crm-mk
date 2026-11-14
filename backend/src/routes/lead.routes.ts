@@ -154,14 +154,14 @@ export async function leadRoutes(app: FastifyInstance) {
 
   // Cidades que têm lead — de um nicho (?nichoId=) ou de todos.
   app.get('/cidades', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nichoId, estado } = listCidadesQuerySchema.parse(req.query)
-    return reply.send(await leadService.listCidades(nichoId, estado))
+    const { nichoId, estado, pais } = listCidadesQuerySchema.parse(req.query)
+    return reply.send(await leadService.listCidades(nichoId, estado, pais))
   })
 
   // Estados (UF) que têm lead — de um nicho (?nichoId=) ou de todos.
   app.get('/estados', async (req: FastifyRequest, reply: FastifyReply) => {
-    const { nichoId } = listCidadesQuerySchema.parse(req.query)
-    return reply.send(await leadService.listEstados(nichoId))
+    const { nichoId, pais } = listCidadesQuerySchema.parse(req.query)
+    return reply.send(await leadService.listEstados(nichoId, pais))
   })
 
   // Baixa os leads de uma aba (com os filtros da tela) em CSV ou XLSX.

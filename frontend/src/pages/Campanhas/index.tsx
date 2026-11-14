@@ -155,7 +155,11 @@ function delayLabel(c: { delayMinSec: number; delayMaxSec: number }): string {
 }
 
 // ── Formulário de nova campanha (ou cópia de uma existente via `duplicateFrom`) ──
-interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; estado?: string; cidade?: string; leadIds?: string[] }
+interface CampaignPrefill { targetStatus?: StatusContato; nichoId?: string; pais?: string; estado?: string; cidade?: string; leadIds?: string[] }
+
+function paisLabel(p: string | null | undefined): string {
+  return leadApi.PAISES.find((x) => x.value === p)?.label ?? 'Todos os países'
+}
 
 function NewCampaignModal({
   open, duplicateFrom, editing, prefill, onClose, onCreated,
@@ -169,6 +173,7 @@ function NewCampaignModal({
   const [targetStatus, setTargetStatus] = useState<StatusContato>('nao_contatado')
   const [nichoId, setNichoId] = useState('')
   const [nichos, setNichos] = useState<Nicho[]>([])
+  const [pais, setPais] = useState('')
   const [estado, setEstado] = useState('')
   const [estados, setEstados] = useState<string[]>([])
   const [cidade, setCidade] = useState('')
@@ -205,10 +210,11 @@ function NewCampaignModal({
       setDelaySec(String(source.delayMaxSec))
       setLimite(String(source.limite ?? 0))
       setPublico(source.publico === 'sem_site' ? 'sem_site' : 'todos')
+      setPais(source.pais ?? '')
       pendingCidade.current = source.cidade
       pendingEstado.current = source.estado
     } else {
-      setName(''); setArea(''); setResponsavelId(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0'); setPublico('todos')
+      setName(''); setArea(''); setResponsavelId(''); setTargetStatus(prefill?.targetStatus ?? 'nao_contatado'); setNichoId(prefill?.nichoId ?? ''); setMessages(['']); setDelaySec('5'); setLimite('0'); setPublico('todos'); setPais(prefill?.pais ?? '')
       pendingCidade.current = prefill?.cidade ?? null
       pendingEstado.current = prefill?.estado ?? null
     }
@@ -228,7 +234,7 @@ function NewCampaignModal({
     if (!open) return
     let cancelled = false
     setEstado('')
-    leadApi.listEstados(nichoId || undefined)
+    leadApi.listEstados(nichoId || undefined, pais || undefined)
       .then((list) => {
         if (cancelled) return
         setEstados(list)
@@ -238,14 +244,14 @@ function NewCampaignModal({
       })
       .catch(() => { if (!cancelled) toast.error('Erro ao carregar os estados') })
     return () => { cancelled = true }
-  }, [open, nichoId])
+  }, [open, nichoId, pais])
 
   // Cidades disponíveis dependem do nicho e do estado escolhidos; trocar qualquer um zera a cidade.
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setCidade('')
-    leadApi.listCidades(nichoId || undefined, estado || undefined)
+    leadApi.listCidades(nichoId || undefined, estado || undefined, pais || undefined)
       .then((list) => {
         if (cancelled) return
         setCidades(list)
@@ -255,7 +261,7 @@ function NewCampaignModal({
       })
       .catch(() => { if (!cancelled) toast.error('Erro ao carregar as cidades') })
     return () => { cancelled = true }
-  }, [open, nichoId, estado])
+  }, [open, nichoId, pais, estado])
 
   function updateMessage(i: number, value: string) {
     setMessages((prev) => prev.map((m, idx) => (idx === i ? value : m)))
@@ -303,7 +309,7 @@ function NewCampaignModal({
     setSaving(true)
     try {
       const payload = {
-        name: name.trim(), area, responsavelId, messages: cleanMessages, targetStatus, nichoId: nichoId || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
+        name: name.trim(), area, responsavelId, messages: cleanMessages, targetStatus, nichoId: nichoId || null, pais: pais || null, estado: estado || null, cidade: cidade || null, limite: limiteNum, delaySec: delay, publico,
         ...(leadIds.length ? { prospectIds: leadIds } : {}),
       }
       if (editing) await campaignApi.updateCampaign(editing.id, payload)
@@ -380,6 +386,13 @@ function NewCampaignModal({
             value={nichoId}
             onChange={(e) => setNichoId(e.target.value)}
             options={[{ value: '', label: 'Todos os nichos' }, ...nichos.map((n) => ({ value: n.id, label: n.nome }))]}
+          />
+          <Select
+            label="País"
+            disabled={targetLocked || selectionMode}
+            value={pais}
+            onChange={(e) => { setPais(e.target.value); setEstado('') }}
+            options={[{ value: '', label: 'Todos os países' }, ...leadApi.PAISES.map((p) => ({ value: p.value, label: p.label }))]}
           />
           <Select
             label="Estado"
@@ -562,7 +575,7 @@ function CampaignDetailModal({ campaignId, onClose }: { campaignId: string | nul
             </span>
             {isArea(detail.area) && <span className={cn('text-xs italic font-semibold px-2.5 py-0.5 rounded-full', AREA_PILL[detail.area])}>{AREA_LABEL[detail.area]}</span>}
             <span className="text-xs text-fg-muted">
-              {detail.responsavel ? `Responsável: ${detail.responsavel.name} · ` : ''}Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
+              {detail.responsavel ? `Responsável: ${detail.responsavel.name} · ` : ''}Alvo: {PROSPECT_STATUS_LABEL[detail.targetStatus]} · {detail.nichoNome ?? 'Todos os nichos'} · {paisLabel(detail.pais)} · {detail.estado ?? 'Todos os estados'} · {detail.cidade ?? 'Todas as cidades'} · Delay {delayLabel(detail)}{detail.limite ? ` · Limite ${detail.limite}` : ''}
             </span>
           </div>
 
@@ -636,11 +649,12 @@ export default function CampanhaPage() {
     const found: CampaignPrefill = {
       targetStatus: PROSPECT_STATUS_OPTIONS.find((s) => s === status),
       nichoId: searchParams.get('nichoId') || undefined,
+      pais: searchParams.get('pais') || undefined,
       estado: searchParams.get('estado') || undefined,
       cidade: searchParams.get('cidade') || undefined,
       leadIds: leadIds?.length ? leadIds : undefined,
     }
-    const applied = !!(found.leadIds || found.targetStatus || found.nichoId || found.estado || found.cidade)
+    const applied = !!(found.leadIds || found.targetStatus || found.nichoId || found.pais || found.estado || found.cidade)
     if (applied) { setPrefill(found); setDuplicateFrom(null); setEditing(null); setFormOpen(true) }
     if (searchParams.get('selecionados') && !found.leadIds) {
       toast.error('Não foi possível carregar a seleção de leads. Selecione de novo na Prospecção.', { id: 'prospeccao-campanha' })
@@ -737,7 +751,7 @@ export default function CampanhaPage() {
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-fg-muted">
                         {isArea(c.area) && <span className={cn('text-[11px] italic font-semibold px-2 py-0.5 rounded-full shrink-0', AREA_PILL[c.area])}>{AREA_LABEL[c.area]}</span>}
                         <span>
-                          {c.responsavel ? `Responsável: ${c.responsavel.name} · ` : <span className="text-tone-red-fg font-semibold">Sem responsável · </span>}Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
+                          {c.responsavel ? `Responsável: ${c.responsavel.name} · ` : <span className="text-tone-red-fg font-semibold">Sem responsável · </span>}Alvo: {PROSPECT_STATUS_LABEL[c.targetStatus]} · {c.nichoNome ?? 'Todos os nichos'} · {paisLabel(c.pais)} · {c.estado ?? 'Todos os estados'} · {c.cidade ?? 'Todas as cidades'} · {c.messages.length} variação(ões) · delay {delayLabel(c)}{c.limite ? ` · limite ${c.limite}` : ''}
                         </span>
                       </div>
                     </div>

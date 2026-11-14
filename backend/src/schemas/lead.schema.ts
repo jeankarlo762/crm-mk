@@ -71,6 +71,7 @@ export const deleteLeadsSchema = z.object({
 
 export const listCidadesQuerySchema = z.object({
   nichoId: z.string().min(1).optional(),
+  pais: z.enum(COUNTRY_CODES).optional(),
   estado: z.string().trim().length(2).transform((v) => v.toUpperCase()).optional(),
 })
 
