@@ -20,7 +20,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="flex flex-col gap-1">
         {label && (
-          <label htmlFor={selectId} className="text-[13px] font-semibold text-fg-muted">
+          <label htmlFor={selectId} className="text-[13px] font-semibold text-fg">
             {label}
           </label>
         )}

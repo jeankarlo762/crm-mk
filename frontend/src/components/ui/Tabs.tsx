@@ -8,7 +8,7 @@ export interface TabItem<T extends string> {
   count?: ReactNode
 }
 
-/** Abas com sublinhado vermelho MK de 2px (identidade Grupo MK: texto itálico, ativo em cor de texto). */
+/** Abas no padrão Pulso: controle segmentado em pílula; a aba ativa inverte (texto sobre a cor do texto). */
 export function Tabs<T extends string>({
   items,
   value,
@@ -23,7 +23,7 @@ export function Tabs<T extends string>({
   className?: string
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn('flex gap-1 overflow-x-auto border-b border-border', className)}>
+    <div role="tablist" aria-label={ariaLabel} className={cn('flex w-fit max-w-full gap-0.5 p-1 overflow-x-auto rounded-[22px] bg-surface border border-border', className)}>
       {items.map((t) => {
         const on = t.value === value
         return (
@@ -34,13 +34,13 @@ export function Tabs<T extends string>({
             aria-selected={on}
             onClick={() => onChange(t.value)}
             className={cn(
-              'flex items-center gap-2 min-h-[44px] px-3.5 -mb-px border-b-2 text-sm italic font-semibold whitespace-nowrap transition-colors',
-              on ? 'border-primary-500 text-fg' : 'border-transparent text-fg-muted hover:text-fg',
+              'flex items-center gap-2 min-h-[36px] px-3.5 rounded-full text-[13px] whitespace-nowrap transition-colors',
+              on ? 'bg-fg text-background font-semibold' : 'text-fg font-medium hover:bg-surface-hover',
             )}
           >
             {t.label}
             {t.count !== undefined && (
-              <span className="px-2 py-px rounded-full bg-surface-hover text-[11.5px] not-italic font-semibold text-fg-muted">{t.count}</span>
+              <span className={cn('text-[12px] font-semibold', on ? 'opacity-70' : 'text-fg-muted')}>{t.count}</span>
             )}
           </button>
         )

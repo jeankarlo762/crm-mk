@@ -23,7 +23,7 @@ const API_ORIGIN = (() => {
 const csp = [
   "default-src 'self'",
   "script-src 'self'",
-  // Tailwind/recharts aplicam estilos inline; a fonte da marca (Montserrat) vem do Google Fonts.
+  // Tailwind/recharts aplicam estilos inline; a fonte da marca (Sora) vem do Google Fonts.
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data:",
   "font-src 'self' data: https://fonts.gstatic.com",

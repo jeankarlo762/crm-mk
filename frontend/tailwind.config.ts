@@ -5,12 +5,24 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
-      // Fonte da marca (Montserrat; títulos, botões e menus em itálico — ver index.css e componentes de ui/).
+      // Fonte da identidade Pulso (Sora, sem itálico — ver index.css e componentes de ui/).
       fontFamily: {
-        sans: ['Montserrat', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Sora', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
+      // Pulso: blocos com borda de 1px, sem sombra.
       boxShadow: {
-        card: '0 1px 2px rgb(17 24 39 / 0.04), 0 2px 6px rgb(17 24 39 / 0.05)',
+        card: '0 0 #0000',
+      },
+      // Pulso: cantos maiores em toda a escala (campos 12px, blocos 16px, cartões 20px).
+      borderRadius: {
+        md: '10px',
+        lg: '12px',
+        xl: '16px',
+        '2xl': '20px',
+      },
+      // Pulso: o peso mais alto em uso é 700 (títulos em 600, números em 700).
+      fontWeight: {
+        extrabold: '700',
       },
       // Qualquer `border`/`divide` sem cor explícita usa o token (evita o gray-200 padrão do Tailwind, que fica branco no dark).
       borderColor: { DEFAULT: 'rgb(var(--border) / <alpha-value>)' },

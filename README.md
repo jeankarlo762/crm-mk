@@ -11,8 +11,10 @@ Este primeiro corte entrega o **módulo Comercial**; outros segmentos entram com
 | Frontend | React 18, Vite 6, TypeScript, Tailwind 3, Zustand, React Router 6, React Hook Form + Zod, Recharts, dnd-kit, lucide-react |
 | Deploy | Railway (nixpacks), um serviço para `backend/` e outro para `frontend/` |
 
-Design: mesmos tokens de cor claro/escuro do ArenaHub, vermelho MK `#B80000` como cor primária,
-sidebar escura com grupos recolhíveis e tela de login escura com o selo "MK".
+Design: identidade **Pulso** — tema escuro em grafite por padrão (o claro continua disponível), fonte Sora,
+cartões arredondados, botões e abas em pílula e vermelho MK `#B80000` só na ação principal, no item ativo do menu
+e no primeiro indicador da tela. Menu lateral flutuante organizado por tipo de trabalho (Início, Tarefas, Agenda;
+Vendas, Clientes, Financeiro, ArenaHub; Relatórios e Configurações), com busca única e "Criar" no topo.
 
 ## O que já tem (módulo Comercial)
 

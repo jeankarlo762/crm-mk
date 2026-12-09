@@ -20,15 +20,15 @@ interface TableProps<T> {
 
 export function Table<T>({ columns, data, keyExtractor, emptyMessage = 'Nenhum registro encontrado', loading, onRowClick }: TableProps<T>) {
   return (
-    <ScrollX className="rounded-xl border border-border bg-surface shadow-card dark:shadow-none">
+    <ScrollX className="rounded-[20px] border border-border bg-surface">
       <table className="min-w-full divide-y divide-border">
-        <thead className="bg-background">
+        <thead>
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  'px-4 py-3 text-left text-[11px] font-semibold italic text-fg-muted uppercase tracking-wider whitespace-nowrap',
+                  'px-4 py-3.5 text-left text-[12px] font-semibold text-fg uppercase tracking-wider whitespace-nowrap',
                   col.className,
                 )}
               >

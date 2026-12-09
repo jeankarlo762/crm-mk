@@ -41,42 +41,41 @@ export default function LoginPage() {
   }
 
   const field = (hasError: boolean) =>
-    `w-full min-h-[48px] pl-10 pr-4 rounded-lg border text-base sm:text-sm bg-surface text-fg placeholder:text-fg-muted/70 transition-all outline-none ${
+    `w-full min-h-[48px] pl-10 pr-4 rounded-lg border text-base sm:text-[15px] bg-surface text-fg placeholder:text-fg-muted transition-all outline-none ${
       hasError
         ? 'border-red-500/70 focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
         : 'border-border focus:border-primary-500 focus:ring-2 focus:ring-orange-400/30'
     }`
 
   return (
-    <div className="min-h-screen flex flex-wrap bg-background text-fg">
-      {/* Painel da marca */}
-      <section className="relative overflow-hidden flex-[1_1_420px] min-h-[300px] flex flex-col justify-between gap-10 bg-gray-900 text-white p-7 sm:p-12 lg:p-16">
-        <img src="/logo.svg" alt="" aria-hidden="true" className="pointer-events-none select-none absolute -right-24 -bottom-10 w-[640px] max-w-none opacity-[0.06] brightness-0 invert" draggable={false} />
-        <div className="relative flex items-center gap-3.5">
-          <div className="w-[52px] h-[52px] bg-white rounded-xl flex items-center justify-center p-2">
-            <img src="/logo.png" alt="Grupo MK" className="w-full h-full object-contain" draggable={false} />
-          </div>
-          <span className="italic font-extrabold text-lg">CRM Grupo MK</span>
+    <div className="min-h-screen flex flex-wrap gap-4 sm:gap-6 p-3 sm:p-6 bg-background text-fg">
+      {/* Painel da marca (identidade Pulso: bloco arredondado na superfície dos cartões, com a linha de pulso em vermelho MK) */}
+      <section className="flex-[1_1_420px] min-h-[300px] min-w-0 flex flex-col justify-between gap-10 rounded-[28px] bg-surface border border-border p-7 sm:p-12">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="inline-flex items-center justify-center w-[66px] h-11 rounded-full bg-primary-500 text-white text-[19px] font-extrabold tracking-tight">MK</span>
+          <span className="text-[22px] font-bold tracking-tight">CRM</span>
         </div>
-        <div className="relative flex flex-col gap-5 max-w-lg">
-          <h1 className="text-[34px] sm:text-5xl leading-[1.05] font-extrabold">Comercial, suporte e financeiro em um só lugar.</h1>
-          <p className="text-[15px] leading-relaxed text-gray-300">Gestão interna das áreas do Grupo MK.</p>
-          <div className="flex flex-wrap gap-2">
-            {['MK Arena', 'MK Core', 'MK Growth'].map((area) => (
-              <span key={area} className="px-3 py-1.5 rounded-full border border-white/20 italic font-semibold text-[12.5px]">{area}</span>
-            ))}
-          </div>
+        <div className="flex flex-col gap-5">
+          <h1 className="max-w-[620px] text-[34px] sm:text-[56px] leading-[1.07] font-semibold tracking-[-0.03em] [text-wrap:balance]">Comercial, suporte e financeiro em um só lugar.</h1>
+          <p className="text-[17px] leading-relaxed text-fg">Gestão interna das áreas do Grupo MK.</p>
+          <svg aria-hidden="true" viewBox="0 0 800 96" preserveAspectRatio="none" className="block w-full h-24 text-primary-500">
+            <path d="M0 56H300l26-40 40 72 34-58 22 26H800" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
         </div>
-        <span className="relative text-xs text-gray-400">Acesso restrito à equipe</span>
+        <div className="flex flex-wrap gap-2">
+          {['MK Arena', 'MK Core', 'MK Growth'].map((area) => (
+            <span key={area} className="inline-flex items-center h-8 px-3.5 rounded-full border border-border text-[13px] font-medium">{area}</span>
+          ))}
+        </div>
       </section>
 
       {/* Formulário */}
-      <section className="flex-[1_1_420px] flex items-center justify-center p-6 sm:p-12 lg:p-16">
+      <section className="flex-[1_1_420px] min-w-0 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-[400px] flex flex-col gap-6">
           <div className="flex justify-end"><ThemeToggle /></div>
           <div className="flex flex-col gap-1.5">
-            <h2 className="text-[28px] font-extrabold tracking-tight">Entrar</h2>
-            <p className="text-sm text-fg-muted">Entre com a sua conta da equipe</p>
+            <h2 className="text-[32px] leading-10 font-semibold">Entrar</h2>
+            <p className="text-[15px] text-fg">Entre com a sua conta da equipe</p>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
@@ -124,15 +123,16 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 w-full min-h-[48px] flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 active:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white italic font-bold rounded-lg transition-colors text-[15px]"
+              className="mt-1 w-full min-h-[48px] flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 active:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-full transition-colors text-[15px]"
             >
               {loading ? <Spinner size="sm" /> : 'Entrar'}
             </button>
           </form>
 
-          <p className="text-center text-[12.5px] text-fg-muted">
-            Esqueceu a senha? Peça a um administrador para redefinir.
-          </p>
+          <div className="flex flex-col items-center gap-2 text-[13px] text-fg">
+            <p className="text-center">Esqueceu a senha? Peça a um administrador para redefinir.</p>
+            <p className="flex items-center gap-2"><Lock size={14} aria-hidden="true" /> Acesso restrito à equipe</p>
+          </div>
         </div>
       </section>
     </div>
