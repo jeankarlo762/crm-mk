@@ -6,11 +6,12 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
 import { useKanbanSensors } from '../../hooks/useKanbanSensors'
-import { Plus, Search, CheckSquare, Clock, List } from 'lucide-react'
+import { Plus, CheckSquare, Clock, List } from 'lucide-react'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Button } from '../../components/ui/Button'
 import { Spinner } from '../../components/ui/Spinner'
 import { Select } from '../../components/ui/Select'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { LeadDrawer } from '../../components/LeadDrawer'
 import { LeadFormModal } from '../../components/LeadFormModal'
 import { LostReasonModal } from '../../components/LostReasonModal'
@@ -31,8 +32,8 @@ function LeadCardView({ lead, dragging }: { lead: Lead; dragging?: boolean }) {
   return (
     <div
       className={cn(
-        'rounded-[10px] border border-border bg-surface p-3.5 shadow-card dark:shadow-none text-left transition-shadow flex flex-col gap-2.5',
-        dragging ? 'shadow-lg rotate-1' : 'hover:shadow-md',
+        'rounded-[14px] border border-border bg-surface-hover p-3 text-left transition-colors flex flex-col gap-2',
+        dragging ? 'shadow-xl rotate-1' : 'hover:border-fg-muted',
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -43,13 +44,13 @@ function LeadCardView({ lead, dragging }: { lead: Lead; dragging?: boolean }) {
         {lead.owner && (
           <span
             title={lead.owner.name}
-            className="w-7 h-7 rounded-full bg-primary-soft text-primary-soft-fg text-[10px] italic font-bold flex items-center justify-center shrink-0"
+            className="w-[26px] h-[26px] rounded-full bg-border text-fg text-[10px] font-bold flex items-center justify-center shrink-0"
           >
             {initials(lead.owner.name)}
           </span>
         )}
       </div>
-      <DealBrief lead={lead} className="rounded-lg bg-surface-hover px-3 py-2" />
+      <DealBrief lead={lead} className="rounded-lg bg-surface px-3 py-2" />
       <div className="flex items-center gap-2 flex-wrap text-xs text-fg-muted min-w-0">
           <span
             className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold', stale ? 'bg-tone-red-bg text-tone-red-fg' : 'bg-tone-gray-bg text-tone-gray-fg')}
@@ -88,35 +89,82 @@ function Column({ stage, leads, onOpen, onAdd }: { stage: Stage; leads: Lead[]; 
   const total = leads.reduce((sum, l) => sum + l.value, 0)
 
   return (
-    <div className="w-72 shrink-0 flex flex-col">
-      <div className="flex items-center justify-between gap-2 mb-2 px-1">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
-          <h3 className="text-[13.5px] font-bold text-fg truncate">{stage.name}</h3>
-          <span className="text-[11.5px] font-semibold text-fg-muted bg-surface border border-border rounded-full px-2 py-0.5">{leads.length}</span>
+    <section aria-label={stage.name} className="flex-1 min-w-[208px] flex flex-col gap-2 rounded-[20px] border border-border bg-surface p-3">
+      <header className="flex flex-col gap-0.5 px-1 pt-1">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="flex items-baseline gap-2 min-w-0 text-sm font-semibold text-fg">
+            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
+            <span className="break-words">{stage.name}</span>
+          </h3>
+          <span className="flex items-center gap-1 shrink-0">
+            <span className="min-w-[24px] h-[22px] px-1.5 inline-flex items-center justify-center rounded-full bg-surface-hover text-xs font-bold text-fg">{leads.length}</span>
+            {onAdd && (
+              <button onClick={onAdd} aria-label={`Novo lead em ${stage.name}`} title="Novo lead nesta etapa" className="w-10 h-10 -my-2 -mr-2 sm:w-7 sm:h-7 sm:my-0 sm:mr-0 inline-flex items-center justify-center rounded-full text-fg hover:bg-surface-hover">
+                <Plus size={16} />
+              </button>
+            )}
+          </span>
         </div>
-        {onAdd && (
-          <button onClick={onAdd} aria-label={`Novo lead em ${stage.name}`} className="p-3 -my-2 -mr-2 sm:p-1 sm:my-0 sm:mr-0 rounded-lg text-fg-muted hover:bg-surface-hover hover:text-fg">
-            <Plus size={16} />
-          </button>
-        )}
-      </div>
-      <p className="text-base italic font-bold text-fg px-1 mb-2">{formatCompactCurrency(total)}</p>
+        <p className="pl-[18px] text-[13px] text-fg-muted">{formatCompactCurrency(total)}</p>
+      </header>
       <div
         ref={setNodeRef}
         className={cn(
-          'flex-1 rounded-xl p-2 flex flex-col gap-2 min-h-[120px] max-h-[calc(100vh-300px)] overflow-y-auto transition-colors',
-          'bg-surface-hover/60 border-t-2',
-          isOver && 'bg-primary-soft/50 ring-2 ring-orange-400',
+          'flex-1 rounded-[14px] flex flex-col gap-2 min-h-[120px] max-h-[calc(100vh-360px)] overflow-y-auto transition-colors',
+          isOver && 'bg-primary-soft/60 ring-2 ring-orange-400',
         )}
-        style={{ borderTopColor: stage.color }}
       >
         {leads.map((lead) => (
           <DraggableLead key={lead.id} lead={lead} onOpen={onOpen} />
         ))}
         {leads.length === 0 && <p className="text-xs text-fg-muted text-center py-6">Arraste leads para cá</p>}
       </div>
-    </div>
+    </section>
+  )
+}
+
+/**
+ * Etapa de fechamento (Ganho/Perdido) como área de soltar no rodapé do funil: as etapas abertas
+ * ficam com a largura toda, e os leads já fechados aparecem só quando se pede ("Ver leads") —
+ * dali ainda dá para arrastar um lead de volta para uma etapa aberta.
+ */
+function ClosedZone({ stage, leads, onOpen }: { stage: Stage; leads: Lead[]; onOpen: (id: string) => void }) {
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id })
+  const [expanded, setExpanded] = useState(false)
+  const total = leads.reduce((sum, l) => sum + l.value, 0)
+
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={stage.name}
+      className={cn(
+        'flex-[1_1_280px] min-w-0 rounded-[20px] border-[1.5px] border-dashed border-border px-5 py-3 transition-colors',
+        isOver && 'border-solid border-orange-400 bg-primary-soft/60',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[40px]">
+        <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color }} />
+          {stage.name}
+        </h3>
+        <span className="text-[13px] text-fg-muted">{leads.length} lead(s) · {formatCompactCurrency(total)}</span>
+        <span className="ml-auto flex items-center gap-3">
+          <span className="hidden sm:inline text-[13px] text-fg">Solte um lead aqui</span>
+          {leads.length > 0 && (
+            <button type="button" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} className="min-h-[40px] text-[13px] font-semibold text-fg underline underline-offset-2 hover:no-underline">
+              {expanded ? 'Ocultar leads' : 'Ver leads'}
+            </button>
+          )}
+        </span>
+      </div>
+      {expanded && leads.length > 0 && (
+        <div className="grid gap-2 mt-2 mb-1 grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] max-h-[420px] overflow-y-auto">
+          {leads.map((lead) => (
+            <DraggableLead key={lead.id} lead={lead} onOpen={onOpen} />
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -238,7 +286,7 @@ export default function PipelinePage() {
           <>
             <Link
               to="/leads"
-              className="inline-flex items-center gap-2 min-h-[40px] px-4 rounded-lg border border-border bg-surface text-fg text-sm italic font-semibold hover:bg-surface-hover transition-colors"
+              className="inline-flex items-center gap-2 min-h-[40px] px-[18px] rounded-full border border-border bg-surface text-fg text-sm font-semibold hover:bg-surface-hover transition-colors"
             >
               <List size={16} /> Ver em lista
             </Link>
@@ -250,16 +298,13 @@ export default function PipelinePage() {
       />
 
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <div className="relative flex-1 max-w-sm">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome, contato, e-mail ou telefone"
-            aria-label="Buscar no funil"
-            className="w-full min-h-[44px] rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-fg placeholder:text-fg-muted/70 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-          />
-        </div>
+        <SearchInput
+          wrapperClassName="flex-1 max-w-sm"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filtrar por nome, contato, e-mail ou telefone"
+          aria-label="Filtrar no funil"
+        />
         {canAssign && (
           <div className="sm:w-56">
             <Select
@@ -276,18 +321,25 @@ export default function PipelinePage() {
         <div className="flex justify-center py-20"><Spinner size="lg" className="text-primary-500" /></div>
       ) : (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveId(null)}>
-          <div className="overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-            <div className="flex gap-4 min-w-max">
-              {stages.map((stage) => (
+          {/* Etapas abertas: dividem a largura da tela (rolam para o lado só quando não cabem) */}
+          <div className="overflow-x-auto pb-3 -mx-4 px-4 sm:mx-0 sm:px-0">
+            <div className="flex items-start gap-3">
+              {stages.filter((s) => s.kind === 'OPEN').map((stage) => (
                 <Column
                   key={stage.id}
                   stage={stage}
                   leads={byStage.get(stage.id) ?? []}
                   onOpen={setOpenId}
-                  onAdd={stage.kind === 'OPEN' ? () => { setFormStageId(stage.id); setFormOpen(true) } : undefined}
+                  onAdd={() => { setFormStageId(stage.id); setFormOpen(true) }}
                 />
               ))}
             </div>
+          </div>
+          {/* Fechamento: Ganho e Perdido como áreas de soltar */}
+          <div aria-label="Fechar negócio" className="flex flex-wrap items-start gap-3 mt-1">
+            {stages.filter((s) => s.kind !== 'OPEN').map((stage) => (
+              <ClosedZone key={stage.id} stage={stage} leads={byStage.get(stage.id) ?? []} onOpen={setOpenId} />
+            ))}
           </div>
           <DragOverlay>{activeLead ? <LeadCardView lead={activeLead} dragging /> : null}</DragOverlay>
         </DndContext>

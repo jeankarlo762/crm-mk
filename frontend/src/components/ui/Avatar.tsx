@@ -14,7 +14,7 @@ export function Avatar({ name, color, size = 'sm', className }: { name: string; 
     <span
       title={name}
       className={cn(
-        'rounded-full flex items-center justify-center italic font-bold shrink-0',
+        'rounded-full flex items-center justify-center font-bold shrink-0',
         sizes[size],
         color ? 'text-white' : 'bg-primary-soft text-primary-soft-fg',
         className,

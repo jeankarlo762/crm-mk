@@ -439,11 +439,13 @@ export default function SuportePage() {
 
   useEffect(() => { void load() }, [load])
 
-  // /suporte?open=<id> abre o ticket direto.
+  // /suporte?open=<id> abre o ticket direto; /suporte?novo=1 abre o cadastro de ticket (usado pelo "Criar" do topo).
   useEffect(() => {
     const id = searchParams.get('open')
-    if (!id) return
-    setOpenId(id)
+    const novo = searchParams.get('novo')
+    if (!id && !novo) return
+    if (id) setOpenId(id)
+    else setFormOpen(true)
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
 
@@ -537,7 +539,7 @@ export default function SuportePage() {
                     onClick={() => setOpenId(t.id)}
                     className={cn(
                       'w-full text-left flex gap-3.5 p-4 transition-colors hover:bg-surface-hover',
-                      openId === t.id && 'bg-primary-soft shadow-[inset_3px_0_0_#B80000]',
+                      openId === t.id && 'bg-surface-hover',
                     )}
                   >
                     <span className={cn('w-2.5 h-2.5 mt-[5px] rounded-full shrink-0', PRIORITY_DOT[t.priority])} title={PRIORITY_LABEL[t.priority]} aria-hidden="true" />

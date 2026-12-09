@@ -2,17 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Tokens de cor semânticos (tema claro/escuro) — mesmos do ArenaHub ───────
+/* ── Tokens de cor semânticos (tema claro/escuro) — identidade Pulso ─────────
+   Grafite no escuro (#0B0D10 / #14171C), neutros frios no claro; vermelho MK
+   continua sendo a cor de ação. Rótulos (`fg-muted`) ficam próximos do texto
+   principal, para ler bem nos dois temas.
    Canais RGB pra permitir opacidade no Tailwind (bg-surface/60). Componentes
    usam só estes tokens (bg-surface, text-fg, border-border, bg-tone-green-bg...). */
 :root {
-  --background: 247 247 248;
+  --background: 244 245 247;
   --surface: 255 255 255;
-  --surface-hover: 241 241 243;
-  --border: 231 231 234;
-  --divider: 240 240 242;
-  --fg: 17 24 39;
-  --fg-muted: 75 85 99;
+  --surface-hover: 238 240 244;
+  --border: 222 226 232;
+  --divider: 232 235 240;
+  --fg: 17 20 26;
+  --fg-muted: 58 66 80;
   --primary-soft: 254 226 226;
   --primary-soft-fg: 127 29 29;
   --overlay: 0 0 0;
@@ -30,28 +33,29 @@
   --tone-pink-bg: 252 231 243;   --tone-pink-fg: 131 24 67;   --tone-pink-solid: 190 24 93;
 }
 .dark {
-  --background: 11 11 13;
-  --surface: 20 20 23;
-  --surface-hover: 28 28 33;
-  --border: 38 38 43;
-  --divider: 31 31 35;
-  --fg: 243 244 246;
-  --fg-muted: 156 163 175;
-  --primary-soft: 69 10 10;
-  --primary-soft-fg: 254 202 202;
+  --background: 11 13 16;
+  --surface: 20 23 28;
+  --surface-hover: 31 36 44;
+  --border: 44 50 60;
+  --divider: 36 41 50;
+  --fg: 242 244 247;
+  --fg-muted: 180 188 201;
+  --primary-soft: 45 20 24;
+  --primary-soft-fg: 255 180 180;
   --overlay: 0 0 0;
 
-  --tone-green-bg: 20 60 38;     --tone-green-fg: 187 247 208;  --tone-green-solid: 21 128 61;
-  --tone-amber-bg: 69 47 8;      --tone-amber-fg: 253 230 138;  --tone-amber-solid: 180 83 9;
-  --tone-orange-bg: 76 36 12;    --tone-orange-fg: 254 215 170; --tone-orange-solid: 194 65 12;
-  --tone-red-bg: 76 20 24;       --tone-red-fg: 254 202 202;    --tone-red-solid: 185 28 28;
-  --tone-sky-bg: 12 52 80;       --tone-sky-fg: 186 230 253;    --tone-sky-solid: 3 105 161;
-  --tone-blue-bg: 23 37 84;      --tone-blue-fg: 191 219 254;   --tone-blue-solid: 29 78 216;
-  --tone-indigo-bg: 35 32 90;    --tone-indigo-fg: 199 210 254; --tone-indigo-solid: 67 56 202;
-  --tone-purple-bg: 59 25 88;    --tone-purple-fg: 233 213 255; --tone-purple-solid: 126 34 206;
-  --tone-slate-bg: 40 50 66;     --tone-slate-fg: 203 213 225;  --tone-slate-solid: 71 85 105;
-  --tone-gray-bg: 38 46 60;      --tone-gray-fg: 209 213 219;   --tone-gray-solid: 55 65 81;
-  --tone-pink-bg: 80 7 36;       --tone-pink-fg: 251 207 232;   --tone-pink-solid: 190 24 93;
+  /* Situações no Pulso: o tom a ~15% sobre a superfície no fundo e o próprio tom no texto. */
+  --tone-green-bg: 28 53 43;     --tone-green-fg: 74 222 128;   --tone-green-solid: 21 128 61;
+  --tone-amber-bg: 55 50 27;     --tone-amber-fg: 250 204 21;   --tone-amber-solid: 180 83 9;
+  --tone-orange-bg: 55 45 35;    --tone-orange-fg: 255 169 77;  --tone-orange-solid: 194 65 12;
+  --tone-red-bg: 55 38 39;       --tone-red-fg: 255 122 102;    --tone-red-solid: 185 28 28;
+  --tone-sky-bg: 36 54 60;       --tone-sky-fg: 124 231 242;    --tone-sky-solid: 3 105 161;
+  --tone-blue-bg: 38 47 62;      --tone-blue-fg: 138 180 255;   --tone-blue-solid: 29 78 216;
+  --tone-indigo-bg: 42 47 62;    --tone-indigo-fg: 165 180 252; --tone-indigo-solid: 67 56 202;
+  --tone-purple-bg: 44 43 62;    --tone-purple-fg: 183 156 255; --tone-purple-solid: 126 34 206;
+  --tone-slate-bg: 43 47 53;     --tone-slate-fg: 196 204 216;  --tone-slate-solid: 71 85 105;
+  --tone-gray-bg: 31 36 44;      --tone-gray-fg: 214 219 228;   --tone-gray-solid: 55 65 81;
+  --tone-pink-bg: 55 41 53;      --tone-pink-fg: 255 143 192;   --tone-pink-solid: 190 24 93;
 }
 
 .dark { color-scheme: dark; }
@@ -63,20 +67,23 @@
 
 body {
   margin: 0;
-  font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: rgb(var(--background));
   color: rgb(var(--fg));
 }
 
-/* Identidade Grupo MK: títulos e cabeçalhos de tabela em itálico; corpo, campos e células sem itálico. */
-h1, h2, h3 {
-  font-style: italic;
-}
-h1 {
+/* Identidade Pulso: Sora sem itálico; títulos em peso 600 com as letras próximas.
+   As classes `italic` espalhadas pelas telas (herança da identidade anterior) ficam
+   neutralizadas aqui, para o visual valer em todas as telas de uma vez. */
+h1, h2, h3, h4 {
+  font-style: normal;
   letter-spacing: -0.02em;
 }
 th {
-  font-style: italic;
+  font-style: normal;
+}
+:root .italic {
+  font-style: normal;
 }
 
 .dark body {

@@ -3,7 +3,7 @@
 (function () {
   try {
     var t = localStorage.getItem('theme');
-    if (t !== 'light' && t !== 'dark' && t !== 'system') t = 'system';
+    if (t !== 'light' && t !== 'dark' && t !== 'system') t = 'dark'; // identidade Pulso: escuro por padrão
     var dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     var el = document.documentElement;
     if (dark) el.classList.add('dark');

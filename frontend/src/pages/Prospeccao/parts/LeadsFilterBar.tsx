@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal, X } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { FilterStat } from '../../../components/ui/Stat'
 import { PAISES, type StatusSite, type StatusContato, type Responsavel, type DecisionFilter, type ProgressFilter } from '../../../api/lead.api'
@@ -70,10 +70,13 @@ export function LeadsFilterBar({
   onPageSize: (n: number) => void
 }) {
   const [open, setOpen] = useState(false)
+  // Os cards de evidência por fonte ficam recolhidos: a decisão do site (logo abaixo) é o filtro do dia a dia.
+  const [showEvidence, setShowEvidence] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useClickOutside(ref, () => setOpen(false), open)
 
   const allOn = siteFilter.length === SITE_OPTIONS.length
+  const evidenceFiltered = siteFilter.length !== SITE_FILTER_DEFAULT.length || SITE_FILTER_DEFAULT.some((v) => !siteFilter.includes(v))
   const active = activeFilterChips(filters)
   const set = <K extends keyof Filters>(key: K, value: Filters[K]) => onFilters({ ...filters, [key]: value })
   const allCount = SITE_OPTIONS.reduce((n, s) => n + counts[s], 0)
@@ -90,13 +93,28 @@ export function LeadsFilterBar({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-xs text-fg-muted -mb-2">Evidência por fonte (Google Maps, redes, site): não é a decisão final. A decisão final está em "Decisão do site".</p>
-      <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]" role="group" aria-label="Filtrar por evidência de presença digital (não é a decisão final)">
-        {cards.map((c) => (
-          <div key={c.key} className={cn('grid min-w-0', c.n === 0 && 'opacity-50')}>
-            <FilterStat label={c.label} value={<span className="tabular-nums">{c.n}</span>} active={c.on} onClick={c.onClick} dotClassName={c.dot} />
-          </div>
-        ))}
+      <div className="flex flex-col gap-2.5">
+        <button
+          type="button"
+          aria-expanded={showEvidence}
+          onClick={() => setShowEvidence((v) => !v)}
+          className="self-start inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-full border border-border bg-surface text-[13px] font-semibold text-fg hover:bg-surface-hover transition-colors"
+        >
+          <ChevronDown size={15} className={cn('transition-transform', !showEvidence && '-rotate-90')} aria-hidden="true" />
+          Evidência por fonte{evidenceFiltered ? ' · filtro ativo' : ''}
+        </button>
+        {showEvidence && (
+          <>
+            <p className="text-xs text-fg-muted">Evidência por fonte (Google Maps, redes, site): não é a decisão final. A decisão final está em "Decisão do site".</p>
+            <div className="grid gap-2.5 grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]" role="group" aria-label="Filtrar por evidência de presença digital (não é a decisão final)">
+              {cards.map((c) => (
+                <div key={c.key} className={cn('grid min-w-0', c.n === 0 && 'opacity-50')}>
+                  <FilterStat label={c.label} value={<span className="tabular-nums">{c.n}</span>} active={c.on} onClick={c.onClick} dotClassName={c.dot} />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-surface shadow-card dark:shadow-none px-4 py-3.5">

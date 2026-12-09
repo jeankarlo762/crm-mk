@@ -72,7 +72,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
 
   const [lead, setLead] = useState<LeadDetail | null>(null)
   const [loading, setLoading] = useState(false)
-  const [tab, setTab] = useState<'timeline' | 'tasks'>('timeline')
+  const [tab, setTab] = useState<'timeline' | 'data' | 'tasks'>('timeline')
 
   const [editOpen, setEditOpen] = useState(false)
   const [lostTarget, setLostTarget] = useState<Stage | null>(null)
@@ -336,8 +336,23 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                 )}
               </div>
 
-              {/* Dados */}
-              <dl className="px-6 py-4 grid grid-cols-2 gap-x-4 gap-y-3 border-b border-border">
+              {/* Abas */}
+              <div className="px-6 pt-4">
+                <Tabs
+                  ariaLabel="Seções do lead"
+                  value={tab}
+                  onChange={setTab}
+                  items={[
+                    { value: 'timeline', label: 'Atividades' },
+                    { value: 'data', label: 'Dados' },
+                    { value: 'tasks', label: 'Tarefas', count: lead.openTasks ? lead.openTasks : undefined },
+                  ]}
+                />
+              </div>
+
+              <div className="px-6 py-4">
+                {tab === 'data' ? (
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <Field label="Contato">{lead.contactName}</Field>
                 <Field label="Responsável">
                   {lead.owner && (
@@ -365,22 +380,7 @@ export function LeadDrawer({ leadId, stages, users, onClose, onChanged }: Props)
                   </div>
                 )}
               </dl>
-
-              {/* Abas */}
-              <div className="px-6 pt-2">
-                <Tabs
-                  ariaLabel="Seções do lead"
-                  value={tab}
-                  onChange={setTab}
-                  items={[
-                    { value: 'timeline', label: 'Histórico' },
-                    { value: 'tasks', label: 'Tarefas', count: lead.openTasks ? lead.openTasks : undefined },
-                  ]}
-                />
-              </div>
-
-              <div className="px-6 py-4">
-                {tab === 'timeline' ? (
+                ) : tab === 'timeline' ? (
                   <div className="flex flex-col gap-4">
                     <div className="rounded-xl border border-border bg-background p-3 flex flex-col gap-2.5">
                       <div className="flex gap-1 flex-wrap">

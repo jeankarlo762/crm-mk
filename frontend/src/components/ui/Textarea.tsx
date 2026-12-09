@@ -13,7 +13,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="flex flex-col gap-1">
         {label && (
-          <label htmlFor={textareaId} className="text-[13px] font-semibold text-fg-muted">
+          <label htmlFor={textareaId} className="text-[13px] font-semibold text-fg">
             {label}
           </label>
         )}

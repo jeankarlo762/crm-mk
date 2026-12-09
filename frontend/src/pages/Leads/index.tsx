@@ -30,12 +30,15 @@ export default function LeadsPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
 
-  // /leads?open=<id> abre o painel do lead direto (usado pela Prospecção após converter um prospect).
+  // /leads?open=<id> abre o painel do lead direto (usado pela Prospecção após converter um prospect e pela busca do topo);
+  // /leads?novo=1 abre o cadastro de lead (usado pelo "Criar" do topo).
   const [searchParams, setSearchParams] = useSearchParams()
   useEffect(() => {
     const id = searchParams.get('open')
-    if (!id) return
-    setOpenId(id)
+    const novo = searchParams.get('novo')
+    if (!id && !novo) return
+    if (id) setOpenId(id)
+    else setFormOpen(true)
     setSearchParams({}, { replace: true })
   }, [searchParams, setSearchParams])
 

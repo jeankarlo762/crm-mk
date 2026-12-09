@@ -40,18 +40,18 @@ export function Modal({ open, onClose, title, children, footer, headerActions, s
       />
       <div
         className={cn(
-          'relative w-full bg-surface rounded-xl border border-border shadow-xl flex flex-col max-h-[90vh]',
+          'relative w-full bg-surface rounded-[20px] border border-border shadow-xl flex flex-col max-h-[90vh]',
           sizes[size],
         )}
       >
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border shrink-0">
-          <h2 className="min-w-0 break-words text-lg font-extrabold text-fg">{title}</h2>
+          <h2 className="min-w-0 break-words text-lg font-semibold text-fg">{title}</h2>
           <div className="flex items-center gap-1 shrink-0">
             {headerActions}
             <button
               onClick={onClose}
               aria-label="Fechar"
-              className="rounded-lg p-1 text-fg-muted hover:text-fg hover:bg-surface-hover transition-colors"
+              className="rounded-full p-1.5 text-fg hover:bg-surface-hover transition-colors"
             >
               <X size={20} />
             </button>

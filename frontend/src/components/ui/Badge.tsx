@@ -42,7 +42,7 @@ export function Badge({ label, status, variant, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold italic whitespace-nowrap',
+        'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap',
         variants[resolvedVariant],
         className,
       )}
