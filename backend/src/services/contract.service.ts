@@ -113,11 +113,27 @@ export async function updateContract(id: string, input: Partial<ContractInput>) 
   return serialize(c)
 }
 
-export async function deleteContract(id: string) {
+/**
+ * Exclui o contrato em qualquer situação (rascunho, enviado, assinado ou cancelado).
+ * Rascunho: qualquer perfil do Financeiro apaga. Contrato já enviado, assinado ou cancelado é um registro
+ * formal, então só administrador remove — e a trilha de auditoria guarda o que foi apagado.
+ * O arquivo assinado anexado continua na ficha do cliente (o vínculo com o contrato é só desfeito);
+ * o documento que estiver no ZapSign não é tocado.
+ */
+export async function deleteContract(id: string, actor: { id: string; role: string }) {
   const existing = await getContract(id)
-  // Documento enviado/assinado não é apagado, só cancelado.
-  if (existing.status !== 'DRAFT') throw httpError(409, 'Contrato enviado/assinado não pode ser excluído. Cancele-o em vez disso.')
+  if (existing.status !== 'DRAFT' && actor.role !== 'ADMIN') {
+    throw httpError(403, 'Só um administrador pode excluir um contrato que já foi enviado, assinado ou cancelado')
+  }
   await prisma.contract.delete({ where: { id } })
+  audit('contract.deleted', {
+    contractId: id,
+    userId: actor.id,
+    status: existing.status,
+    signedAt: existing.signedAt,
+    customerId: existing.customerId,
+    clientName: existing.clientName,
+  })
 }
 
 export async function cancelContract(id: string, userId: string) {

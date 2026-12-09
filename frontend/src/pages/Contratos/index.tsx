@@ -3,6 +3,7 @@ import { safeHref } from '../../utils/safeUrl'
 import toast from 'react-hot-toast'
 import { useSearchParams } from 'react-router-dom'
 import { FileSignature, Plus, Download, Send, Copy, Pencil, Trash2, CheckCircle2, Clock, Ban, ExternalLink, X, Calculator, Paperclip, FileCheck2 } from 'lucide-react'
+import { useAuthStore } from '../../store/auth.store'
 import { PageHeader } from '../../components/layout/AppLayout'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -33,6 +34,13 @@ import { openCustomerOverview } from '../../store/customerOverview.store'
 
 // Tons de status: rascunho cinza, aguardando assinatura âmbar, assinado verde, cancelado vermelho.
 const STATUS_VARIANT: Record<ContractStatus, 'gray' | 'yellow' | 'green' | 'red'> = { DRAFT: 'gray', SENT: 'yellow', SIGNED: 'green', CANCELLED: 'red' }
+// O que a pessoa precisa saber antes de excluir, conforme a situação do contrato.
+const DELETE_MESSAGE: Record<ContractStatus, string> = {
+  DRAFT: 'O rascunho será apagado. Isso não pode ser desfeito.',
+  SENT: 'Este contrato já foi enviado para assinatura. Ele será apagado do CRM e isso não pode ser desfeito. O documento continua no ZapSign: o link enviado ao cliente segue ativo por lá.',
+  SIGNED: 'Este contrato está ASSINADO. O registro, os termos e o link do PDF no ZapSign serão apagados do CRM, e isso não pode ser desfeito. Um arquivo assinado anexado continua nos documentos do cliente.',
+  CANCELLED: 'O contrato cancelado será apagado do CRM. Isso não pode ser desfeito.',
+}
 const STATUS_DOT: Record<ContractStatus, string> = { DRAFT: 'bg-tone-gray-fg', SENT: 'bg-tone-amber-solid', SIGNED: 'bg-tone-green-solid', CANCELLED: 'bg-tone-red-solid' }
 const iconBtn = 'w-10 h-10 inline-flex items-center justify-center rounded-lg transition-colors'
 
@@ -121,6 +129,7 @@ export default function ContratosPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [attaching, setAttaching] = useState<Contract | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'delete' | 'send' | 'sign' | 'cancel'; contract: Contract } | null>(null)
+  const isAdmin = useAuthStore((st) => st.user?.role === 'ADMIN')
 
   useEffect(() => {
     const t = setTimeout(() => setQ(search.trim()), 300)
@@ -472,11 +481,12 @@ export default function ContratosPage() {
                       {c.status === 'DRAFT' && (
                         <button type="button" onClick={() => openEdit(c)} className={cn(iconBtn, 'text-fg-muted hover:bg-surface-hover hover:text-fg')} aria-label="Editar" title="Editar"><Pencil size={15} /></button>
                       )}
-                      {c.status === 'DRAFT' && (
-                        <button type="button" onClick={() => setConfirm({ kind: 'delete', contract: c })} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Excluir" title="Excluir"><Trash2 size={15} /></button>
-                      )}
                       {c.status === 'SENT' && (
                         <button type="button" onClick={() => setConfirm({ kind: 'cancel', contract: c })} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Cancelar" title="Cancelar contrato"><Ban size={15} /></button>
+                      )}
+                      {/* Rascunho: qualquer perfil do Financeiro exclui. Enviado, assinado ou cancelado: só administrador. */}
+                      {(c.status === 'DRAFT' || isAdmin) && (
+                        <button type="button" onClick={() => setConfirm({ kind: 'delete', contract: c })} className={cn(iconBtn, 'text-tone-red-fg hover:bg-tone-red-bg')} aria-label="Excluir contrato" title="Excluir contrato"><Trash2 size={15} /></button>
                       )}
                     </div>
                   )
@@ -575,7 +585,7 @@ export default function ContratosPage() {
         onConfirm={doConfirm}
         loading={!!confirm && busyId === confirm.contract.id}
         title={confirm ? confirmText[confirm.kind].title : ''}
-        message={confirm ? confirmText[confirm.kind].message : ''}
+        message={confirm ? (confirm.kind === 'delete' ? DELETE_MESSAGE[confirm.contract.status] : confirmText[confirm.kind].message) : ''}
         confirmLabel={confirm ? confirmText[confirm.kind].label : ''}
       />
     </>

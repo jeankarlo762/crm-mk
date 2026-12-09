@@ -115,12 +115,41 @@ describe.skipIf(!HAS_DB)('financeiro', () => {
     expect(signed.json().signed).toBe(true)
 
     expect((await app.inject({ method: 'PATCH', url: `/api/financial/contracts/${body.id}`, headers: bearer(managerTok), payload: { monthlyValue: 1 } })).statusCode).toBe(409)
-    expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${body.id}`, headers: bearer(managerTok) })).statusCode).toBe(409)
+    // Contrato assinado: gerente não exclui (403), só administrador.
+    expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${body.id}`, headers: bearer(managerTok) })).statusCode).toBe(403)
     expect((await app.inject({ method: 'POST', url: `/api/financial/contracts/${body.id}/cancel`, headers: bearer(managerTok) })).statusCode).toBe(409)
 
     const overview = await app.inject({ method: 'GET', url: '/api/financial/overview', headers: bearer(managerTok) })
     expect(overview.json().contractsByStatus.SIGNED).toBe(1)
     expect(overview.json().customers[0].signedContracts).toBe(1)
+
+    // Administrador exclui o contrato mesmo assinado; ele some da lista e dos totais.
+    expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${body.id}`, headers: bearer(adminTok) })).statusCode).toBe(204)
+    expect((await app.inject({ method: 'GET', url: `/api/financial/contracts/${body.id}`, headers: bearer(managerTok) })).statusCode).toBe(404)
+    const after = await app.inject({ method: 'GET', url: '/api/financial/overview', headers: bearer(managerTok) })
+    expect(after.json().contractsByStatus.SIGNED ?? 0).toBe(0)
+  })
+
+  it('exclusão de contrato: rascunho por gerente; enviado e cancelado só por administrador; documento assinado fica na ficha do cliente', async () => {
+    const draft = await createContract(managerTok)
+    expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${draft.body.id}`, headers: bearer(managerTok) })).statusCode).toBe(204)
+
+    for (const status of ['SENT', 'CANCELLED'] as const) {
+      const { body } = await createContract(managerTok)
+      await prisma.contract.update({ where: { id: body.id }, data: { status } })
+      expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${body.id}`, headers: bearer(managerTok) })).statusCode).toBe(403)
+      expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${body.id}`, headers: bearer(adminTok) })).statusCode).toBe(204)
+      expect(await prisma.contract.findUnique({ where: { id: body.id } })).toBeNull()
+    }
+
+    // Assinado com arquivo anexado: o contrato sai, o arquivo continua nos documentos do cliente (sem o vínculo).
+    const signed = await prisma.contract.create({ data: { customerId, clientName: 'Arena Sul', status: 'SIGNED', signed: true, signedAt: new Date() } })
+    const doc = await prisma.customerDocument.create({
+      data: { customerId, contractId: signed.id, kind: 'SIGNED_CONTRACT', fileName: 'assinado.pdf', mimeType: 'application/pdf', size: 4, data: Buffer.from('%PDF') },
+    })
+    expect((await app.inject({ method: 'DELETE', url: `/api/financial/contracts/${signed.id}`, headers: bearer(adminTok) })).statusCode).toBe(204)
+    const kept = await prisma.customerDocument.findUniqueOrThrow({ where: { id: doc.id }, select: { contractId: true, customerId: true } })
+    expect(kept).toEqual({ contractId: null, customerId })
   })
 
   it('contrato com itens e parcelas: serializa itens, PDF inclui tabela; configurações e catálogo', async () => {

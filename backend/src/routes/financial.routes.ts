@@ -61,8 +61,7 @@ export async function financialRoutes(app: FastifyInstance) {
 
   app.delete('/contracts/:id', async (request, reply) => {
     const { id } = idParam.parse(request.params)
-    await contractService.deleteContract(id)
-    audit('contract.deleted', { contractId: id, userId: request.user.id })
+    await contractService.deleteContract(id, request.user) // a auditoria (com a situação do contrato) é gravada no service
     return reply.status(204).send()
   })
 
